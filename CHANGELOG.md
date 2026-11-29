@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.0+85] - 2026-11-29
+
+### Features
+
+- **ask**: Use the Sonora Ask mark instead of the Lucide sparkles icon
+- **ui**: Align playlist and podcast headers on clean surface canvas
+- **ytmusic**: Add YTM detail actions, card menu buttons, and library UI controls
+- **ui**: Move cover entity headers onto clean surface canvas
+- **ytmusic**: Add YouTube Music personal library section and remote sync actions
+- **linux**: Refactor system tray menu with localized DBusMenu controls
+- **ui**: Redesign entity headers, DetailActionsBar, and shimmer skeletons
+
+### Bug Fixes
+
+- **ytm**: Unify library grids, add right-click menus, and fix player like/menu sync
+- **player**: Dismiss full player overlay on context menu navigation
+- **player**: Soften neighbor cover scrim and hug YTM/like buttons left
+- **ytmusic**: Preserve category chips on filter selection and invalidate VL/plain playlist IDs
+- **library**: Pop nested detail route immediately on custom playlist deletion
+- **ask**: Own save-mix dialog controller lifecycle inside StatefulWidget
+
 ## [2.0.5+84] - 2026-11-27
 
 ### Features
