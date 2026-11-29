@@ -60,9 +60,10 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 - Smart mixes from listening history, plus typed history
 - Downloads and explicit offline mode, with a connectivity banner when the network drops
 
-### 🔐 YouTube account
+### 🔐 YouTube account & YT Music library
 
 - **Optional sign-in**: use Sonora anonymously out of the box, or sign in with your YouTube Music account for personalized Home shelves, Quick Picks, and age-gated tracks
+- **YouTube Music library & remote sync**: browse your YouTube Music playlists, liked songs, albums, followed artists, and podcasts in the dedicated **YT Music** tab (with category filters, sorting, and Android TV support), create/rename/delete playlists, and sync likes, subscriptions, library saves, and playlist track edits directly from detail screens, context menus, and the player
 - **Android**: sign in directly inside the app via WebView
 - **Linux & Android TV**: link your account from a signed-in Android phone over local Wi-Fi by scanning an encrypted QR code (verified with a 6-digit confirmation code)
 
@@ -84,9 +85,9 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 
 ### 🖥️ Desktop & extras
 
-- Adaptive layouts (phone, tablet, wide) and a standalone 10-foot Android TV UI with D-pad navigation
+- Adaptive layouts (phone, tablet, wide) with right-click context menus on desktop, plus a standalone 10-foot Android TV UI with D-pad navigation
 - Sonora Pulse themes: light, dark, AMOLED
-- Linux tray and MPRIS; auto-update from GitHub Releases with in-app release notes
+- Localized Linux tray controls (DBusMenu) and MPRIS; auto-update from GitHub Releases with in-app release notes
 - Headless CLI, backup/restore, P2P library sync over Wi-Fi, Sonora Wrapped, English and Italian
 
 ## 📱 Supported Platforms

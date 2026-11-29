@@ -133,7 +133,7 @@ Shell family selection matches `AppShell`: compact when `shortestSide < 600` (`i
 
 ### Mobile
 
-`MobileShell` keeps the `NavigationBar` (64) as the dock. The mini player is a separate card above it: 60 tall, inset `kCompactContentPadding`, with an 8 gap above the bar. Light fill is `surfaceContainerLowest` at 95%. Dark fill is `surfaceContainerLow` at 95% with `darkBorder`. Artwork is 44 at radius 12. Like and the gradient play control sit on the right. While the track is switching, that card keeps this row. The 80 shelf uses a three-zone skeleton: identity, transport, actions. The like stays in the identity zone, against the title. There is no master rail and no utility rail. The four families stay stacked and chip-driven.
+`MobileShell` keeps the `NavigationBar` (64) as the dock (capped at 5 primary destinations: Home, Search, Library, YT Music, Downloads; Ask sits in a floating action button above the dock). The mini player is a separate card above it: 60 tall, inset `kCompactContentPadding`, with an 8 gap above the bar. Light fill is `surfaceContainerLowest` at 95%. Dark fill is `surfaceContainerLow` at 95% with `darkBorder`. Artwork is 44 at radius 12. Like and the gradient play control sit on the right. While the track is switching, that card keeps this row. The 80 shelf uses a three-zone skeleton: identity, transport, actions. The like stays in the identity zone, against the title. There is no master rail and no utility rail. The four families stay stacked and chip-driven.
 
 The shell measures the whole dock (bar, mini player, and dock banners) and reserves that height above the page area, so no list, entity screen, or docked input draws its last row under the chrome. Pages see no bottom chrome inset of their own and keep their usual 16–24 content padding.
 
@@ -142,7 +142,7 @@ The shell measures the whole dock (bar, mini player, and dock banners) and reser
 | Horizontal pad | `kCompactContentPadding` (16) |
 | Master / utility rail | None |
 | Feed columns | Always 2, even when content width is ≥ 600 (landscape) |
-| Facet | Horizontal chips (Library, Downloads, Search) — not a tablet master–detail split |
+| Facet | Horizontal chips (Library, YT Music, Downloads, Search) — not a tablet master–detail split |
 | Entity | Stacked header and list. Icon `DetailActionsBar` (not labeled) |
 | Document | Settings is a category list that pushes detail — no master rail |
 
@@ -192,7 +192,7 @@ Home mood chips sit in the `AppBar` bottom on compact, tablet, and wide, and sta
 
 Left filter rail `kFacetFilterRailWidth` (200), a fluid center with padding 32, and at ≥1600 a right utility rail `kFacetUtilityRailWidth` (280) on Search and Downloads. Library stays two columns at every width: the tab rail and the content. Sort and the list/grid switch sit in a row above the list. The loading skeleton follows that switch: a tile list, or the same grid. Wide Search All uses one shelf grid with the facet column count. Do not wrap the page in `Center` plus a `maxWidth`, and do not put the wide page in a `Card`. Library matches stay on Search, above the catalog results. The Library page is browse-only.
 
-Screens: Search, Library, Downloads.
+Screens: Search, Library, YT Music, Downloads.
 
 ### Entity
 

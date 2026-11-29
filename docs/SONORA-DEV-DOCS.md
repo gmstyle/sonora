@@ -64,7 +64,8 @@ lib/
 │   ├── utils/
 │   │   ├── backup_utils.dart           # JSON serialize/deserialize (no I/O)
 │   │   ├── linux_single_instance.dart  # Unix-socket single-instance + argv URI forward
-│   │   ├── linux_tray_service.dart     # System tray for Linux
+│   │   ├── linux_tray_models.dart      # DBusMenu model structs for Linux tray actions
+│   │   ├── linux_tray_service.dart     # System tray for Linux (tray_manager + localized DBusMenu)
 │   │   ├── notification_utils.dart     # Android foreground notification for download
 │   │   ├── playlist_url_parser.dart    # YouTube / Spotify playlist URL → id
 │   │   └── platform_utils.dart         # isAndroid, isLinux helpers
@@ -177,11 +178,12 @@ lib/
     │   ├── ask_notification_service.dart # Pulse Drop local notifications (ask_drop:{id} payload)
     │   ├── ask_storage_provider.dart     # Reactive Ask conversations/messages/drops streams
     │   ├── youtube_account_provider.dart # YoutubeAccountNotifier + youtubeAccountInfoProvider
+    │   ├── ytm_library_notifier.dart     # YtmLibraryNotifier remote YTM mutations & targets
     │   ├── play_podcast_use_case_provider.dart
     │   └── ... (DI wiring providers)
     ├── shared/
-    │   ├── layouts/                      # app_shell, mobile_shell, tablet_shell, wide_shell
-    │   └── widgets/                      # shared widgets; youtube_account_button.dart; ContextMenuSheet facade + context_menu/ (entity sheets)
+    │   ├── layouts/                      # app_shell, mobile_shell, tablet_shell, wide_shell, shell_destinations
+    │   └── widgets/                      # shared cards (incl. PodcastCard), tiles, AskIcon, YtmLogoIcon, YtmDetailActionButton, ContextMenuSheet facade + context_menu/ (incl. ytm_context_actions, ytm_playlist_picker_sheet)
     └── features/
         ├── home/                         # HomeScreen + 3 layouts + HomeSectionRenderer (podcast/episode cards)
         ├── search/                       # SearchScreen: catalog results plus local library matches
@@ -217,8 +219,9 @@ lib/
         │   └── widgets/                  # Tab views + podcasts_tab, stats_tab, sonora_wrapped_view
         ├── downloads/                    # DownloadsScreen: active batches + completed groups (mobile accordion / tablet–wide split)
         ├── ask/                          # AskScreen (/ask hub) + AskChatNotifier + Rich Cards + Guided Sheets + Follow-up Chips + Pulse Drops (hidden on TV)
+        ├── ytm_library/                  # YtmLibraryScreen (/ytmusic) + YtmLibraryFeedNotifier + split/mobile layouts + playlist create/rename dialog
         ├── settings/                     # SettingsScreen + 3 layouts + local_sync_panel + youtube_login_webview + device_link_*
-        └── tv/                           # Android TV 10-foot UI (TvShell, TvYoutubeAccountDialog, dedicated TV screens & widgets)
+        └── tv/                           # Android TV 10-foot UI (TvShell, TvYoutubeAccountDialog, TvYtmLibraryScreen, dedicated TV screens & widgets)
 ```
 
 At repository root, `workers/ask-proxy/` hosts the TypeScript Cloudflare Worker proxy backed by Cloudflare Secrets Store and Workers KV (see §24).
@@ -752,11 +755,11 @@ Affinity controls (shared [`DetailAffinityButton`](lib/presentation/shared/widge
 | Follow (artist) | Lucide `userPlus` → `userCheck` | `colorScheme.primary` | Detail bar, context sheet |
 | Subscribe (podcast) / save episode | Lucide `bookmark` → `bookmarkCheck` | `colorScheme.primary` | Detail bar, context sheet, player (episodes) |
 
-Local playlist download in-bar uses [`DetailDownloadButton`](lib/presentation/shared/widgets/detail_download_button.dart) (loader / check / count + primary tint when in progress or partial).
+Local playlist download in-bar uses [`DetailDownloadButton`](lib/presentation/shared/widgets/detail_download_button.dart) (loader / check / count + primary tint when in progress or partial). When signed in to YouTube Music, `DetailActionsBar` also accepts an optional `ytmControl` slot ([`YtmDetailActionButton`](lib/presentation/shared/widgets/ytm_detail_action_button.dart)) for one-tap remote subscribe/save/playlist actions, while the player surfaces [`YtmPlayerLikeButton`](lib/presentation/shared/widgets/ytm_detail_action_button.dart) (initialized from `SongFull.likeStatus` and supporting right-click/long-press playlist picking) and [`YtmPlayerPlaylistButton`](lib/presentation/shared/widgets/ytm_detail_action_button.dart).
 
 ### 7.2 Navigation
 
-Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell`.
+Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell` and destination descriptors in [`shell_destinations.dart`](lib/presentation/shared/layouts/shell_destinations.dart).
 
 | Branch | Path | Screen | Sub-routes |
 |---|---|---|---|
@@ -764,7 +767,10 @@ Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell`.
 | 1 | `/search` | SearchScreen | `podcast/:browseId`, `episode/:videoId`, `user/:channelId` (+ nested videos/playlists), plus shared artist/album/playlist routes as needed (includes `SearchOpenAskButton` handoff to `/ask?prompt=...`) |
 | 2 | `/library` | LibraryScreen | — (tabs: favorites, artists, playlists, albums, **podcasts**, history, mixes, stats) |
 | 3 | `/downloads` | DownloadsScreen | — |
-| 4 | `/ask` | AskScreen | — (`initialPrompt`, `initialDropId`; rendered in `MobileShell`/`TabletShell`/`WideShell` with unread drop badge via `askUnreadDropsCountProvider`; `TvShell` stays on 4 branches `0..3`) |
+| 4 | `/ask` | AskScreen | — (`initialPrompt`, `initialDropId`; non-TV only — `MobileShell` opens Ask via FAB above the dock with unread drop badge while `NavigationBar` stays at 5 destinations) |
+| 5 | `/ytmusic` | YtmLibraryScreen | — (`TvShell` uses `tvDestinations` which shows branches `0, 1, 2, 5, 3` via `TvYtmLibraryScreen`, keeping `/ask` hidden) |
+
+Shared cards (`ScaleButton`) and entity list tiles (`SongTile`, `AlbumTile`, `PlaylistTile`, `ArtistTile`, `PodcastTile`, `EpisodeTile`, plus custom playlist rows) trigger `onSecondaryTap` context menus on Linux desktop, and [`presentContextMenu`](lib/presentation/shared/widgets/context_menu/context_menu_presenter.dart) resets `ListTileTheme` to `Theme.of(context).listTileTheme` so page-local `ListTileTheme.merge` overrides (such as `SearchWideLayout` zero padding) do not alter menu rows.
 
 Artist album and single “show all” routes use `MusicRepository.getArtistAlbums` / `getArtistSingles`. Those `dart_ytmusic_api` methods follow discography browse continuations (up to 10 pages) so the full catalog is returned when YouTube Music paginates the grid. When that call is empty or fails, the screen still lists the releases already shown on the artist page.
 
@@ -987,10 +993,10 @@ Now Playing actions are built adaptively in `PlayerMediaControls.build`:
 
 ### 11.1 System Tray
 
-`LinuxTrayService` uses `tray_manager` for:
+`LinuxTrayService` uses `tray_manager` and [`linux_tray_models.dart`](../lib/core/utils/linux_tray_models.dart) (`DBusMenu`) for:
 
 - Tray icon with play/pause state
-- Context menu: Show, Play/Pause, Next, Previous, Quit
+- Localized context menu: Now Playing header, Play/Pause, Next, Previous, Toggle Like, Shuffle/Repeat mode, Queue submenu, Sleep timer, Mute/Volume presets, Offline toggle, quick navigation (Home, Search, Library, YT Music, Downloads, Ask), Resume/Shuffle Liked, and Quit
 - `window_manager` with `setPreventClose(true)` — close → hide to tray
 
 ### 11.2 MPRIS
@@ -1459,14 +1465,20 @@ Shared widgets live in [youtube_account_button.dart](../lib/presentation/shared/
 - **Android TV (`TvShell`)**: Focusable `_TvNavItem` above Settings in the left overlay drawer; when signed in, opens the D-pad navigable `TvYoutubeAccountDialog`; when signed out, opens the D-pad `DeviceLinkQrPanel` dialog.
 - **Settings (`_AccountSection`)**: Shares `YoutubeAccountAvatar`, `confirmYoutubeSignOut` (which also clears Android WebView cookies), and the same `isAndroid && !isTv` vs `isLinux || isTv` routing.
 
+### 22.5 Personal YT Music Library & Remote Sync
+
+- **Screen & Feed ([`YtmLibraryScreen`](../lib/presentation/features/ytm_library/ytm_library_screen.dart), [`YtmLibraryFeedNotifier`](../lib/presentation/features/ytm_library/providers/ytm_library_provider.dart))**: Mounted at `/ytmusic` (`kYtmLibraryBranchIndex = 5`), rendering `YtmSignedOutView` when signed out and `YtmLibraryBody` (reusing `libraryCollectionGridDelegate`, `LibraryCollectionShimmer`, and shared `AlbumCard` / `PlaylistCard` / `ArtistCard` / `PodcastCard` and entity `*Tile` widgets) when signed in. Category filter chips (`All`, playlists, songs, albums, artists, podcasts) and sort continuations (`selectSort`) preserve active selections across feed invalidations within the same account session.
+- **Mutations ([`YtmLibraryNotifier`](../lib/presentation/providers/ytm_library_notifier.dart))**: `ytmLibraryActionsProvider` provides optimistic state with automatic rollback for `rateSong`, `rateCollection` (albums/playlists/podcasts), `setArtistSubscription`, `createPlaylist`, `addVideosToPlaylist`, `removeVideoFromPlaylist`, `renamePlaylist`, and `deletePlaylist`, while invalidating `ytmLibraryFeedProvider`, `playlistProvider` / `playlistVideosProvider` (`LM`/`VLLM` + VL/plain variants), `artistProvider`, `albumProvider`, and `songFullProvider`.
+- **Detail, Player & Context Menu Integration**: `DetailActionsBar.ytmControl` (`YtmDetailActionButton`), `YtmPlayerLikeButton` / `YtmPlayerPlaylistButton` (reading `SongFull.likeStatus` when online via `resolveYtmSongLiked`), `Ytm*ContextActions`, and `YtmPlaylistPickerSheet` (add/remove playlist toggle) expose remote sync actions while authenticated and online.
+
 ---
 
 ## 23. Android TV (10-Foot UI)
 
 Android TV is a **device shell** (`isAndroidTvProvider`, overridden in `main.dart` from `AndroidTv.isAndroidTv`) rather than a width breakpoint. It reuses domain, data, player, Riverpod providers, and `go_router` routes while keeping presentation 100% detached under `lib/presentation/features/tv/`.
 
-- **Shell & Navigation (`TvShell`)**: Left collapsed icon rail that expands on focus into an overlay drawer; `/settings` is a sibling `context.push` route rather than a fifth tab.
-- **Browser Home & Focus**: Vertical stack of horizontal shelves (Quick Picks, Smart Mixes, playlists, new releases, offline shelves) sized via `tv_metrics.dart` (`TvFocusable` glow/scale). Pressing D-pad Left on the first item of a shelf calls `TvShellFocus.requestSidebar`.
+- **Shell & Navigation (`TvShell`)**: Left collapsed icon rail that expands on focus into an overlay drawer covering `tvDestinations` (`/`, `/search`, `/library`, `/ytmusic`, `/downloads`, excluding `/ask`); `/settings` is a sibling `context.push` route rather than a sixth tab.
+- **Browser Home & Focus**: Vertical stack of horizontal shelves (Quick Picks, Smart Mixes, playlists, new releases, offline shelves, plus [`TvYtmLibraryScreen`](../lib/presentation/features/tv/screens/tv_ytm_library_screen.dart)) sized via `tv_metrics.dart` (`TvFocusable` glow/scale). Pressing D-pad Left on the first item of a shelf calls `TvShellFocus.requestSidebar`.
 - **Now Playing & Lyrics**: Top-right now-playing pill (`TvNowPlayingPill`) and a sidebar entry open a full-bleed Now Playing overlay (not a `/player` route) with synced lyrics and translation support; playback on TV is foreground-only (leaving foreground stops audio) and stays active across the system screensaver.
 - **Dialogs & Manifest**: Long-press (Select hold) opens centered D-pad context-menu dialogs; Search uses the system Android TV IME; `AndroidManifest.xml` declares `LEANBACK_LAUNCHER`, `leanback`/`touchscreen` (`required="false"`), and `android:banner` for sideload distribution.
 
@@ -1490,7 +1502,7 @@ Sonora Ask provides an integrated, music-scoped conversational hub at `/ask` alo
   - Rich cards (`AskMixAttachment`, `AskPlaylistWriteProposal`, `AskArtistsAttachment`, `AskTracksAttachment`, `AskAlbumsAttachment`, `AskPlaylistsAttachment`, `AskPodcastsAttachment`, `AskEpisodesAttachment`) are persisted inside `ask_messages.attachmentsJson` and render the app's native catalog widgets (`SongTile`, `ArtistCard`, `AlbumCard`, `PlaylistCard`, `PodcastTile`, `EpisodeTile`) so context menus and detail navigation work seamlessly.
   - No Drift playlist or library table is mutated until the user taps **Confirm & save** / **Save playlist** (or **Discard**). Before saving an unsaved mix or pending proposal, users can remove individual unwanted tracks directly from the card, and persisted playlist entries preserve `track.isVideo`.
 - **Hub UI, Cancellation, Follow-ups & Entry Points ([`AskScreen`](../lib/presentation/features/ask/ask_screen.dart), [`openAskFromContextMenu`](../lib/presentation/shared/widgets/context_menu/context_menu_presenter.dart))**:
-  - Adaptive layouts across mobile, tablet, and desktop (guided quick actions, parametric `Expand Playlist` and `Tailored Mix` overlays, conversation drawer/rail with confirmation before clearing history, Pulse Drops strip/utility rail, web-search toggle, credit badge). Android TV (`TvShell`) keeps 4 branches and does not expose Ask.
+  - Adaptive layouts across mobile, tablet, and desktop (guided quick actions, parametric `Expand Playlist` and `Tailored Mix` overlays, conversation drawer/rail with confirmation before clearing history, Pulse Drops strip/utility rail, web-search toggle, credit badge, [`AskIcon`](../lib/presentation/shared/widgets/ask_icon.dart) brand mark). Android TV (`TvShell`) hides Ask (`tvDestinations` excludes `/ask`).
   - Displays live localized `AskProgressPhase` status while generating. Stopping a turn (`AskCancelledException`, Stop button or Esc on desktop) removes the discarded user message, restores the prompt in the composer and drops a conversation created by that turn. Non-duplicating **Retry** on transient failures, in-place **Regenerate** of the last reply, copy-answer, and contextual `AskFollowUpChips` after assistant turns.
   - Contextual Ask entry points launch a fresh `/ask?prompt=...` conversation from Search (`SearchOpenAskButton`), Song (`Ask Sonora for similar`), Artist (`Ask Sonora for similar`), and Local Playlist (`Expand with Ask`) context menus (disabled when offline, hidden on Android TV).
   - Assistant responses render via `gpt_markdown` (`SelectionArea` + `GptMarkdown`, `isStreaming: false`, `useDollarSignsForLatex: false`, theme-matched `GptMarkdownStyleSheet`, `http`/`https` link validation via `url_launcher`) as plain text in a centered reading column (760 max) with rich cards below; only the user turn uses a tinted chat bubble.
