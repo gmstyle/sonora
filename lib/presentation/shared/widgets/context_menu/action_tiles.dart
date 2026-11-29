@@ -71,31 +71,40 @@ class TvContextMenuTile extends StatelessWidget {
 }
 
 class ActionTile extends ConsumerWidget {
-  final IconData icon;
+  /// Material icon for the touch list and the TV pill.
+  final IconData? icon;
+
+  /// Custom leading mark for the touch list; wins over [icon].
+  final Widget? leading;
   final String label;
   final VoidCallback onTap;
   final bool enabled;
 
   const ActionTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.leading,
     required this.label,
     required this.onTap,
     this.enabled = true,
-  });
+  }) : assert(icon != null || leading != null, 'ActionTile needs an icon');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final iconData = icon;
     if (ref.watch(isAndroidTvProvider)) {
+      // Custom marks (the Ask icon) have no IconData pill; the Ask actions are
+      // filtered out on TV by their callers.
+      if (iconData == null) return const SizedBox.shrink();
       return TvContextMenuTile(
-        icon: icon,
+        icon: iconData,
         label: label,
         onTap: onTap,
         enabled: enabled,
       );
     }
     return ListTile(
-      leading: Icon(icon),
+      leading: leading ?? Icon(iconData),
       title: Text(label),
       onTap: enabled ? onTap : null,
       enabled: enabled,

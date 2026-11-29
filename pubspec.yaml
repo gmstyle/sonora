@@ -143,6 +143,7 @@ flutter:
   generate: true
   assets:
     - assets/
+    - assets/icons/
     # Shown on the in-app license page (Settings → Info → Licenses).
     - LICENSE
 

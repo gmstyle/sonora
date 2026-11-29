@@ -27,6 +27,7 @@ import '../../providers/update_notifier.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../library/providers/library_provider.dart';
 import '../search/providers/search_provider.dart';
+import '../../shared/widgets/ask_icon.dart';
 import '../../shared/widgets/sonora_logo.dart';
 import '../../shared/widgets/update_dialog.dart';
 import '../../shared/widgets/youtube_account_button.dart';
@@ -76,7 +77,7 @@ class SettingsScreenContent extends ConsumerWidget {
               horizontal: 16,
               vertical: 4,
             ),
-            leading: Icon(category.icon, color: theme.colorScheme.primary),
+            leading: category.buildIcon(color: theme.colorScheme.primary),
             title: Text(
               category.getTitle(context),
               style: theme.textTheme.titleMedium?.copyWith(
@@ -754,10 +755,7 @@ class _AiSectionState extends ConsumerState<_AiSection> {
       title: l10n.aiSettings,
       children: [
         ListTile(
-          leading: Icon(
-            LucideIcons.sparkles,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+          leading: AskIcon(color: Theme.of(context).colorScheme.primary),
           title: Text(l10n.aiDeepSeekStatusTitle),
           subtitle: Text(statusSubtitle),
         ),

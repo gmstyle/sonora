@@ -21,6 +21,7 @@ import '../../../providers/player_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/youtube_account_provider.dart';
+import '../../../shared/widgets/ask_icon.dart';
 import '../../../shared/widgets/detail_affinity_button.dart';
 import '../../../shared/widgets/ytm_detail_action_button.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
@@ -659,8 +660,7 @@ Widget buildBottomActionsRow(
           if (showPlayerAsk)
             IconButton(
               style: actionStyle,
-              icon: Icon(
-                LucideIcons.sparkles,
+              icon: AskIcon(
                 size: iconSize,
                 color: insightsOpen
                     ? PlayerColors.of(context).accent

@@ -10,6 +10,7 @@ import '../../../../domain/models/queue_track.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/player_insights_provider.dart';
 import '../../../providers/player_provider.dart';
+import '../../../shared/widgets/ask_icon.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 
 /// Opens curiosities in the full player.
@@ -191,7 +192,7 @@ class _InsightsEmpty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.sparkles, size: 48, color: pc.labelMuted),
+          AskIcon(size: 48, color: pc.labelMuted),
           const SizedBox(height: 16),
           Text(
             message,
@@ -228,7 +229,7 @@ class _AiDisclaimer extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(LucideIcons.sparkles, size: 18, color: scheme.secondary),
+            AskIcon(size: 18, color: scheme.secondary),
             const SizedBox(width: 10),
             Expanded(
               child: Column(

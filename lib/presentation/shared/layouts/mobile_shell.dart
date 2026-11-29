@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../l10n/app_localizations.dart';
@@ -13,6 +12,7 @@ import '../../providers/player_provider.dart';
 import '../../providers/playlist_import_job_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../widgets/action_feedback_listener.dart';
+import '../widgets/ask_icon.dart';
 import '../widgets/branch_fade_transition.dart';
 import '../widgets/dock_status_banners.dart';
 import '../widgets/playlist_import_job_host.dart';
@@ -169,11 +169,7 @@ class _MobileAskMiniFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final icon = Icon(
-      LucideIcons.sparkles,
-      size: 20,
-      color: cs.onPrimaryContainer,
-    );
+    final icon = AskIcon(size: 20, color: cs.onPrimaryContainer);
     return Tooltip(
       message: tooltip,
       child: SizedBox(

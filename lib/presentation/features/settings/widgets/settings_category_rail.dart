@@ -98,7 +98,7 @@ class _SettingsCategoryRailItem extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Icon(category.icon, size: 20, color: color),
+              category.buildIcon(size: 20, color: color),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

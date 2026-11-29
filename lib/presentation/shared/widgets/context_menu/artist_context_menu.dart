@@ -19,6 +19,7 @@ import '../../../providers/music_repository_provider.dart';
 import '../../../providers/play_album_use_case_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/start_radio_use_case_provider.dart';
+import '../ask_icon.dart';
 import '../detail_actions_bar.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
@@ -222,7 +223,7 @@ class ArtistContextMenuSheet extends ConsumerWidget {
                     ),
                   if (!ref.watch(isAndroidTvProvider))
                     ActionTile(
-                      icon: LucideIcons.sparkles,
+                      leading: const AskIcon(),
                       label: AppLocalizations.of(context)!
                           .askContextSimilarArtists,
                       enabled: !isOffline,

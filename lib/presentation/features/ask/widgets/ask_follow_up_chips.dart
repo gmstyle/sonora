@@ -3,17 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/ask_chat_models.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ask_icon.dart';
 
 class AskFollowUpSuggestion {
   const AskFollowUpSuggestion({
-    required this.icon,
+    this.icon,
     required this.label,
     required this.prompt,
-  });
+    this.isAskMark = false,
+  }) : assert(icon != null || isAskMark, 'Suggestion needs an icon');
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final String prompt;
+
+  /// Renders the Sonora Ask mark instead of [icon].
+  final bool isAskMark;
 }
 
 List<AskFollowUpSuggestion> buildAskFollowUpSuggestions(
@@ -62,7 +67,7 @@ List<AskFollowUpSuggestion> buildAskFollowUpSuggestions(
       ),
       if (proposal.operation != 'remove')
         AskFollowUpSuggestion(
-          icon: LucideIcons.sparkles,
+          isAskMark: true,
           label: l10n.askFollowUpSimilarArtists,
           prompt: l10n.askFollowUpSimilarArtistsPrompt,
         ),
@@ -163,6 +168,7 @@ class AskFollowUpChips extends StatelessWidget {
     final suggestions = buildAskFollowUpSuggestions(message, l10n);
     if (suggestions.isEmpty) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
+    final avatarColor = enabled ? cs.primary : cs.onSurfaceVariant;
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -172,11 +178,9 @@ class AskFollowUpChips extends StatelessWidget {
         children: [
           for (final item in suggestions)
             ActionChip(
-              avatar: Icon(
-                item.icon,
-                size: 15,
-                color: enabled ? cs.primary : cs.onSurfaceVariant,
-              ),
+              avatar: item.isAskMark
+                  ? AskIcon(size: 15, color: avatarColor)
+                  : Icon(item.icon!, size: 15, color: avatarColor),
               label: Text(item.label),
               visualDensity: VisualDensity.compact,
               onPressed: enabled ? () => onSelectPrompt(item.prompt) : null,

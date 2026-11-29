@@ -17,6 +17,7 @@ import '../../providers/ask_llm_provider.dart';
 import '../../providers/ask_storage_provider.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../shared/layouts/shell_destinations.dart';
+import '../../shared/widgets/ask_icon.dart';
 import '../../shared/widgets/feedback_toast.dart';
 import 'providers/ask_chat_provider.dart';
 import 'widgets/ask_composer.dart';
@@ -528,7 +529,7 @@ class _AskScreenState extends ConsumerState<AskScreen> {
                         final conv = convs[i];
                         return ListTile(
                           selected: conv.id == activeId,
-                          leading: const Icon(LucideIcons.sparkles, size: 18),
+                          leading: const AskIcon(size: 18),
                           title: Text(
                             conv.title,
                             maxLines: 1,
@@ -707,7 +708,7 @@ class _AskConversationBody extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(LucideIcons.sparkles, color: cs.primary, size: 24),
+                      AskIcon(color: cs.primary, size: 24),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(

@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/sonora_pulse_tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/android_tv_provider.dart';
+import '../../shared/widgets/ask_icon.dart';
 
 /// Pops Settings when it was pushed onto the stack; otherwise goes home
 /// (deep link `/settings` with nothing to pop).
@@ -293,11 +294,7 @@ class SettingsCategoryHeader extends StatelessWidget {
             color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(SonoraPulseTokens.radiusSm),
           ),
-          child: Icon(
-            category.icon,
-            size: 22,
-            color: theme.colorScheme.primary,
-          ),
+          child: category.buildIcon(size: 22, color: theme.colorScheme.primary),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -888,26 +885,27 @@ extension SettingsCategoryExtension on SettingsCategory {
     }
   }
 
-  IconData get icon {
+  /// Leading mark for this category's tile and split-view header.
+  Widget buildIcon({required Color color, double size = 24}) {
     switch (this) {
       case SettingsCategory.appearance:
-        return LucideIcons.palette;
+        return Icon(LucideIcons.palette, size: size, color: color);
       case SettingsCategory.playback:
-        return LucideIcons.sliders;
+        return Icon(LucideIcons.sliders, size: size, color: color);
       case SettingsCategory.downloads:
-        return LucideIcons.download;
+        return Icon(LucideIcons.download, size: size, color: color);
       case SettingsCategory.ai:
-        return LucideIcons.sparkles;
+        return AskIcon(size: size, color: color);
       case SettingsCategory.background:
-        return LucideIcons.batteryFull;
+        return Icon(LucideIcons.batteryFull, size: size, color: color);
       case SettingsCategory.account:
-        return LucideIcons.user;
+        return Icon(LucideIcons.user, size: size, color: color);
       case SettingsCategory.privacy:
-        return LucideIcons.shield;
+        return Icon(LucideIcons.shield, size: size, color: color);
       case SettingsCategory.backup:
-        return LucideIcons.refreshCw;
+        return Icon(LucideIcons.refreshCw, size: size, color: color);
       case SettingsCategory.about:
-        return LucideIcons.info;
+        return Icon(LucideIcons.info, size: size, color: color);
     }
   }
 }

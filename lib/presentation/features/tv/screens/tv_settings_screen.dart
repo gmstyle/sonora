@@ -181,7 +181,9 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
                                 },
                                 borderRadius: BorderRadius.circular(14),
                                 child: _TvSettingsNavRow(
-                                  icon: TvSettingsScreen._categories[i].icon,
+                                  iconBuilder: (color) => TvSettingsScreen
+                                      ._categories[i]
+                                      .buildIcon(size: 20, color: color),
                                   label: TvSettingsScreen._categories[i]
                                       .getTitle(context),
                                   selected:
@@ -239,12 +241,12 @@ class _TvSettingsScreenState extends ConsumerState<TvSettingsScreen> {
 
 /// Avoids [ListTile] ink/Material asserts inside [TvFocusable] chrome.
 class _TvSettingsNavRow extends StatelessWidget {
-  final IconData icon;
+  final Widget Function(Color color) iconBuilder;
   final String label;
   final bool selected;
 
   const _TvSettingsNavRow({
-    required this.icon,
+    required this.iconBuilder,
     required this.label,
     required this.selected,
   });
@@ -272,7 +274,7 @@ class _TvSettingsNavRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: fg),
+          iconBuilder(fg),
           const SizedBox(width: 14),
           Expanded(
             child: Text(

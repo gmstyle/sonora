@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/ask_icon.dart';
 import '../../library/providers/library_provider.dart';
 
 Future<String?> showAskExpandPlaylistSheet(BuildContext context) {
@@ -223,7 +224,7 @@ class _ExpandPlaylistOverlayBodyState
                       const SizedBox(height: 20),
                       FilledButton.icon(
                         onPressed: () => _submit(context, l10n, selected),
-                        icon: const Icon(LucideIcons.sparkles, size: 18),
+                        icon: const AskIcon(size: 18),
                         label: Text(l10n.askExpandSubmit),
                       ),
                     ],

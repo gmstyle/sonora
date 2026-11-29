@@ -11,6 +11,7 @@ import '../../../providers/ask_llm_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/lyrics_translation_provider.dart';
 import '../../../providers/music_repository_provider.dart';
+import '../../../shared/widgets/ask_icon.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 
 final lyricsProvider = FutureProvider.family<TimedLyricsRes?, String>((
@@ -248,8 +249,7 @@ class _TranslateAskAction extends ConsumerWidget {
                   ),
                 )
               else
-                Icon(
-                  LucideIcons.sparkles,
+                AskIcon(
                   size: 16,
                   color: showTranslation ? pc.accent : pc.titlePrimary,
                 ),
@@ -283,7 +283,7 @@ class _TranslationDisclaimer extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Icon(LucideIcons.sparkles, size: 16, color: pc.accent),
+            AskIcon(size: 16, color: pc.accent),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

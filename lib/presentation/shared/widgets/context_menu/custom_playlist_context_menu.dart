@@ -18,6 +18,7 @@ import '../../../providers/library_notifier.dart';
 import '../../../providers/play_local_playlist_use_case_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/spotify_sync_cooldown_provider.dart';
+import '../ask_icon.dart';
 import '../detail_actions_bar.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
@@ -212,7 +213,7 @@ class CustomPlaylistContextMenuSheet extends ConsumerWidget {
                   ],
                   if (!ref.watch(isAndroidTvProvider))
                     ActionTile(
-                      icon: LucideIcons.sparkles,
+                      leading: const AskIcon(),
                       label: l10n.askContextExpandPlaylist,
                       enabled: !isOffline,
                       onTap: () => openAskFromContextMenu(

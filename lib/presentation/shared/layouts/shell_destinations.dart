@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../widgets/ask_icon.dart';
 import '../widgets/ytm_logo_icon.dart';
 
 const int kHomeBranchIndex = 0;
@@ -95,9 +96,8 @@ final ShellDestination _downloadsDest = ShellDestination(
 final ShellDestination _askDest = ShellDestination(
   branchIndex: kAskBranchIndex,
   label: (l) => l.askNavLabel,
-  fallbackIconData: LucideIcons.sparkles,
   iconBuilder: (_, {required selected, color, size = 24}) =>
-      Icon(LucideIcons.sparkles, size: size, color: color),
+      AskIcon(size: size, color: color),
 );
 
 /// Mobile bottom NavigationBar destinations (capped at 5; Ask lives in a FAB).

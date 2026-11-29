@@ -16,6 +16,7 @@ import '../../../providers/download_provider.dart';
 import '../../../providers/library_notifier.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/start_radio_use_case_provider.dart';
+import '../ask_icon.dart';
 import '../explicit_badge.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
@@ -331,7 +332,7 @@ class SongContextMenuSheet extends ConsumerWidget {
                     ),
                   if (isPlayable && !ref.watch(isAndroidTvProvider))
                     ActionTile(
-                      icon: LucideIcons.sparkles,
+                      leading: const AskIcon(),
                       label: AppLocalizations.of(context)!
                           .askContextSimilarSongs,
                       enabled: !isOffline,

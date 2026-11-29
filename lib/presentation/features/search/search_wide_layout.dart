@@ -7,6 +7,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../providers/library_notifier.dart';
+import '../../shared/widgets/ask_icon.dart';
 import '../../shared/widgets/facet_wide_scaffold.dart';
 import '../../shared/widgets/filter_chip_bar.dart';
 import '../../shared/widgets/search_suggestion_tile.dart';
@@ -106,8 +107,7 @@ class SearchOpenAskButton extends ConsumerWidget {
 
     return ActionChip(
       shape: const StadiumBorder(),
-      avatar: Icon(
-        LucideIcons.sparkles,
+      avatar: AskIcon(
         size: 16,
         color: isOffline ? scheme.onSurfaceVariant : scheme.primary,
       ),
