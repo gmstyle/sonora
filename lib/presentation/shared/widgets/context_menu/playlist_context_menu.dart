@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/link/sonora_link.dart';
@@ -185,10 +184,8 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
                     ActionTile(
                       icon: LucideIcons.listVideo,
                       label: AppLocalizations.of(context)!.goToPlaylist,
-                      onTap: () {
-                        context.push('/playlist/$playlistId');
-                        Navigator.pop(context);
-                      },
+                      onTap: () =>
+                          pushFromContextMenu(context, '/playlist/$playlistId'),
                     ),
                   if (showAction(omitActionIds, DetailActionId.save))
                     LikePlaylistActionTile(

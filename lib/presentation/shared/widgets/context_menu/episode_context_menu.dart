@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/link/sonora_link.dart';
@@ -120,8 +119,7 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
                           Navigator.pop(context);
                           goToPodcast(browseId);
                         } else {
-                          context.push('/podcast/$browseId');
-                          Navigator.pop(context);
+                          pushFromContextMenu(context, '/podcast/$browseId');
                         }
                       },
                     ),

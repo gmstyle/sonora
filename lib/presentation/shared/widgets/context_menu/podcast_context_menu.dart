@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/link/sonora_link.dart';
@@ -158,10 +157,8 @@ class PodcastContextMenuSheet extends ConsumerWidget {
                     ActionTile(
                       icon: LucideIcons.micVocal,
                       label: AppLocalizations.of(context)!.goToPodcast,
-                      onTap: () {
-                        context.push('/podcast/$browseId');
-                        Navigator.pop(context);
-                      },
+                      onTap: () =>
+                          pushFromContextMenu(context, '/podcast/$browseId'),
                     ),
                   if (showAction(omitActionIds, DetailActionId.save))
                     LikePodcastActionTile(

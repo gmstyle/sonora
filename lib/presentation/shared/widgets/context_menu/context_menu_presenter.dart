@@ -6,6 +6,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/link/sonora_link.dart';
 import '../../../../domain/usecases/player/start_radio_use_case.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../features/player/player_navigation.dart';
 import '../../../features/tv/tv_metrics.dart';
 import '../../../features/tv/widgets/tv_focusable.dart';
 import '../../../providers/action_feedback_provider.dart';
@@ -181,6 +182,38 @@ void enqueueSingleTrackDownload({
   ).then((proceed) {
     if (proceed == true) start();
   });
+}
+
+/// Closes the active context menu (and any imperative full-player route
+/// underneath it) before pushing [location] onto GoRouter.
+void pushFromContextMenu(BuildContext context, String location) {
+  final router = GoRouter.maybeOf(context);
+  final nav = Navigator.of(context);
+  final rootNav = Navigator.of(context, rootNavigator: true);
+
+  final fullPlayerRoute =
+      activeFullPlayerRoute(rootNav) ?? activeFullPlayerRoute(nav);
+  final playerNav = fullPlayerRoute?.navigator;
+
+  if (nav != playerNav && nav.canPop()) {
+    nav.pop();
+  }
+
+  if (fullPlayerRoute != null && playerNav != null) {
+    var poppedPlayer = false;
+    playerNav.popUntil((route) {
+      if (poppedPlayer) return true;
+      if (identical(route, fullPlayerRoute)) {
+        poppedPlayer = true;
+        return false;
+      }
+      return route.isFirst;
+    });
+  } else if (nav.canPop()) {
+    nav.pop();
+  }
+
+  router?.push(location);
 }
 
 /// Closes the context menu (plus any imperative routes pushed above the

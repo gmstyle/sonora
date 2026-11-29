@@ -1,14 +1,16 @@
 import 'dart:async';
 
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sonora/domain/models/library_models.dart';
 import 'package:sonora/domain/repositories/library_repository.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 import 'package:sonora/presentation/features/album/providers/album_provider.dart';
+import 'package:sonora/presentation/features/player/player_navigation.dart';
 import 'package:sonora/presentation/features/playlist/providers/playlist_provider.dart';
 import 'package:sonora/presentation/features/podcast/providers/podcast_provider.dart';
 import 'package:sonora/presentation/providers/action_feedback_provider.dart';
@@ -35,6 +37,14 @@ class _RecordingLibraryRepository extends Fake implements LibraryRepository {
   @override
   Stream<List<LocalPlaylistModel>> watchAllPlaylists() =>
       Stream.value(const []);
+
+  @override
+  Future<void> updateLikedSongMetadata(
+    String videoId, {
+    String? artistId,
+    String? albumId,
+    String? artistsJson,
+  }) async {}
 }
 
 class _FakePlayer extends PlayerNotifier {
@@ -475,4 +485,356 @@ void main() {
       expect(find.text('Library Root'), findsOneWidget);
     },
   );
+
+  group('context menu Go-to navigation closes full player overlay', () {
+    Future<GoRouter> pumpShellAndRouter(
+      WidgetTester tester, {
+      required Widget Function(BuildContext) fullPlayerBody,
+    }) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final rootKey = GlobalKey<NavigatorState>();
+      final router = GoRouter(
+        navigatorKey: rootKey,
+        initialLocation: '/',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, shell) => Scaffold(
+              body: shell,
+              bottomNavigationBar: TextButton(
+                onPressed: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    trackFullPlayerRoute(
+                      MaterialPageRoute<void>(
+                        fullscreenDialog: true,
+                        builder: (playerCtx) =>
+                            Scaffold(body: fullPlayerBody(playerCtx)),
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open Full Player'),
+              ),
+            ),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, _) => Scaffold(
+                      body: Column(
+                        children: [
+                          TextButton(
+                            onPressed: () => ContextMenuSheet.showForSong(
+                              context,
+                              videoId: 'vid1',
+                              title: 'Song Outside',
+                              artist: 'Artist 1',
+                              artistId: 'art1',
+                              albumId: 'alb1',
+                            ),
+                            child: const Text('Outside Song Menu'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'artist/:artistId',
+                        builder: (ctx, state) => Scaffold(
+                          body: Column(
+                            children: [
+                              Text(
+                                'ARTIST:${state.pathParameters['artistId']}',
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Back'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'album/:albumId',
+                        builder: (ctx, state) => Scaffold(
+                          body: Column(
+                            children: [
+                              Text('ALBUM:${state.pathParameters['albumId']}'),
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Back'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'playlist/:playlistId',
+                        builder: (_, state) => Scaffold(
+                          body: Text(
+                            'PLAYLIST:${state.pathParameters['playlistId']}',
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'podcast/:browseId',
+                        builder: (_, state) => Scaffold(
+                          body: Text(
+                            'PODCAST:${state.pathParameters['browseId']}',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isOfflineProvider.overrideWithValue(false),
+            libraryRepositoryProvider.overrideWithValue(
+              _RecordingLibraryRepository(),
+            ),
+            downloadedIdsProvider.overrideWithValue(const <String>{}),
+            likedAlbumProvider.overrideWith((ref, id) => Stream.value(null)),
+            followedArtistProvider.overrideWith(
+              (ref, id) => Stream.value(null),
+            ),
+            likedPlaylistProvider.overrideWith((ref, id) => Stream.value(null)),
+            likedPodcastProvider.overrideWith((ref, id) => Stream.value(null)),
+            likedEpisodeProvider.overrideWith((ref, id) => Stream.value(null)),
+            ..._songMenuOverrides(),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            locale: const Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets(
+      'song, multi-artist, album, artist, playlist, podcast, and episode menus dismiss full player and show destination',
+      (tester) async {
+        await pumpShellAndRouter(
+          tester,
+          fullPlayerBody: (playerCtx) => Column(
+            children: [
+              const Text('FULL_PLAYER_OVERLAY'),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForSong(
+                  playerCtx,
+                  videoId: 'vid_s1',
+                  title: 'Suggested Song',
+                  artist: 'Artist One',
+                  artistId: 'art_one',
+                  albumId: 'alb_one',
+                ),
+                child: const Text('Song Menu'),
+              ),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForSong(
+                  playerCtx,
+                  videoId: 'vid_s2',
+                  title: 'Collab Song',
+                  artist: 'Artist A, Artist B',
+                  artists: [
+                    ArtistBasic(artistId: 'art_a', name: 'Artist A'),
+                    ArtistBasic(artistId: 'art_b', name: 'Artist B'),
+                  ],
+                ),
+                child: const Text('Collab Song Menu'),
+              ),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForAlbum(
+                  playerCtx,
+                  albumId: 'alb_two',
+                  name: 'Album Two',
+                  artist: 'Artist Two',
+                  artistId: 'art_two',
+                ),
+                child: const Text('Album Menu'),
+              ),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForArtist(
+                  playerCtx,
+                  artistId: 'art_three',
+                  name: 'Artist Three',
+                ),
+                child: const Text('Artist Menu'),
+              ),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForPlaylist(
+                  playerCtx,
+                  playlistId: 'pl_one',
+                  name: 'Playlist One',
+                ),
+                child: const Text('Playlist Menu'),
+              ),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForPodcast(
+                  playerCtx,
+                  browseId: 'pod_one',
+                  name: 'Podcast One',
+                ),
+                child: const Text('Podcast Menu'),
+              ),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForEpisode(
+                  playerCtx,
+                  videoId: 'ep_1',
+                  name: 'Episode 1',
+                  podcastBrowseId: 'pod_two',
+                ),
+                child: const Text('Episode Menu'),
+              ),
+            ],
+          ),
+        );
+
+        Future<void> openPlayerAndMenu(String buttonLabel) async {
+          await tester.tap(find.text('Open Full Player'));
+          await tester.pumpAndSettle();
+          expect(find.text('FULL_PLAYER_OVERLAY'), findsOneWidget);
+          await tester.tap(find.text(buttonLabel));
+          await tester.pumpAndSettle();
+        }
+
+        // Single song -> Go to Artist
+        await openPlayerAndMenu('Song Menu');
+        await tapMenuLabel(tester, 'Go to Artist');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('ARTIST:art_one'), findsOneWidget);
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+
+        // Single song -> Go to Album
+        await openPlayerAndMenu('Song Menu');
+        await tapMenuLabel(tester, 'Go to Album');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('ALBUM:alb_one'), findsOneWidget);
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+
+        // Multi-artist song -> Go to Artists -> pick second artist
+        await openPlayerAndMenu('Collab Song Menu');
+        await tapMenuLabel(tester, 'Go to Artists');
+        await tester.tap(find.text('Artist B'));
+        await tester.pumpAndSettle();
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('ARTIST:art_b'), findsOneWidget);
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+
+        // Album card menu -> Go to Album
+        await openPlayerAndMenu('Album Menu');
+        await tapMenuLabel(tester, 'Go to Album');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('ALBUM:alb_two'), findsOneWidget);
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+
+        // Artist card menu -> Go to Artist
+        await openPlayerAndMenu('Artist Menu');
+        await tapMenuLabel(tester, 'Go to Artist');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('ARTIST:art_three'), findsOneWidget);
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+
+        // Playlist card menu -> Go to Playlist
+        await openPlayerAndMenu('Playlist Menu');
+        await tapMenuLabel(tester, 'Go to Playlist');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('PLAYLIST:pl_one'), findsOneWidget);
+        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+        await tester.pumpAndSettle();
+
+        // Podcast menu -> Go to Podcast
+        await openPlayerAndMenu('Podcast Menu');
+        await tapMenuLabel(tester, 'Go to Podcast');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('PODCAST:pod_one'), findsOneWidget);
+        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+        await tester.pumpAndSettle();
+
+        // Episode menu (without custom callback) -> Go to Podcast
+        await openPlayerAndMenu('Episode Menu');
+        await tapMenuLabel(tester, 'Go to Podcast');
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('PODCAST:pod_two'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'navigating from outside or on top of an existing detail route keeps shell history intact',
+      (tester) async {
+        final router = await pumpShellAndRouter(
+          tester,
+          fullPlayerBody: (playerCtx) => Column(
+            children: [
+              const Text('FULL_PLAYER_OVERLAY'),
+              TextButton(
+                onPressed: () => ContextMenuSheet.showForSong(
+                  playerCtx,
+                  videoId: 'vid_s1',
+                  title: 'Suggested Song',
+                  artist: 'Artist One',
+                  artistId: 'art_one',
+                ),
+                child: const Text('Song Menu'),
+              ),
+            ],
+          ),
+        );
+
+        // 1) Outside full player: / -> Go to Artist -> Back -> /.
+        await tester.tap(find.text('Outside Song Menu'));
+        await tester.pumpAndSettle();
+        await tapMenuLabel(tester, 'Go to Artist');
+
+        expect(find.text('ARTIST:art1'), findsOneWidget);
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+        expect(find.text('Outside Song Menu'), findsOneWidget);
+
+        // 2) Push /album/alb_prev, open full player above it, Go to Artist -> Back returns to /album/alb_prev.
+        router.push('/album/alb_prev');
+        await tester.pumpAndSettle();
+        expect(find.text('ALBUM:alb_prev'), findsOneWidget);
+
+        await tester.tap(find.text('Open Full Player'));
+        await tester.pumpAndSettle();
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsOneWidget);
+
+        await tester.tap(find.text('Song Menu'));
+        await tester.pumpAndSettle();
+        await tapMenuLabel(tester, 'Go to Artist');
+
+        expect(find.text('FULL_PLAYER_OVERLAY'), findsNothing);
+        expect(find.text('ARTIST:art_one'), findsOneWidget);
+
+        await tester.tap(find.text('Back'));
+        await tester.pumpAndSettle();
+        expect(find.text('ALBUM:alb_prev'), findsOneWidget);
+      },
+    );
+  });
 }

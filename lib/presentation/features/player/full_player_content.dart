@@ -9,6 +9,7 @@ import '../../providers/player_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../../domain/models/queue_track.dart';
 import '../../providers/palette_provider.dart';
+import 'player_navigation.dart';
 import 'widgets/player_shared_widgets.dart';
 import 'layouts/mobile_player_layout.dart';
 import 'layouts/tablet_player_layout.dart';
@@ -30,19 +31,24 @@ void openFullPlayer(
     container.read(playerSubViewProvider.notifier).set(subView);
   }
   Navigator.of(context).push(
-    PageRouteBuilder(
-      pageBuilder: (context, animation, secondaryAnimation) =>
-          FullPlayerContent(initialSubView: subView),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final tween = Tween(
-          begin: const Offset(0.0, 1.0),
-          end: Offset.zero,
-        ).chain(CurveTween(curve: Curves.easeOutCubic));
-        return SlideTransition(position: animation.drive(tween), child: child);
-      },
-      transitionDuration: const Duration(milliseconds: 350),
-      reverseTransitionDuration: const Duration(milliseconds: 300),
-      fullscreenDialog: true,
+    trackFullPlayerRoute(
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            FullPlayerContent(initialSubView: subView),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final tween = Tween(
+            begin: const Offset(0.0, 1.0),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: Curves.easeOutCubic));
+          return SlideTransition(
+            position: animation.drive(tween),
+            child: child,
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 350),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        fullscreenDialog: true,
+      ),
     ),
   );
 }

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/extensions/stat_format.dart';
@@ -274,10 +273,10 @@ class SongContextMenuSheet extends ConsumerWidget {
                     ActionTile(
                       icon: LucideIcons.user,
                       label: AppLocalizations.of(context)!.goToArtist,
-                      onTap: () {
-                        context.push('/artist/${navigable.first.artistId}');
-                        Navigator.pop(context);
-                      },
+                      onTap: () => pushFromContextMenu(
+                        context,
+                        '/artist/${navigable.first.artistId}',
+                      ),
                     ),
                   if (!isLoadingArtists && navigable.length > 1)
                     ActionTile(
@@ -287,10 +286,8 @@ class SongContextMenuSheet extends ConsumerWidget {
                         showArtistPicker(
                           context,
                           navigable,
-                          onSelect: (id) {
-                            context.push('/artist/$id');
-                            Navigator.pop(context);
-                          },
+                          onSelect: (id) =>
+                              pushFromContextMenu(context, '/artist/$id'),
                         );
                       },
                     ),
@@ -303,10 +300,10 @@ class SongContextMenuSheet extends ConsumerWidget {
                     ActionTile(
                       icon: LucideIcons.disc,
                       label: AppLocalizations.of(context)!.goToAlbum,
-                      onTap: () {
-                        context.push('/album/$resolvedAlbumId');
-                        Navigator.pop(context);
-                      },
+                      onTap: () => pushFromContextMenu(
+                        context,
+                        '/album/$resolvedAlbumId',
+                      ),
                     ),
                   if (isPlayable)
                     ActionTile(
