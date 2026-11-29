@@ -41,60 +41,80 @@ class EntityShimmer extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final compact = isCompactShell(size);
     final wide = isWideShell(size);
-    final layout = switch (kind) {
-      EntityShimmerKind.artist => EntityBannerLayout.photo,
-      _ when compact => EntityBannerLayout.centered,
-      _ => EntityBannerLayout.cover,
-    };
     final isArtist = kind == EntityShimmerKind.artist;
-    final actionsInHeader =
-        kind != EntityShimmerKind.profile && !compact && !isArtist;
-    final actionsInBody =
-        kind != EntityShimmerKind.profile && (compact || isArtist);
     final showShuffle = kind != EntityShimmerKind.episode;
-    final pad = entityHorizontalPadding(
-      contentWidth,
-      shellShortestSide: size.shortestSide,
-    );
-    final height = EntityBannerHeader.expandedHeight(
-      wide: wide,
-      hasActions: actionsInHeader,
-      layout: layout,
-    );
+    final actionsWidget = kind != EntityShimmerKind.profile
+        ? _ActionsSkeleton(compact: compact, showShuffle: showShuffle)
+        : null;
+
+    if (isArtist) {
+      final height = EntityBannerHeader.expandedHeight(
+        wide: wide,
+        hasActions: false,
+        layout: EntityBannerLayout.photo,
+      );
+
+      return ShimmerLoading.wrap(
+        context,
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              expandedHeight: height,
+              flexibleSpace: const SizedBox(
+                key: Key('entity-shimmer-art'),
+                width: double.infinity,
+                height: double.infinity,
+                child: ColoredBox(color: Colors.white),
+              ),
+            ),
+            SliverPadding(
+              padding: entityBodyPadding(
+                contentWidth,
+                top: 0,
+                bottomInset: MediaQuery.paddingOf(context).bottom,
+                shellShortestSide: size.shortestSide,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: _Body(
+                  kind: kind,
+                  compact: compact,
+                  wide: wide,
+                  circle: false,
+                  actions: actionsWidget,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return ShimmerLoading.wrap(
       context,
       child: CustomScrollView(
         slivers: [
-          SliverAppBar(
+          const SliverAppBar(
             pinned: true,
-            expandedHeight: height,
-            flexibleSpace: _Header(
-              layout: layout,
-              wide: wide,
-              pad: pad,
-              circle: kind == EntityShimmerKind.profile,
-              actions: actionsInHeader
-                  ? _ActionsSkeleton(compact: false, showShuffle: showShuffle)
-                  : null,
-            ),
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
           ),
           SliverPadding(
             padding: entityBodyPadding(
               contentWidth,
-              top: isArtist ? 0 : 16,
+              top: compact ? 4 : 8,
               bottomInset: MediaQuery.paddingOf(context).bottom,
               shellShortestSide: size.shortestSide,
             ),
             sliver: SliverToBoxAdapter(
               child: _Body(
                 kind: kind,
-                actions: actionsInBody
-                    ? _ActionsSkeleton(
-                        compact: compact,
-                        showShuffle: showShuffle,
-                      )
-                    : null,
+                compact: compact,
+                wide: wide,
+                circle: kind == EntityShimmerKind.profile,
+                actions: actionsWidget,
               ),
             ),
           ),
@@ -104,93 +124,76 @@ class EntityShimmer extends StatelessWidget {
   }
 }
 
-class _Header extends StatelessWidget {
-  final EntityBannerLayout layout;
+class _DetailHeaderSkeleton extends StatelessWidget {
+  final bool compact;
   final bool wide;
-  final double pad;
   final bool circle;
-  final Widget? actions;
 
-  const _Header({
-    required this.layout,
+  const _DetailHeaderSkeleton({
+    required this.compact,
     required this.wide,
-    required this.pad,
     required this.circle,
-    required this.actions,
   });
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
-    return switch (layout) {
-      EntityBannerLayout.photo => _photo(),
-      EntityBannerLayout.centered => Padding(
-        padding: EdgeInsets.fromLTRB(pad, top, pad, 12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _Art(size: 140, circle: circle),
-            const SizedBox(height: 14),
-            const _Bar(width: 160, height: 18),
-            const SizedBox(height: 8),
-            const _Bar(width: 100, height: 12),
-          ],
-        ),
-      ),
-      EntityBannerLayout.cover => Padding(
-        padding: EdgeInsets.fromLTRB(pad, top + 12, pad, 8),
-        child: Column(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  _Art(size: wide ? 180 : 148, circle: circle),
-                  const SizedBox(width: 16),
-                  const Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _FractionBar(widthFactor: 0.72, height: 22),
-                        SizedBox(height: 8),
-                        _FractionBar(widthFactor: 0.48, height: 14),
-                        SizedBox(height: 6),
-                        _FractionBar(widthFactor: 0.36, height: 12),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ?actions,
-          ],
-        ),
-      ),
-    };
-  }
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Center(child: _Art(size: 140, circle: circle)),
+          const SizedBox(height: 16),
+          const _Bar(width: 160, height: 20),
+          const SizedBox(height: 8),
+          const _Bar(width: 100, height: 12),
+        ],
+      );
+    }
 
-  Widget _photo() {
-    return const SizedBox(
-      key: Key('entity-shimmer-art'),
-      width: double.infinity,
-      height: double.infinity,
-      child: ColoredBox(color: Colors.white),
+    return Row(
+      children: [
+        _Art(size: wide ? 180 : 148, circle: circle),
+        const SizedBox(width: 28),
+        const Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _FractionBar(widthFactor: 0.72, height: 22),
+              SizedBox(height: 8),
+              _FractionBar(widthFactor: 0.48, height: 14),
+              SizedBox(height: 6),
+              _FractionBar(widthFactor: 0.36, height: 12),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _Body extends StatelessWidget {
   final EntityShimmerKind kind;
+  final bool compact;
+  final bool wide;
+  final bool circle;
   final Widget? actions;
 
-  const _Body({required this.kind, required this.actions});
+  const _Body({
+    required this.kind,
+    required this.compact,
+    required this.wide,
+    required this.circle,
+    required this.actions,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final isArtist = kind == EntityShimmerKind.artist;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (kind == EntityShimmerKind.artist) ...[
+        if (isArtist) ...[
           const _Bar(width: 180, height: 26),
           const SizedBox(height: 10),
           const Row(
@@ -203,10 +206,12 @@ class _Body extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
+        ] else ...[
+          _DetailHeaderSkeleton(compact: compact, wide: wide, circle: circle),
+          if (actions != null) SizedBox(height: compact ? 16 : 20),
         ],
         ?actions,
-        if (kind == EntityShimmerKind.artist && actions != null)
-          const SizedBox(height: 20),
+        if (actions != null || !isArtist) const SizedBox(height: 16),
         switch (kind) {
           EntityShimmerKind.tracks => _tracks(8),
           EntityShimmerKind.episode => const _Notes(),

@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/layout_breakpoints.dart';
-import '../../../../core/theme/player_colors.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/download_provider.dart';
@@ -187,15 +186,10 @@ class _PlaylistDetailContentState
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final double expandedHeight = EntityBannerHeader.expandedHeight(
+    final double delta = EntityDetailHeader.collapseDistance(
       wide: widget.isWide,
-      layout: widget.isTablet || widget.isWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+      compact: !widget.isTablet && !widget.isWide,
     );
-    final double collapsedHeight =
-        kToolbarHeight + MediaQuery.of(context).padding.top;
-    final double delta = expandedHeight - collapsedHeight;
     final double progress = (_scrollController.offset / delta).clamp(0.0, 1.0);
     if (progress != _scrollProgress) {
       setState(() {
@@ -240,6 +234,7 @@ class _PlaylistDetailContentState
         .take(3)
         .toList();
 
+    final isTabletOrWide = widget.isTablet || widget.isWide;
     final bottomPad =
         (widget.isWide ? 48.0 : 16.0) + MediaQuery.of(context).padding.bottom;
     final hPad = entityHorizontalPadding(
@@ -251,36 +246,25 @@ class _PlaylistDetailContentState
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          _LocalPlaylistSliverAppBar(
-            playlist: freshPlaylist,
-            thumbnailUrls: thumbnailUrls,
-            entryCount: entries.length,
+          EntitySliverAppBar(
             scrollProgress: _scrollProgress,
-            isTablet: widget.isTablet,
-            isWide: widget.isWide,
-            contentWidth: widget.contentWidth,
-            actions: widget.isTablet || widget.isWide
-                ? _LocalPlaylistActions(
-                    playlist: freshPlaylist,
-                    entryVideoIds: entries.map((e) => e.videoId).toList(),
-                    onPlayAll: entries.isNotEmpty ? () => _playAll() : null,
-                    onShuffle: entries.isNotEmpty ? () => _shufflePlay() : null,
-                    onAddToQueue: entries.isNotEmpty
-                        ? () => _addToQueue()
-                        : null,
-                    onDownload:
-                        entries.isNotEmpty && !ref.watch(isOfflineProvider)
-                        ? () => _downloadAll()
-                        : null,
-                    onUpdated: widget.onUpdated,
-                  )
-                : null,
+            collapsedTitle: Text(freshPlaylist.name),
           ),
-          if (!widget.isTablet && !widget.isWide)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 0),
-                child: _LocalPlaylistActions(
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                isTabletOrWide ? 8 : 4,
+                hPad,
+                0,
+              ),
+              child: _LocalPlaylistHeader(
+                playlist: freshPlaylist,
+                thumbnailUrls: thumbnailUrls,
+                entryCount: entries.length,
+                isTablet: widget.isTablet,
+                isWide: widget.isWide,
+                actions: _LocalPlaylistActions(
                   playlist: freshPlaylist,
                   entryVideoIds: entries.map((e) => e.videoId).toList(),
                   onPlayAll: entries.isNotEmpty ? () => _playAll() : null,
@@ -294,6 +278,7 @@ class _PlaylistDetailContentState
                 ),
               ),
             ),
+          ),
 
           ...entriesAsync.when<List<Widget>>(
             loading: () => [
@@ -637,56 +622,38 @@ class _PlaylistDetailContentState
   }
 }
 
-// ── SliverAppBar ─────────────────────────────────────────────────────────────
+// ── Header ───────────────────────────────────────────────────────────────────
 
-class _LocalPlaylistSliverAppBar extends StatelessWidget {
+class _LocalPlaylistHeader extends StatelessWidget {
   final LocalPlaylistModel playlist;
   final List<String> thumbnailUrls;
   final int entryCount;
-  final double scrollProgress;
   final bool isTablet;
   final bool isWide;
-  final double contentWidth;
-  final Widget? actions;
+  final Widget actions;
 
-  const _LocalPlaylistSliverAppBar({
+  const _LocalPlaylistHeader({
     required this.playlist,
     required this.thumbnailUrls,
     required this.entryCount,
-    required this.scrollProgress,
-    required this.contentWidth,
     this.isTablet = false,
     this.isWide = false,
-    this.actions,
+    required this.actions,
   });
 
   @override
   Widget build(BuildContext context) {
-    return EntitySliverAppBar(
-      expandedHeight: EntityBannerHeader.expandedHeight(
-        wide: isWide,
-        layout: isTablet || isWide
-            ? EntityBannerLayout.cover
-            : EntityBannerLayout.centered,
-      ),
-      scrollProgress: scrollProgress,
-      collapsedTitle: Text(playlist.name),
-      background: _buildHeaderBackground(context),
-    );
-  }
-
-  Widget _buildHeaderBackground(BuildContext context) {
     final isTabletOrWide = isTablet || isWide;
     final theme = Theme.of(context);
-    final colors = PlayerColors.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final textAlign = isTabletOrWide ? TextAlign.start : TextAlign.center;
-    return EntityBannerHeader(
-      layout: isTabletOrWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+
+    return EntityDetailHeader(
       eyebrow: l10n.entityKindPlaylist,
       title: playlist.name,
+      isTablet: isTablet,
+      isWide: isWide,
       meta: Column(
         crossAxisAlignment: isTabletOrWide
             ? CrossAxisAlignment.start
@@ -699,9 +666,7 @@ class _LocalPlaylistSliverAppBar extends StatelessWidget {
               Text(
                 l10n.playlistSyncSpotifyRateLimitHint,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: isTabletOrWide
-                      ? colors.labelMuted
-                      : theme.colorScheme.onSurfaceVariant,
+                  color: scheme.onSurfaceVariant,
                 ),
                 textAlign: textAlign,
                 maxLines: isTabletOrWide ? 2 : 3,
@@ -719,9 +684,7 @@ class _LocalPlaylistSliverAppBar extends StatelessWidget {
                           : theme.textTheme.bodyMedium)
                       ?.copyWith(
                         fontWeight: isTabletOrWide ? FontWeight.w600 : null,
-                        color: isTabletOrWide
-                            ? colors.titleSecondary
-                            : theme.colorScheme.onSurface,
+                        color: scheme.onSurface,
                       ),
               textAlign: textAlign,
               maxLines: 1,
@@ -735,27 +698,17 @@ class _LocalPlaylistSliverAppBar extends StatelessWidget {
                 (isTabletOrWide
                         ? theme.textTheme.bodyMedium
                         : theme.textTheme.bodySmall)
-                    ?.copyWith(
-                      color: isTabletOrWide
-                          ? colors.subtitle
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
+                    ?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: textAlign,
           ),
         ],
       ),
       imageUrl: thumbnailUrls.isEmpty ? null : thumbnailUrls.first,
-      background: !isTabletOrWide && thumbnailUrls.isNotEmpty
-          ? PlaylistCoverCollage(thumbnailUrls: thumbnailUrls, borderRadius: 0)
-          : null,
       art: thumbnailUrls.isEmpty
           ? null
           : PlaylistCoverCollage(thumbnailUrls: thumbnailUrls, borderRadius: 0),
       heroTag: 'local_playlist_art_${playlist.id}',
       placeholderIcon: LucideIcons.listMusic,
-      scrollProgress: scrollProgress,
-      wide: isWide,
-      contentWidth: contentWidth,
       actions: actions,
     );
   }

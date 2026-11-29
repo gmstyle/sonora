@@ -247,4 +247,104 @@ void main() {
       expect(richText.text.style?.color, lightScheme.onSurface);
     },
   );
+
+  testWidgets(
+    'EntityDetailHeader and toolbar EntitySliverAppBar render cleanly on surface without banner scrim',
+    (tester) async {
+      final lightScheme = const ColorScheme.light().copyWith(
+        surface: const Color(0xFFF5F7FB),
+        onSurface: const Color(0xFF0F172A),
+      );
+      await pump(
+        tester,
+        Theme(
+          data: ThemeData.from(colorScheme: lightScheme)
+              .copyWith(extensions: [PlayerColors.standard()]),
+          child: CustomScrollView(
+            slivers: [
+              const EntitySliverAppBar(
+                scrollProgress: 0,
+                collapsedTitle: Text('MASTER'),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(32, 8, 32, 16),
+                sliver: SliverToBoxAdapter(
+                  child: EntityDetailHeader(
+                    eyebrow: 'Album',
+                    title: 'MASTER',
+                    explicit: true,
+                    isWide: true,
+                    placeholderIcon: LucideIcons.disc,
+                    meta: const Text('Mariah the Scientist'),
+                    actions: buildBar(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Size(1280, 800),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EntityBannerHeader), findsNothing);
+      final sliverAppBar = tester.widget<SliverAppBar>(
+        find.byType(SliverAppBar),
+      );
+      expect(sliverAppBar.expandedHeight, isNull);
+      expect(sliverAppBar.foregroundColor, lightScheme.onSurface);
+
+      final titleRichText = tester.widget<RichText>(
+        find.descendant(
+          of: find.byType(EntityDetailHeader),
+          matching: find.byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText().contains('MASTER'),
+          ),
+        ),
+      );
+      expect(titleRichText.text.style?.color, lightScheme.onSurface);
+      expect(find.text('Mariah the Scientist'), findsOneWidget);
+      expect(find.text('Riproduci brani popolari'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'compact EntityDetailHeader centers 140 artwork without overflow',
+    (tester) async {
+      await pump(
+        tester,
+        CustomScrollView(
+          slivers: [
+            const EntitySliverAppBar(
+              scrollProgress: 0,
+              collapsedTitle: Text('Compact Album'),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              sliver: SliverToBoxAdapter(
+                child: EntityDetailHeader(
+                  eyebrow: 'Album',
+                  title: 'Compact Album',
+                  placeholderIcon: LucideIcons.disc,
+                  meta: const Text('Artist'),
+                  actions: buildBar(),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const Size(360, 800),
+      );
+      expect(tester.takeException(), isNull);
+      final artBox = tester.getSize(
+        find.descendant(
+          of: find.byType(EntityDetailHeader),
+          matching: find.byWidgetPredicate(
+            (w) => w is Container && w.constraints?.maxWidth == 140,
+          ),
+        ),
+      );
+      expect(artBox, const Size(140, 140));
+    },
+  );
 }

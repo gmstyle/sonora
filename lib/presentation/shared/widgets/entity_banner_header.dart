@@ -15,33 +15,36 @@ import 'glass_app_bar_background.dart';
 enum EntityBannerArtShape { circle, rounded }
 
 /// Shared pinned [SliverAppBar] chrome for entity pages.
+///
+/// When [background] is omitted, renders a lightweight pinned toolbar over the
+/// page surface so hero content can live directly on [ColorScheme.surface]
+/// without any tinted slab or dark scrim band.
 class EntitySliverAppBar extends StatelessWidget {
-  final double expandedHeight;
+  final double? expandedHeight;
   final double scrollProgress;
   final Widget collapsedTitle;
-  final Widget background;
+  final Widget? background;
   final List<Widget>? actions;
 
   const EntitySliverAppBar({
     super.key,
-    required this.expandedHeight,
+    this.expandedHeight,
     required this.scrollProgress,
     required this.collapsedTitle,
-    required this.background,
+    this.background,
     this.actions,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final iconColor = Color.lerp(
-      Colors.white,
-      theme.colorScheme.onSurface,
-      scrollProgress,
-    );
+    final hasBanner = background != null;
+    final iconColor = hasBanner
+        ? Color.lerp(Colors.white, theme.colorScheme.onSurface, scrollProgress)
+        : theme.colorScheme.onSurface;
 
     return SliverAppBar(
-      expandedHeight: expandedHeight,
+      expandedHeight: hasBanner ? expandedHeight : null,
       pinned: true,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -67,11 +70,283 @@ class EntitySliverAppBar extends StatelessWidget {
           GlassAppBarBackground(
             opacity: scrollProgress > 0.6 ? (scrollProgress - 0.6) / 0.4 : 0.0,
           ),
-          FlexibleSpaceBar(
-            collapseMode: CollapseMode.pin,
-            background: background,
+          if (background != null)
+            FlexibleSpaceBar(
+              collapseMode: CollapseMode.pin,
+              background: background,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Clean surface-canvas hero block for cover-led entity pages (album,
+/// playlist, local playlist, podcast, episode, profile).
+///
+/// Renders artwork, eyebrow, title, metadata, and optional [actions] directly
+/// on [ColorScheme.surface] with no colored backdrop or dark scrim band.
+class EntityDetailHeader extends StatelessWidget {
+  final String title;
+  final String? eyebrow;
+  final bool explicit;
+  final Widget? meta;
+  final String? imageUrl;
+  final Widget? art;
+  final String? heroTag;
+  final EntityBannerArtShape shape;
+  final IconData placeholderIcon;
+  final bool isTablet;
+  final bool isWide;
+  final Widget? actions;
+
+  const EntityDetailHeader({
+    super.key,
+    required this.title,
+    this.eyebrow,
+    this.explicit = false,
+    this.meta,
+    this.imageUrl,
+    this.art,
+    this.heroTag,
+    this.shape = EntityBannerArtShape.rounded,
+    required this.placeholderIcon,
+    this.isTablet = false,
+    this.isWide = false,
+    this.actions,
+  });
+
+  /// Scroll offset distance over which [EntitySliverAppBar] reveals the
+  /// collapsed toolbar glass and title as the hero scrolls out of view.
+  static double collapseDistance({required bool wide, required bool compact}) {
+    if (compact) return 180.0;
+    return wide ? 160.0 : 140.0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isTabletOrWide = isTablet || isWide;
+    final artSize = isTabletOrWide ? (isWide ? 180.0 : 148.0) : 140.0;
+
+    final framedArt = _EntityFramedArtwork(
+      size: artSize,
+      shape: shape,
+      imageUrl: imageUrl,
+      art: art,
+      heroTag: heroTag,
+      placeholderIcon: placeholderIcon,
+      placeholderIconSize: isTabletOrWide ? 64 : 60,
+      shadowBlur: isTabletOrWide ? 18.0 : 16.0,
+      shadowOffset: isTabletOrWide ? const Offset(0, 8) : const Offset(0, 6),
+    );
+
+    if (!isTabletOrWide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Center(child: framedArt),
+          const SizedBox(height: 16),
+          if (eyebrow != null) ...[
+            Text(
+              eyebrow!,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+          ],
+          _TitleText(
+            title: title,
+            explicit: explicit,
+            badgePadding: 6,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+              height: 1.08,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          if (meta != null) ...[const SizedBox(height: 6), meta!],
+          if (actions != null) ...[const SizedBox(height: 16), actions!],
+        ],
+      );
+    }
+
+    final titleStyle =
+        (isWide ? theme.textTheme.displayMedium : theme.textTheme.displaySmall)
+            ?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+              height: 1.04,
+            );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            framedArt,
+            const SizedBox(width: 28),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (eyebrow != null) ...[
+                    Text(
+                      eyebrow!,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  _TitleText(
+                    title: title,
+                    explicit: explicit,
+                    badgePadding: 8,
+                    style: titleStyle,
+                  ),
+                  if (meta != null) ...[const SizedBox(height: 10), meta!],
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (actions != null) ...[const SizedBox(height: 20), actions!],
+      ],
+    );
+  }
+}
+
+class _TitleText extends StatelessWidget {
+  final String title;
+  final bool explicit;
+  final double badgePadding;
+  final TextStyle? style;
+  final TextAlign textAlign;
+
+  const _TitleText({
+    required this.title,
+    required this.explicit,
+    required this.badgePadding,
+    required this.style,
+    this.textAlign = TextAlign.start,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (explicit)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: EdgeInsets.only(right: badgePadding),
+                child: const ExplicitBadge(),
+              ),
+            ),
+          TextSpan(text: title),
+        ],
+      ),
+      style: style,
+      textAlign: textAlign,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+class _EntityFramedArtwork extends StatelessWidget {
+  final double size;
+  final EntityBannerArtShape shape;
+  final String? imageUrl;
+  final Widget? art;
+  final String? heroTag;
+  final IconData placeholderIcon;
+  final double placeholderIconSize;
+  final double shadowBlur;
+  final Offset shadowOffset;
+
+  const _EntityFramedArtwork({
+    required this.size,
+    required this.shape,
+    required this.imageUrl,
+    required this.art,
+    required this.heroTag,
+    required this.placeholderIcon,
+    required this.placeholderIconSize,
+    required this.shadowBlur,
+    required this.shadowOffset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radius = shape == EntityBannerArtShape.circle
+        ? null
+        : BorderRadius.circular(SonoraPulseTokens.radiusMedia);
+    final child = art ?? _defaultArt(theme);
+
+    final framed = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: shape == EntityBannerArtShape.circle
+            ? BoxShape.circle
+            : BoxShape.rectangle,
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.shadow.withValues(alpha: 0.28),
+            blurRadius: shadowBlur,
+            offset: shadowOffset,
           ),
         ],
+      ),
+      child: shape == EntityBannerArtShape.circle
+          ? ClipOval(child: child)
+          : ClipRRect(borderRadius: radius!, child: child),
+    );
+
+    final tag = heroTag;
+    if (tag == null) return framed;
+    return Hero(tag: tag, child: framed);
+  }
+
+  Widget _defaultArt(ThemeData theme) {
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: imageUrl!,
+        fit: BoxFit.cover,
+        width: size,
+        height: size,
+        errorWidget: (_, _, _) => _placeholder(theme),
+      );
+    }
+    return _placeholder(theme);
+  }
+
+  Widget _placeholder(ThemeData theme) {
+    return ColoredBox(
+      color: theme.colorScheme.surfaceContainerHighest,
+      child: Center(
+        child: Icon(
+          placeholderIcon,
+          size: placeholderIconSize,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -421,63 +696,17 @@ class EntityBannerHeader extends ConsumerWidget {
   }
 
   Widget _artwork(ThemeData theme) {
-    final radius = shape == EntityBannerArtShape.circle
-        ? null
-        : BorderRadius.circular(SonoraPulseTokens.radiusMedia);
-    final child = art ?? _defaultArt(theme);
     final isCentered = layout == EntityBannerLayout.centered;
-    final shadowBlur = isCentered ? 16.0 : 18.0;
-    final shadowOffset = isCentered ? const Offset(0, 6) : const Offset(0, 8);
-
-    final framed = Container(
-      width: _artSize,
-      height: _artSize,
-      decoration: BoxDecoration(
-        shape: shape == EntityBannerArtShape.circle
-            ? BoxShape.circle
-            : BoxShape.rectangle,
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: shadowBlur,
-            offset: shadowOffset,
-          ),
-        ],
-      ),
-      child: shape == EntityBannerArtShape.circle
-          ? ClipOval(child: child)
-          : ClipRRect(borderRadius: radius!, child: child),
-    );
-
-    final tag = heroTag;
-    if (tag == null) return framed;
-    return Hero(tag: tag, child: framed);
-  }
-
-  Widget _defaultArt(ThemeData theme) {
-    if (imageUrl != null && imageUrl!.isNotEmpty) {
-      return CachedNetworkImage(
-        imageUrl: imageUrl!,
-        fit: BoxFit.cover,
-        width: _artSize,
-        height: _artSize,
-        errorWidget: (_, _, _) => _placeholder(theme),
-      );
-    }
-    return _placeholder(theme);
-  }
-
-  Widget _placeholder(ThemeData theme) {
-    return ColoredBox(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Icon(
-          placeholderIcon,
-          size: layout == EntityBannerLayout.centered ? 60 : 64,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      ),
+    return _EntityFramedArtwork(
+      size: _artSize,
+      shape: shape,
+      imageUrl: imageUrl,
+      art: art,
+      heroTag: heroTag,
+      placeholderIcon: placeholderIcon,
+      placeholderIconSize: isCentered ? 60 : 64,
+      shadowBlur: isCentered ? 16.0 : 18.0,
+      shadowOffset: isCentered ? const Offset(0, 6) : const Offset(0, 8),
     );
   }
 }

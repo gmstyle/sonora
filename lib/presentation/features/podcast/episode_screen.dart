@@ -11,7 +11,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
 import '../../../core/link/sonora_link.dart';
-import '../../../core/theme/player_colors.dart';
 import '../../../domain/models/library_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/action_feedback_provider.dart';
@@ -197,15 +196,10 @@ class _EpisodeContentState extends ConsumerState<_EpisodeContent> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final double expandedHeight = EntityBannerHeader.expandedHeight(
+    final double delta = EntityDetailHeader.collapseDistance(
       wide: widget.isWide,
-      layout: widget.isTablet || widget.isWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+      compact: !widget.isTablet && !widget.isWide,
     );
-    final double collapsedHeight =
-        kToolbarHeight + MediaQuery.of(context).padding.top;
-    final double delta = expandedHeight - collapsedHeight;
     final double progress = (_scrollController.offset / delta).clamp(0.0, 1.0);
     if (progress != _scrollProgress) {
       setState(() {
@@ -216,22 +210,27 @@ class _EpisodeContentState extends ConsumerState<_EpisodeContent> {
 
   @override
   Widget build(BuildContext context) {
-    final compactBody = !widget.isTablet && !widget.isWide;
+    final isTabletOrWide = widget.isTablet || widget.isWide;
+    final thumbnailUrl = widget.episode.thumbnails.isNotEmpty
+        ? widget.episode.thumbnails.last.url
+        : null;
+
     return Scaffold(
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          _EpisodeSliverAppBar(
-            episode: widget.episode,
-            isTablet: widget.isTablet,
-            isWide: widget.isWide,
-            contentWidth: widget.contentWidth,
+          EntitySliverAppBar(
             scrollProgress: _scrollProgress,
+            collapsedTitle: Text(
+              widget.episode.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           SliverPadding(
             padding: entityBodyPadding(
               widget.contentWidth,
-              top: compactBody ? 12 : 16,
+              top: isTabletOrWide ? 8 : 4,
               bottomInset: MediaQuery.paddingOf(context).bottom,
               shellShortestSide: MediaQuery.sizeOf(context).shortestSide,
             ),
@@ -239,7 +238,7 @@ class _EpisodeContentState extends ConsumerState<_EpisodeContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (compactBody) _EpisodeActions(episode: widget.episode),
+                  _buildEpisodeHeader(context, thumbnailUrl),
                   const SizedBox(height: 16),
                   EntityWideBody(
                     list:
@@ -256,73 +255,34 @@ class _EpisodeContentState extends ConsumerState<_EpisodeContent> {
       ),
     );
   }
-}
 
-class _EpisodeSliverAppBar extends StatelessWidget {
-  final EpisodeFull episode;
-  final bool isTablet;
-  final bool isWide;
-  final double contentWidth;
-  final double scrollProgress;
-
-  const _EpisodeSliverAppBar({
-    required this.episode,
-    required this.contentWidth,
-    this.isTablet = false,
-    this.isWide = false,
-    required this.scrollProgress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final thumbnailUrl = episode.thumbnails.isNotEmpty
-        ? episode.thumbnails.last.url
-        : null;
-
-    return EntitySliverAppBar(
-      expandedHeight: EntityBannerHeader.expandedHeight(
-        wide: isWide,
-        layout: isTablet || isWide
-            ? EntityBannerLayout.cover
-            : EntityBannerLayout.centered,
-      ),
-      scrollProgress: scrollProgress,
-      collapsedTitle: Text(
-        episode.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      background: _buildHeaderBackground(context, thumbnailUrl),
-    );
-  }
-
-  Widget _buildHeaderBackground(BuildContext context, String? thumbnailUrl) {
-    final isTabletOrWide = isTablet || isWide;
+  Widget _buildEpisodeHeader(BuildContext context, String? thumbnailUrl) {
+    final isTabletOrWide = widget.isTablet || widget.isWide;
     final theme = Theme.of(context);
-    final colors = PlayerColors.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final textAlign = isTabletOrWide ? TextAlign.start : TextAlign.center;
 
-    return EntityBannerHeader(
-      layout: isTabletOrWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+    return EntityDetailHeader(
       eyebrow: l10n.entityKindEpisode,
-      title: episode.name,
+      title: widget.episode.name,
+      isTablet: widget.isTablet,
+      isWide: widget.isWide,
       meta: Column(
         crossAxisAlignment: isTabletOrWide
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
-          if (episode.podcastName != null &&
-              episode.podcastName!.isNotEmpty) ...[
+          if (widget.episode.podcastName != null &&
+              widget.episode.podcastName!.isNotEmpty) ...[
             HeaderCreditLine(
               credits: [
                 CreditSpan(
-                  episode.podcastName!,
+                  widget.episode.podcastName!,
                   route:
-                      episode.podcastId != null && episode.podcastId!.isNotEmpty
-                      ? '/podcast/${episode.podcastId}'
+                      widget.episode.podcastId != null &&
+                          widget.episode.podcastId!.isNotEmpty
+                      ? '/podcast/${widget.episode.podcastId}'
                       : null,
                 ),
               ],
@@ -332,36 +292,27 @@ class _EpisodeSliverAppBar extends StatelessWidget {
                           : theme.textTheme.bodyMedium)
                       ?.copyWith(
                         fontWeight: isTabletOrWide ? FontWeight.w600 : null,
-                        color: isTabletOrWide
-                            ? colors.titleSecondary
-                            : theme.colorScheme.onSurface,
+                        color: scheme.onSurface,
                       ),
               textAlign: textAlign,
             ),
             SizedBox(height: isTabletOrWide ? 6 : 4),
           ],
-          if (episode.date != null)
+          if (widget.episode.date != null)
             Text(
-              episode.date!,
+              widget.episode.date!,
               style:
                   (isTabletOrWide
                           ? theme.textTheme.bodyMedium
                           : theme.textTheme.bodySmall)
-                      ?.copyWith(
-                        color: isTabletOrWide
-                            ? colors.subtitle
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
+                      ?.copyWith(color: scheme.onSurfaceVariant),
               textAlign: textAlign,
             ),
         ],
       ),
       imageUrl: thumbnailUrl,
       placeholderIcon: LucideIcons.headphones,
-      scrollProgress: scrollProgress,
-      wide: isWide,
-      contentWidth: contentWidth,
-      actions: _EpisodeActions(episode: episode),
+      actions: _EpisodeActions(episode: widget.episode),
     );
   }
 }

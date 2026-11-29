@@ -9,7 +9,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
-import '../../../core/theme/player_colors.dart';
 import '../../../domain/models/library_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/action_feedback_provider.dart';
@@ -226,15 +225,10 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final double expandedHeight = EntityBannerHeader.expandedHeight(
+    final double delta = EntityDetailHeader.collapseDistance(
       wide: widget.isWide,
-      layout: widget.isTablet || widget.isWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+      compact: !widget.isTablet && !widget.isWide,
     );
-    final double collapsedHeight =
-        kToolbarHeight + MediaQuery.of(context).padding.top;
-    final double delta = expandedHeight - collapsedHeight;
     final double progress = (_scrollController.offset / delta).clamp(0.0, 1.0);
     if (progress != _scrollProgress) {
       setState(() {
@@ -267,12 +261,6 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
         controller: _scrollController,
         slivers: [
           EntitySliverAppBar(
-            expandedHeight: EntityBannerHeader.expandedHeight(
-              wide: widget.isWide,
-              layout: isTabletOrWide
-                  ? EntityBannerLayout.cover
-                  : EntityBannerLayout.centered,
-            ),
             scrollProgress: _scrollProgress,
             collapsedTitle: Text.rich(
               TextSpan(
@@ -289,17 +277,11 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                 ],
               ),
             ),
-            background: _buildHeaderBackground(
-              context,
-              thumbnailUrl,
-              totalDuration,
-              unavailableCount,
-            ),
           ),
           SliverPadding(
             padding: entityBodyPadding(
               widget.contentWidth,
-              top: !isTabletOrWide ? 12 : 16,
+              top: isTabletOrWide ? 8 : 4,
               bottomInset: MediaQuery.paddingOf(context).bottom,
               shellShortestSide: MediaQuery.sizeOf(context).shortestSide,
             ),
@@ -307,8 +289,12 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!widget.isTablet && !widget.isWide)
-                    _AlbumActions(album: widget.album),
+                  _buildHeader(
+                    context,
+                    thumbnailUrl,
+                    totalDuration,
+                    unavailableCount,
+                  ),
                   if (widget.album.description != null &&
                       widget.album.description!.isNotEmpty) ...[
                     const SizedBox(height: 16),
@@ -424,7 +410,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
     return '${minutes}m';
   }
 
-  Widget _buildHeaderBackground(
+  Widget _buildHeader(
     BuildContext context,
     String? thumbnailUrl,
     Duration totalDuration,
@@ -432,17 +418,16 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
   ) {
     final isTabletOrWide = widget.isTablet || widget.isWide;
     final theme = Theme.of(context);
-    final colors = PlayerColors.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final textAlign = isTabletOrWide ? TextAlign.start : TextAlign.center;
 
-    return EntityBannerHeader(
-      layout: isTabletOrWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+    return EntityDetailHeader(
       eyebrow: l10n.entityKindAlbum,
       title: widget.album.name,
       explicit: widget.album.isExplicit,
+      isTablet: widget.isTablet,
+      isWide: widget.isWide,
       meta: Column(
         crossAxisAlignment: isTabletOrWide
             ? CrossAxisAlignment.start
@@ -456,9 +441,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                         : theme.textTheme.bodyMedium)
                     ?.copyWith(
                       fontWeight: isTabletOrWide ? FontWeight.w600 : null,
-                      color: isTabletOrWide
-                          ? colors.titleSecondary
-                          : theme.colorScheme.onSurface,
+                      color: scheme.onSurface,
                     ),
             textAlign: textAlign,
           ),
@@ -475,11 +458,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                 (isTabletOrWide
                         ? theme.textTheme.bodyMedium
                         : theme.textTheme.bodySmall)
-                    ?.copyWith(
-                      color: isTabletOrWide
-                          ? colors.subtitle
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
+                    ?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: textAlign,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -489,9 +468,6 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
       imageUrl: thumbnailUrl,
       heroTag: widget.heroTag ?? 'album_art_${widget.album.albumId}',
       placeholderIcon: LucideIcons.disc,
-      scrollProgress: _scrollProgress,
-      wide: widget.isWide,
-      contentWidth: widget.contentWidth,
       actions: _AlbumActions(album: widget.album),
     );
   }

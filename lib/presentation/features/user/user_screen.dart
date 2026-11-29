@@ -7,7 +7,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
 import '../../../core/link/sonora_link.dart';
-import '../../../core/theme/player_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/hover_carousel_arrows.dart';
@@ -186,16 +185,10 @@ class _UserContentState extends ConsumerState<_UserContent> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final double expandedHeight = EntityBannerHeader.expandedHeight(
+    final double delta = EntityDetailHeader.collapseDistance(
       wide: widget.isWide,
-      hasActions: false,
-      layout: widget.isTablet || widget.isWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+      compact: !widget.isTablet && !widget.isWide,
     );
-    final double collapsedHeight =
-        kToolbarHeight + MediaQuery.of(context).padding.top;
-    final double delta = expandedHeight - collapsedHeight;
     final double progress = (_scrollController.offset / delta).clamp(0.0, 1.0);
     if (progress != _scrollProgress) {
       setState(() {
@@ -208,28 +201,89 @@ class _UserContentState extends ConsumerState<_UserContent> {
   Widget build(BuildContext context) {
     final user = widget.user;
     final l10n = AppLocalizations.of(context)!;
+    final isTabletOrWide = widget.isTablet || widget.isWide;
 
     return Scaffold(
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          _UserSliverAppBar(
-            user: user,
-            isTablet: widget.isTablet,
-            isWide: widget.isWide,
-            contentWidth: widget.contentWidth,
+          EntitySliverAppBar(
             scrollProgress: _scrollProgress,
+            collapsedTitle: Text(user.name),
+            actions: [
+              IconButton(
+                icon: const Icon(LucideIcons.share2),
+                tooltip: l10n.share,
+                onPressed: () async {
+                  final result = await shareSonoraLink(
+                    SonoraLink(kind: SonoraLinkKind.user, id: user.channelId),
+                    title: user.name,
+                  );
+                  if (result == SonoraShareResult.copied && context.mounted) {
+                    ref
+                        .read(actionFeedbackProvider.notifier)
+                        .report(l10n.linkCopied);
+                  }
+                },
+              ),
+            ],
           ),
           SliverPadding(
             padding: entityBodyPadding(
               widget.contentWidth,
+              top: isTabletOrWide ? 8 : 4,
               bottomInset: MediaQuery.paddingOf(context).bottom,
               shellShortestSide: MediaQuery.sizeOf(context).shortestSide,
             ),
-            sliver: SliverToBoxAdapter(child: _userBody(user, l10n)),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildUserHeader(context, user, l10n),
+                  const SizedBox(height: 20),
+                  _userBody(user, l10n),
+                ],
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildUserHeader(
+    BuildContext context,
+    UserFull user,
+    AppLocalizations l10n,
+  ) {
+    final isTabletOrWide = widget.isTablet || widget.isWide;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return EntityDetailHeader(
+      eyebrow: l10n.entityKindProfile,
+      title: user.name,
+      isTablet: widget.isTablet,
+      isWide: widget.isWide,
+      meta: user.subscriberCount != null && user.subscriberCount!.isNotEmpty
+          ? Text(
+              '${user.subscriberCount} ${l10n.subscribers}',
+              style:
+                  (isTabletOrWide
+                          ? theme.textTheme.titleMedium
+                          : theme.textTheme.bodySmall)
+                      ?.copyWith(
+                        fontWeight: isTabletOrWide ? FontWeight.w600 : null,
+                        color: scheme.onSurfaceVariant,
+                      ),
+              textAlign: isTabletOrWide ? TextAlign.start : TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          : null,
+      imageUrl: _userThumbnailUrl(user),
+      shape: EntityBannerArtShape.circle,
+      placeholderIcon: LucideIcons.user,
     );
   }
 
@@ -357,95 +411,6 @@ String? _userThumbnailUrl(UserFull user) {
     return user.playlists.first.thumbnails.last.url;
   }
   return null;
-}
-
-class _UserSliverAppBar extends ConsumerWidget {
-  final UserFull user;
-  final bool isTablet;
-  final bool isWide;
-  final double contentWidth;
-  final double scrollProgress;
-
-  const _UserSliverAppBar({
-    required this.user,
-    required this.contentWidth,
-    this.isTablet = false,
-    this.isWide = false,
-    required this.scrollProgress,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final thumbnailUrl = _userThumbnailUrl(user);
-
-    return EntitySliverAppBar(
-      expandedHeight: EntityBannerHeader.expandedHeight(
-        wide: isWide,
-        hasActions: false,
-        layout: isTablet || isWide
-            ? EntityBannerLayout.cover
-            : EntityBannerLayout.centered,
-      ),
-      scrollProgress: scrollProgress,
-      collapsedTitle: Text(user.name),
-      actions: [
-        IconButton(
-          icon: const Icon(LucideIcons.share2),
-          tooltip: l10n.share,
-          onPressed: () async {
-            final result = await shareSonoraLink(
-              SonoraLink(kind: SonoraLinkKind.user, id: user.channelId),
-              title: user.name,
-            );
-            if (result == SonoraShareResult.copied && context.mounted) {
-              ref.read(actionFeedbackProvider.notifier).report(l10n.linkCopied);
-            }
-          },
-        ),
-      ],
-      background: _buildHeaderBackground(context, thumbnailUrl),
-    );
-  }
-
-  Widget _buildHeaderBackground(BuildContext context, String? thumbnailUrl) {
-    final isTabletOrWide = isTablet || isWide;
-    final theme = Theme.of(context);
-    final colors = PlayerColors.of(context);
-    final l10n = AppLocalizations.of(context)!;
-
-    return EntityBannerHeader(
-      layout: isTabletOrWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
-      eyebrow: l10n.entityKindProfile,
-      title: user.name,
-      meta: user.subscriberCount != null && user.subscriberCount!.isNotEmpty
-          ? Text(
-              '${user.subscriberCount} ${l10n.subscribers}',
-              style:
-                  (isTabletOrWide
-                          ? theme.textTheme.titleMedium
-                          : theme.textTheme.bodySmall)
-                      ?.copyWith(
-                        fontWeight: isTabletOrWide ? FontWeight.w600 : null,
-                        color: isTabletOrWide
-                            ? colors.titleSecondary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-              textAlign: isTabletOrWide ? TextAlign.start : TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            )
-          : null,
-      imageUrl: thumbnailUrl,
-      shape: EntityBannerArtShape.circle,
-      placeholderIcon: LucideIcons.user,
-      scrollProgress: scrollProgress,
-      wide: isWide,
-      contentWidth: contentWidth,
-    );
-  }
 }
 
 class _SectionHeader extends StatelessWidget {
