@@ -9,13 +9,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
-import '../../../core/theme/player_colors.dart';
 import '../../../domain/models/library_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/action_feedback_provider.dart';
 import '../../providers/library_notifier.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/play_podcast_use_case_provider.dart';
+import '../../providers/youtube_account_provider.dart';
+import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_wide_body.dart';
 import '../../shared/widgets/expandable_text.dart';
@@ -211,15 +212,10 @@ class _PodcastContentState extends ConsumerState<_PodcastContent> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final double expandedHeight = EntityBannerHeader.expandedHeight(
+    final double delta = EntityDetailHeader.collapseDistance(
       wide: widget.isWide,
-      layout: widget.isTablet || widget.isWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+      compact: !widget.isTablet && !widget.isWide,
     );
-    final double collapsedHeight =
-        kToolbarHeight + MediaQuery.of(context).padding.top;
-    final double delta = expandedHeight - collapsedHeight;
     final double progress = (_scrollController.offset / delta).clamp(0.0, 1.0);
     if (progress != _scrollProgress) {
       setState(() {
@@ -231,23 +227,23 @@ class _PodcastContentState extends ConsumerState<_PodcastContent> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final compactBody = !widget.isTablet && !widget.isWide;
+    final isTabletOrWide = widget.isTablet || widget.isWide;
+    final thumbnailUrl = widget.podcast.thumbnails.isNotEmpty
+        ? widget.podcast.thumbnails.last.url
+        : null;
 
     return Scaffold(
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          _PodcastSliverAppBar(
-            podcast: widget.podcast,
-            isTablet: widget.isTablet,
-            isWide: widget.isWide,
-            contentWidth: widget.contentWidth,
+          EntitySliverAppBar(
             scrollProgress: _scrollProgress,
+            collapsedTitle: Text(widget.podcast.name),
           ),
           SliverPadding(
             padding: entityBodyPadding(
               widget.contentWidth,
-              top: compactBody ? 12 : 16,
+              top: isTabletOrWide ? 8 : 4,
               bottomInset: MediaQuery.paddingOf(context).bottom,
               shellShortestSide: MediaQuery.sizeOf(context).shortestSide,
             ),
@@ -255,7 +251,7 @@ class _PodcastContentState extends ConsumerState<_PodcastContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (compactBody) _PodcastActions(podcast: widget.podcast),
+                  _buildPodcastHeader(context, thumbnailUrl),
                   const SizedBox(height: 16),
                   EntityWideBody(
                     about:
@@ -288,55 +284,20 @@ class _PodcastContentState extends ConsumerState<_PodcastContent> {
       ),
     );
   }
-}
 
-class _PodcastSliverAppBar extends StatelessWidget {
-  final PodcastFull podcast;
-  final bool isTablet;
-  final bool isWide;
-  final double contentWidth;
-  final double scrollProgress;
-
-  const _PodcastSliverAppBar({
-    required this.podcast,
-    required this.contentWidth,
-    this.isTablet = false,
-    this.isWide = false,
-    required this.scrollProgress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final thumbnailUrl = podcast.thumbnails.isNotEmpty
-        ? podcast.thumbnails.last.url
-        : null;
-    return EntitySliverAppBar(
-      expandedHeight: EntityBannerHeader.expandedHeight(
-        wide: isWide,
-        layout: isTablet || isWide
-            ? EntityBannerLayout.cover
-            : EntityBannerLayout.centered,
-      ),
-      scrollProgress: scrollProgress,
-      collapsedTitle: Text(podcast.name),
-      background: _buildHeaderBackground(context, thumbnailUrl),
-    );
-  }
-
-  Widget _buildHeaderBackground(BuildContext context, String? thumbnailUrl) {
-    final isTabletOrWide = isTablet || isWide;
+  Widget _buildPodcastHeader(BuildContext context, String? thumbnailUrl) {
+    final isTabletOrWide = widget.isTablet || widget.isWide;
     final theme = Theme.of(context);
-    final colors = PlayerColors.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final textAlign = isTabletOrWide ? TextAlign.start : TextAlign.center;
-    final author = podcast.author;
+    final author = widget.podcast.author;
 
-    return EntityBannerHeader(
-      layout: isTabletOrWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+    return EntityDetailHeader(
       eyebrow: l10n.entityKindPodcast,
-      title: podcast.name,
+      title: widget.podcast.name,
+      isTablet: widget.isTablet,
+      isWide: widget.isWide,
       meta: Column(
         crossAxisAlignment: isTabletOrWide
             ? CrossAxisAlignment.start
@@ -351,35 +312,26 @@ class _PodcastSliverAppBar extends StatelessWidget {
                           : theme.textTheme.bodyMedium)
                       ?.copyWith(
                         fontWeight: isTabletOrWide ? FontWeight.w600 : null,
-                        color: isTabletOrWide
-                            ? colors.titleSecondary
-                            : theme.colorScheme.onSurface,
+                        color: scheme.onSurface,
                       ),
               textAlign: textAlign,
             ),
             SizedBox(height: isTabletOrWide ? 6 : 4),
           ],
           Text(
-            '${podcast.episodes.length} ${l10n.episodes}',
+            '${widget.podcast.episodes.length} ${l10n.episodes}',
             style:
                 (isTabletOrWide
                         ? theme.textTheme.bodyMedium
                         : theme.textTheme.bodySmall)
-                    ?.copyWith(
-                      color: isTabletOrWide
-                          ? colors.subtitle
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
+                    ?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: textAlign,
           ),
         ],
       ),
       imageUrl: thumbnailUrl,
       placeholderIcon: LucideIcons.micVocal,
-      scrollProgress: scrollProgress,
-      wide: isWide,
-      contentWidth: contentWidth,
-      actions: _PodcastActions(podcast: podcast),
+      actions: _PodcastActions(podcast: widget.podcast),
     );
   }
 }
@@ -418,6 +370,9 @@ class _PodcastActions extends ConsumerWidget {
       playLabel: l10n.playAll,
       onShuffle: hasEpisodes ? () => _shufflePlay(context, ref) : null,
       shuffleLabel: l10n.shufflePlay,
+      ytmControl: ref.watch(youtubeAccountProvider).signedIn
+          ? YtmDetailActionButton.podcast(browseId: podcast.browseId)
+          : null,
       alwaysShowOverflow: true,
       onOverflow: () {
         ContextMenuSheet.showForPodcast(

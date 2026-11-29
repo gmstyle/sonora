@@ -9,7 +9,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
-import '../../../core/theme/player_colors.dart';
 import '../../../domain/models/library_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/action_feedback_provider.dart';
@@ -17,6 +16,8 @@ import '../../providers/library_notifier.dart';
 import '../../providers/play_playlist_use_case_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/start_radio_use_case_provider.dart';
+import '../../providers/youtube_account_provider.dart';
+import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/shimmer_loading.dart';
@@ -240,15 +241,10 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    final double expandedHeight = EntityBannerHeader.expandedHeight(
+    final double delta = EntityDetailHeader.collapseDistance(
       wide: widget.isWide,
-      layout: widget.isTablet || widget.isWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+      compact: !widget.isTablet && !widget.isWide,
     );
-    final double collapsedHeight =
-        kToolbarHeight + MediaQuery.of(context).padding.top;
-    final double delta = expandedHeight - collapsedHeight;
     final double progress = (_scrollController.offset / delta).clamp(0.0, 1.0);
     if (progress != _scrollProgress) {
       setState(() {
@@ -259,29 +255,38 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
 
   @override
   Widget build(BuildContext context) {
-    final compactBody = !widget.isTablet && !widget.isWide;
+    final isTabletOrWide = widget.isTablet || widget.isWide;
+    final tag = widget.heroTag ?? 'playlist_art_${widget.playlist.playlistId}';
+    final thumbnailUrl = widget.playlist.thumbnails.isNotEmpty
+        ? widget.playlist.thumbnails.last.url
+        : null;
+
     return Scaffold(
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          _PlaylistSliverAppBar(
-            playlist: widget.playlist,
-            isTablet: widget.isTablet,
-            isWide: widget.isWide,
-            contentWidth: widget.contentWidth,
+          EntitySliverAppBar(
             scrollProgress: _scrollProgress,
-            heroTag: widget.heroTag,
-            actions: widget.isTablet || widget.isWide
-                ? _PlaylistActions(
-                    playlist: widget.playlist,
-                    videosAsync: widget.videosAsync,
-                  )
-                : null,
+            collapsedTitle: Text.rich(
+              TextSpan(
+                children: [
+                  if (widget.playlist.isExplicit)
+                    const WidgetSpan(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: 6.0),
+                        child: ExplicitBadge(),
+                      ),
+                      alignment: PlaceholderAlignment.middle,
+                    ),
+                  TextSpan(text: widget.playlist.name),
+                ],
+              ),
+            ),
           ),
           SliverPadding(
             padding: entityBodyPadding(
               widget.contentWidth,
-              top: compactBody ? 12 : 16,
+              top: isTabletOrWide ? 8 : 4,
               bottomInset: MediaQuery.paddingOf(context).bottom,
               shellShortestSide: MediaQuery.sizeOf(context).shortestSide,
             ),
@@ -289,11 +294,7 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (compactBody)
-                    _PlaylistActions(
-                      playlist: widget.playlist,
-                      videosAsync: widget.videosAsync,
-                    ),
+                  _buildPlaylistHeader(context, thumbnailUrl, tag),
                   const SizedBox(height: 16),
                   EntityWideBody(
                     about:
@@ -325,110 +326,49 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
       ),
     );
   }
-}
 
-class _PlaylistSliverAppBar extends StatelessWidget {
-  final PlaylistFull playlist;
-  final bool isTablet;
-  final bool isWide;
-  final double contentWidth;
-  final double scrollProgress;
-  final String? heroTag;
-  final Widget? actions;
-
-  const _PlaylistSliverAppBar({
-    required this.playlist,
-    required this.contentWidth,
-    this.isTablet = false,
-    this.isWide = false,
-    required this.scrollProgress,
-    this.heroTag,
-    this.actions,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tag = heroTag ?? 'playlist_art_${playlist.playlistId}';
-    final thumbnailUrl = playlist.thumbnails.isNotEmpty
-        ? playlist.thumbnails.last.url
-        : null;
-
-    return EntitySliverAppBar(
-      expandedHeight: EntityBannerHeader.expandedHeight(
-        wide: isWide,
-        layout: isTablet || isWide
-            ? EntityBannerLayout.cover
-            : EntityBannerLayout.centered,
-      ),
-      scrollProgress: scrollProgress,
-      collapsedTitle: Text.rich(
-        TextSpan(
-          children: [
-            if (playlist.isExplicit)
-              const WidgetSpan(
-                child: Padding(
-                  padding: EdgeInsets.only(right: 6.0),
-                  child: ExplicitBadge(),
-                ),
-                alignment: PlaceholderAlignment.middle,
-              ),
-            TextSpan(text: playlist.name),
-          ],
-        ),
-      ),
-      background: _buildHeaderBackground(context, thumbnailUrl, tag),
-    );
-  }
-
-  Widget _buildHeaderBackground(
+  Widget _buildPlaylistHeader(
     BuildContext context,
     String? thumbnailUrl,
     String tag,
   ) {
-    final isTabletOrWide = isTablet || isWide;
+    final isTabletOrWide = widget.isTablet || widget.isWide;
     final theme = Theme.of(context);
-    final colors = PlayerColors.of(context);
+    final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final textAlign = isTabletOrWide ? TextAlign.start : TextAlign.center;
 
-    return EntityBannerHeader(
-      layout: isTabletOrWide
-          ? EntityBannerLayout.cover
-          : EntityBannerLayout.centered,
+    return EntityDetailHeader(
       eyebrow: l10n.entityKindPlaylist,
-      title: playlist.name,
-      explicit: playlist.isExplicit,
+      title: widget.playlist.name,
+      explicit: widget.playlist.isExplicit,
+      isTablet: widget.isTablet,
+      isWide: widget.isWide,
       meta: Column(
         crossAxisAlignment: isTabletOrWide
             ? CrossAxisAlignment.start
             : CrossAxisAlignment.center,
         children: [
           HeaderCreditLine(
-            credits: artistCreditSpans(playlist.artists),
+            credits: artistCreditSpans(widget.playlist.artists),
             style:
                 (isTabletOrWide
                         ? theme.textTheme.titleMedium
                         : theme.textTheme.bodyMedium)
                     ?.copyWith(
                       fontWeight: isTabletOrWide ? FontWeight.w600 : null,
-                      color: isTabletOrWide
-                          ? colors.titleSecondary
-                          : theme.colorScheme.onSurface,
+                      color: scheme.onSurface,
                     ),
             textAlign: textAlign,
           ),
           SizedBox(height: isTabletOrWide ? 6 : 4),
           Text(
-            l10n.videoCount(playlist.videoCount),
+            l10n.videoCount(widget.playlist.videoCount),
             style:
                 (isTabletOrWide
                         ? theme.textTheme.bodyMedium
                         : theme.textTheme.bodySmall)
-                    ?.copyWith(
-                      color: isTabletOrWide
-                          ? colors.subtitle
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
+                    ?.copyWith(color: scheme.onSurfaceVariant),
             textAlign: textAlign,
           ),
         ],
@@ -436,10 +376,10 @@ class _PlaylistSliverAppBar extends StatelessWidget {
       imageUrl: thumbnailUrl,
       heroTag: tag,
       placeholderIcon: LucideIcons.listVideo,
-      scrollProgress: scrollProgress,
-      wide: isWide,
-      contentWidth: contentWidth,
-      actions: actions,
+      actions: _PlaylistActions(
+        playlist: widget.playlist,
+        videosAsync: widget.videosAsync,
+      ),
     );
   }
 }
@@ -483,6 +423,14 @@ class _PlaylistActions extends ConsumerWidget {
       playLabel: l10n.playAll,
       onShuffle: hasVideos ? () => _shufflePlay(context, ref, videos) : null,
       shuffleLabel: l10n.shufflePlay,
+      ytmControl: ref.watch(youtubeAccountProvider).signedIn
+          ? YtmDetailActionButton.playlist(
+              playlistId: playlist.playlistId,
+              name: playlist.name,
+              initialSaved: playlist.isSaved,
+              isEditable: playlist.isEditable,
+            )
+          : null,
       alwaysShowOverflow: true,
       onOverflow: () {
         ContextMenuSheet.showForPlaylist(
@@ -712,6 +660,7 @@ class _VideoTracklist extends ConsumerWidget {
             isPlayable: videos[i].isPlayable,
             ytmPlaylistId: isEditable ? playlistId : null,
             ytmSetVideoId: isEditable ? videos[i].setVideoId : null,
+            showMenuButton: isEditable,
             onTap: () => _playFromIndex(context, ref, i),
           ),
       ],
