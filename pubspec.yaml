@@ -1,6 +1,6 @@
 name: sonora
 description: A music streaming app.
-version: 2.0.5+84
+version: 2.1.0+85
 publish_to: none
 
 environment:
@@ -21,11 +21,11 @@ dependencies:
   wakelock_plus: ^1.8.0
 
   # ── YTMusic Data Layer ────────────────────────────────────────
-  dart_ytmusic_api:
-    path: ../dart_ytmusic_api
   #dart_ytmusic_api:
-  #  git:
-  #    url: https://github.com/gmstyle/dart_ytmusic_api.git
+  #  path: ../dart_ytmusic_api
+  dart_ytmusic_api:
+    git:
+      url: https://github.com/gmstyle/dart_ytmusic_api.git
 
   youtube_explode_dart:
     #path: ../youtube_explode_dart
