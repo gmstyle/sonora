@@ -124,7 +124,7 @@ class _TvPodcastBodyState extends ConsumerState<_TvPodcastBody> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              l10n.askIntroBack,
+                              l10n.back,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: TvColors.textPrimary,
                                 fontWeight: FontWeight.w600,

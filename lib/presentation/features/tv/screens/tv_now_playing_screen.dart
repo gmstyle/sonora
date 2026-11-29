@@ -381,7 +381,7 @@ class _TvNowPlayingTopBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  l10n.askIntroBack,
+                  l10n.back,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w600,

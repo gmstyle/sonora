@@ -298,6 +298,9 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get back => 'Indietro';
+
+  @override
   String get cancel => 'Annulla';
 
   @override
@@ -809,89 +812,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get aiGeminiApiKeyMissing =>
       'Aggiungi una chiave Gemini per Ask Cloud';
-
-  @override
-  String get askIntroWelcomeTitle => 'C\'è Ask in Sonora';
-
-  @override
-  String get askIntroWelcomeBody =>
-      'Un assistente opzionale per cercare, mescolare e capire la musica che ascolti — sul dispositivo o con la tua chiave Gemini.';
-
-  @override
-  String get askIntroWelcomeBullet1 => 'Opzionale: Sonora funziona anche senza';
-
-  @override
-  String get askIntroWelcomeBullet2 =>
-      'Trovi Ask in Cerca, Libreria e nel player';
-
-  @override
-  String get askIntroWhatTitle => 'Cosa può fare Ask';
-
-  @override
-  String get askIntroWhatBody => 'Tre job principali, un solo motore.';
-
-  @override
-  String get askIntroWhatBullet1 =>
-      'Cerca in linguaggio naturale (“jazz caldo anni 70”)';
-
-  @override
-  String get askIntroWhatBullet2 =>
-      'Moment Mix e aiuto sui match dell’import Spotify';
-
-  @override
-  String get askIntroWhatBullet3 =>
-      'Nel player: curiosità sul brano e traduci lyrics (Cloud)';
-
-  @override
-  String get askIntroWhereTitle => 'Dove lo trovi';
-
-  @override
-  String get askIntroWhereBody =>
-      'Ask usa lo stesso segno ovunque compare — nessun menu separato.';
-
-  @override
-  String get askIntroWhereBullet1 => 'Cerca → Ask';
-
-  @override
-  String get askIntroWhereBullet2 => 'Libreria → Moment Mix';
-
-  @override
-  String get askIntroWhereBullet3 => 'Player → curiosità · Lyrics → Traduci';
-
-  @override
-  String get askIntroWhereBullet4 => 'Impostazioni → Ask per motore e chiave';
-
-  @override
-  String get askIntroActivateTitle => 'Attivalo quando vuoi';
-
-  @override
-  String get askIntroActivateBody =>
-      'Due strade. Auto usa Cloud se hai chiave e rete, altrimenti on-device.';
-
-  @override
-  String get askIntroActivateBullet1 =>
-      'On-device: scarica Qwen3 0.6B — anche offline';
-
-  @override
-  String get askIntroActivateBullet2 =>
-      'Cloud: chiave Gemini da Google AI Studio — resta su questo dispositivo';
-
-  @override
-  String get askIntroActivateBullet3 =>
-      'Curiosità e traduzione lyrics richiedono Cloud';
-
-  @override
-  String get askIntroActivateDisclaimer =>
-      'Ask può sbagliare. Con Cloud i prompt vanno a Google.';
-
-  @override
-  String get askIntroNext => 'Avanti';
-
-  @override
-  String get askIntroBack => 'Indietro';
-
-  @override
-  String get askIntroOpenSettings => 'Apri impostazioni Ask';
 
   @override
   String get aiAskModelTitle => 'Modello on-device (Qwen3 0.6B)';
