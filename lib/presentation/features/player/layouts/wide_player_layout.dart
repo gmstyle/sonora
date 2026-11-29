@@ -182,7 +182,7 @@ class WidePlayerLayout extends ConsumerWidget {
               ],
             ),
           ),
-          _BottomBar(
+          WidePlayerBottomBar(
             currentSong: currentSong,
             videoId: videoId,
             artUrl: artUrl,
@@ -587,16 +587,28 @@ class NeighborTrackCover extends StatelessWidget {
     final roomy = size >= 140;
     final pad = roomy ? 12.0 : 8.0;
     final radius = roomy ? SonoraPulseTokens.radiusMedia : 12.0;
+    final textShadows = [
+      Shadow(
+        color: theme.colorScheme.scrim.withValues(alpha: 0.65),
+        blurRadius: 8,
+        offset: const Offset(0, 1),
+      ),
+    ];
     final titleStyle =
         (roomy ? theme.textTheme.titleLarge : theme.textTheme.titleSmall)
             ?.copyWith(
               fontWeight: FontWeight.w700,
               color: pc.titlePrimary,
               height: 1.05,
+              shadows: textShadows,
             );
     final artistStyle =
         (roomy ? theme.textTheme.titleSmall : theme.textTheme.labelMedium)
-            ?.copyWith(fontWeight: FontWeight.w600, color: pc.titleSecondary);
+            ?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: pc.titleSecondary,
+              shadows: textShadows,
+            );
     final label = credited == null
         ? semanticsLabel
         : '$semanticsLabel, $credited';
@@ -635,18 +647,20 @@ class NeighborTrackCover extends StatelessWidget {
                           errorWidget: (_, _, _) =>
                               Icon(LucideIcons.music, color: pc.iconSecondary),
                         ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [0.0, 0.42, 0.72, 1.0],
-                        colors: [
-                          Color(0x2E000000),
-                          Color(0x0A000000),
-                          Color(0x8C000000),
-                          Color(0xF2000000),
-                        ],
+                  // Compact lower scrim keeps the top artwork clean and avoids
+                  // heavy full-height dark bands at large fullscreen sizes.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: size * 0.48,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Color(0xA6000000)],
+                        ),
                       ),
                     ),
                   ),
@@ -851,8 +865,11 @@ class _InsightsDrawer extends StatelessWidget {
   }
 }
 
-class _BottomBar extends ConsumerWidget {
-  const _BottomBar({
+/// Bottom transport and identity bar for the wide/tablet full player.
+@visibleForTesting
+class WidePlayerBottomBar extends ConsumerWidget {
+  const WidePlayerBottomBar({
+    super.key,
     required this.currentSong,
     required this.videoId,
     required this.artUrl,
@@ -909,7 +926,7 @@ class _BottomBar extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
+                    Flexible(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -934,11 +951,13 @@ class _BottomBar extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     if (showYtmLike) ...[
                       YtmPlayerLikeButton(videoId: videoId, iconSize: 22),
                       const SizedBox(width: 2),
                     ],
                     buildLikeButton(context, ref, currentSong),
+                    const SizedBox(width: 8),
                   ],
                 ),
               ),
