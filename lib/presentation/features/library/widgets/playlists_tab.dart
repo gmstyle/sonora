@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/utils/layout_breakpoints.dart';
@@ -12,9 +11,9 @@ import '../../../providers/settings_provider.dart';
 import '../../../shared/widgets/context_menu_sheet.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/playlist_card.dart';
+import '../../../shared/widgets/playlist_tile.dart';
 import '../../../shared/widgets/collection_shimmer.dart';
 import '../../../shared/widgets/playlist_cover_collage.dart';
-import '../../../shared/widgets/thumbnail_widget.dart';
 import '../providers/library_provider.dart';
 import 'create_playlist_dialog.dart';
 import 'import_playlist_dialog.dart';
@@ -187,24 +186,14 @@ class _PlaylistsTabState extends ConsumerState<PlaylistsTab> {
           SliverList(
             delegate: SliverChildBuilderDelegate((_, i) {
               final p = liked[i];
-              return ListTile(
-                leading: ThumbnailWidget(
-                  imageUrl: p.thumbnailUrl,
-                  size: 48,
-                  shape: ThumbnailShape.rounded,
-                ),
-                title: Text(p.name),
+              return PlaylistTile(
+                playlistId: p.playlistId,
+                name: p.name,
                 subtitle: p.videoCount != null
-                    ? Text('${p.videoCount} videos')
+                    ? '${p.videoCount} videos'
                     : null,
-                trailing: const Icon(LucideIcons.chevronRight),
-                onTap: () => context.push('/playlist/${p.playlistId}'),
-                onLongPress: () => ContextMenuSheet.showForPlaylist(
-                  context,
-                  playlistId: p.playlistId,
-                  name: p.name,
-                  thumbnailUrl: p.thumbnailUrl,
-                ),
+                thumbnailUrl: p.thumbnailUrl,
+                showMenuButton: true,
               );
             }, childCount: liked.length),
           ),
@@ -312,29 +301,36 @@ class _LocalPlaylistTile extends StatelessWidget {
         : (playlist.description != null && playlist.description!.isNotEmpty
               ? playlist.description!
               : null);
-    return ListTile(
-      leading: _PlaylistCoverBuilder(playlistId: playlist.id, size: 48),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(
-              playlist.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTap: onLongPress,
+      child: ListTile(
+        leading: _PlaylistCoverBuilder(playlistId: playlist.id, size: 48),
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                playlist.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          if (playlist.isLinked) ...[
-            const SizedBox(width: 8),
-            LinkedPlaylistBadge(playlist: playlist, compact: true),
+            if (playlist.isLinked) ...[
+              const SizedBox(width: 8),
+              LinkedPlaylistBadge(playlist: playlist, compact: true),
+            ],
           ],
-        ],
+        ),
+        subtitle: subtitle != null
+            ? Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : null,
+        trailing: IconButton(
+          icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+          onPressed: onLongPress,
+        ),
+        onTap: onTap,
+        onLongPress: onLongPress,
       ),
-      subtitle: subtitle != null
-          ? Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis)
-          : null,
-      trailing: const Icon(LucideIcons.chevronRight),
-      onTap: onTap,
-      onLongPress: onLongPress,
     );
   }
 }

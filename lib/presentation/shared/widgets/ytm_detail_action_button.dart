@@ -15,8 +15,25 @@ import '../../providers/action_feedback_provider.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../../providers/ytm_library_notifier.dart';
+import 'context_menu/song_full_provider.dart';
 import 'context_menu/ytm_playlist_picker_sheet.dart';
 import 'ytm_logo_icon.dart';
+
+/// Resolves whether [videoId] is currently liked on YouTube Music, preferring
+/// optimistic/in-session mutations and falling back to [songFullProvider] when online.
+bool resolveYtmSongLiked(
+  WidgetRef ref,
+  String videoId, {
+  required bool isOffline,
+}) {
+  final sessionOverride = ref
+      .watch(ytmLibraryActionsProvider)
+      .songLiked(videoId);
+  if (sessionOverride != null) return sessionOverride;
+  if (isOffline) return false;
+  return ref.watch(songFullProvider(videoId)).asData?.value.likeStatus ==
+      LikeStatus.like;
+}
 
 /// Shared delete confirmation flow for an owned YouTube Music playlist.
 Future<void> confirmAndDeleteYtmPlaylist(
@@ -293,8 +310,7 @@ class YtmPlayerLikeButton extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isOffline = ref.watch(isOfflineProvider);
-    final isLiked =
-        ref.watch(ytmLibraryActionsProvider).songLiked(videoId) ?? false;
+    final isLiked = resolveYtmSongLiked(ref, videoId, isOffline: isOffline);
 
     final color = isOffline
         ? cs.onSurface.withValues(alpha: 0.38)
@@ -302,16 +318,20 @@ class YtmPlayerLikeButton extends ConsumerWidget {
         ? cs.primary
         : (idleColor ?? cs.onSurfaceVariant);
 
+    void openPicker() =>
+        unawaited(showYtmPlaylistPicker(context, videoId: videoId));
+
     return GestureDetector(
-      onLongPress: isOffline
-          ? null
-          : () => unawaited(showYtmPlaylistPicker(context, videoId: videoId)),
+      onLongPress: isOffline ? null : openPicker,
+      onSecondaryTap: isOffline ? null : openPicker,
       child: IconButton(
         key: const Key('player-ytm-like-button'),
         tooltip: isLiked ? l10n.ytmRemoveLike : l10n.ytmLikeSong,
         onPressed: isOffline
             ? null
             : () {
+                final actions = ref.read(ytmLibraryActionsProvider);
+                if (actions.isPending('song:$videoId')) return;
                 HapticFeedback.lightImpact();
                 final nextStatus = isLiked
                     ? LikeStatus.indifferent

@@ -102,6 +102,7 @@ bool _matchesQuery(Object item, String query) {
 
 class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
   int _loadVersion = 0;
+  int? _lastSessionGeneration;
 
   @override
   YtmLibraryFeedState build() {
@@ -110,15 +111,33 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
     );
     _loadVersion++;
     if (!account.$1) {
+      _lastSessionGeneration = account.$2;
       return const YtmLibraryFeedState();
     }
+    final previous = _lastSessionGeneration == account.$2 ? stateOrNull : null;
+    _lastSessionGeneration = account.$2;
+    final browseId = previous?.selectedBrowseId ?? feMusicLibraryLanding;
+    final params = previous?.selectedParams;
     final version = _loadVersion;
     Future.microtask(() {
       if (version == _loadVersion) {
-        unawaited(_fetchPage(browseId: feMusicLibraryLanding));
+        unawaited(
+          _fetchPage(
+            browseId: browseId,
+            params: params,
+            preserveHeader: previous != null && previous.chips.isNotEmpty,
+          ),
+        );
       }
     });
-    return const YtmLibraryFeedState(isLoading: true);
+    return YtmLibraryFeedState(
+      selectedBrowseId: browseId,
+      selectedParams: params,
+      chips: previous?.chips ?? const [],
+      sortOptions: previous?.sortOptions ?? const [],
+      items: previous?.items ?? const [],
+      isLoading: true,
+    );
   }
 
   Future<void> _fetchPage({

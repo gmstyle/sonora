@@ -7,11 +7,10 @@ import '../../../../core/utils/layout_breakpoints.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../shared/widgets/album_card.dart';
-import '../../../shared/widgets/context_menu_sheet.dart';
+import '../../../shared/widgets/album_tile.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/collection_shimmer.dart';
-import '../../../shared/widgets/thumbnail_widget.dart';
 import '../providers/library_provider.dart';
 
 class AlbumsTab extends ConsumerWidget {
@@ -75,29 +74,14 @@ class AlbumsTab extends ConsumerWidget {
                   itemCount: albums.length,
                   itemBuilder: (_, i) {
                     final a = albums[i];
-                    return ListTile(
-                      leading: ThumbnailWidget(
-                        imageUrl: a.thumbnailUrl,
-                        size: 48,
-                        shape: ThumbnailShape.rounded,
-                      ),
-                      title: Text(a.name),
-                      subtitle: Text(
-                        a.year != null
-                            ? '${a.artistName} · ${a.year}'
-                            : a.artistName,
-                      ),
-                      trailing: const Icon(LucideIcons.chevronRight),
-                      onTap: () => context.push('/album/${a.albumId}'),
-                      onLongPress: () => ContextMenuSheet.showForAlbum(
-                        context,
-                        albumId: a.albumId,
-                        name: a.name,
-                        artist: a.artistName,
-                        artistId: a.artistId,
-                        thumbnailUrl: a.thumbnailUrl,
-                        year: a.year,
-                      ),
+                    return AlbumTile(
+                      albumId: a.albumId,
+                      name: a.name,
+                      artist: a.artistName,
+                      artistId: a.artistId,
+                      thumbnailUrl: a.thumbnailUrl,
+                      year: a.year,
+                      showMenuButton: true,
                     );
                   },
                 ),

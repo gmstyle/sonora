@@ -104,8 +104,7 @@ class YtmSongContextActions extends ConsumerWidget {
     }
     final l10n = AppLocalizations.of(context)!;
     final isOffline = ref.watch(isOfflineProvider);
-    final isLiked =
-        ref.watch(ytmLibraryActionsProvider).songLiked(videoId) ?? false;
+    final isLiked = resolveYtmSongLiked(ref, videoId, isOffline: isOffline);
     final canRemoveFromPlaylist =
         ytmPlaylistId != null &&
         ytmSetVideoId != null &&

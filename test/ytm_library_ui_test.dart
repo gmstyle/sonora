@@ -1,4 +1,5 @@
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -18,11 +19,22 @@ import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
 import 'package:sonora/presentation/providers/youtube_account_provider.dart';
-import 'package:sonora/presentation/shared/widgets/card_menu_button.dart';
+import 'package:sonora/presentation/shared/widgets/album_tile.dart';
+import 'package:sonora/presentation/shared/widgets/artist_tile.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu/action_tiles.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu/album_context_menu.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu/context_menu_presenter.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/playlist_context_menu.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu/podcast_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_full_provider.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu/ytm_playlist_picker_sheet.dart';
 import 'package:sonora/presentation/shared/widgets/detail_actions_bar.dart';
+import 'package:sonora/presentation/shared/widgets/episode_tile.dart';
+import 'package:sonora/presentation/shared/widgets/playlist_card.dart';
+import 'package:sonora/presentation/shared/widgets/playlist_tile.dart';
+import 'package:sonora/presentation/shared/widgets/podcast_card.dart';
+import 'package:sonora/presentation/shared/widgets/podcast_tile.dart';
 import 'package:sonora/presentation/shared/widgets/song_tile.dart';
 import 'package:sonora/presentation/shared/widgets/ytm_detail_action_button.dart';
 import 'package:sonora/presentation/shared/widgets/ytm_logo_icon.dart';
@@ -57,6 +69,9 @@ class _IdleLibraryNotifier extends LibraryNotifier {
 class _FakeRepo extends Fake implements MusicRepository {
   LibraryPageResult Function(String browseId)? onLibrary;
   final List<String> mutationCalls = [];
+  LikeStatus? initialSongLikeStatus;
+  List<PlaylistAddTarget> addTargets = const [];
+  List<VideoDetailed> playlistVideos = const [];
 
   @override
   Future<void> setArtistSubscription(
@@ -105,7 +120,34 @@ class _FakeRepo extends Fake implements MusicRepository {
     thumbnails: const [],
     formats: const [],
     adaptiveFormats: const [],
+    likeStatus: initialSongLikeStatus,
   );
+
+  @override
+  Future<List<PlaylistAddTarget>> getAddToPlaylistTargets(
+    String videoId,
+  ) async => addTargets;
+
+  @override
+  Future<List<VideoDetailed>> getPlaylistVideos(String playlistId) async =>
+      playlistVideos;
+
+  @override
+  Future<void> addVideosToYtmPlaylist(
+    String playlistId,
+    List<String> videoIds,
+  ) async {
+    mutationCalls.add('add:$playlistId:${videoIds.join(',')}');
+  }
+
+  @override
+  Future<void> removeVideoFromYtmPlaylist(
+    String playlistId, {
+    required String setVideoId,
+    String? videoId,
+  }) async {
+    mutationCalls.add('remove:$playlistId:$setVideoId:$videoId');
+  }
 
   @override
   Future<PlaylistFull> getPlaylist(
@@ -274,7 +316,8 @@ void main() {
 
       await tester.tap(find.byIcon(LucideIcons.layoutGrid));
       await tester.pumpAndSettle();
-      expect(find.byType(CardMenuButton), findsWidgets);
+      expect(find.byType(PlaylistCard), findsOneWidget);
+      expect(find.byIcon(LucideIcons.ellipsisVertical), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'Artists'));
       await tester.pumpAndSettle();
@@ -427,6 +470,265 @@ void main() {
         repo.mutationCalls,
         containsAll(['sub:UC_1:true', 'rateSong:dQw4w9WgXcQ:like']),
       );
+    },
+  );
+
+  testWidgets(
+    'Shared library cards stay clean without overlay buttons, support right-click, tiles expose menu buttons, and YtmLibraryScreen uses libraryCollectionGridDelegate',
+    (tester) async {
+      await _pumpWithApp(
+        tester,
+        signedIn: true,
+        home: Scaffold(
+          body: ListView(
+            children: const [
+              SizedBox(
+                height: 240,
+                child: Row(
+                  children: [
+                    PodcastCard(
+                      browseId: 'MPSP_1',
+                      name: 'Podcast Show',
+                      author: 'Host',
+                    ),
+                    SizedBox(width: 12),
+                    PlaylistCard(localPlaylistId: 42, name: 'Local Mix'),
+                  ],
+                ),
+              ),
+              PlaylistTile(
+                playlistId: 'PL_1',
+                name: 'Playlist Row',
+                artist: 'Curator',
+                showMenuButton: true,
+              ),
+              AlbumTile(
+                albumId: 'MPRE_1',
+                name: 'Album Row',
+                artist: 'Artist',
+                year: 2024,
+                showMenuButton: true,
+              ),
+              ArtistTile(
+                artistId: 'UC_1',
+                name: 'Artist Row',
+                showMenuButton: true,
+              ),
+              PodcastTile(
+                browseId: 'MPSP_1',
+                name: 'Podcast Row',
+                showMenuButton: true,
+              ),
+              EpisodeTile(
+                videoId: 'dQw4w9WgXcQ',
+                name: 'Episode Row',
+                showMenuButton: true,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // 5 ellipsis buttons from the 5 list tiles, 0 on the 2 cards above.
+      expect(find.byIcon(LucideIcons.ellipsisVertical), findsNWidgets(5));
+      expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+
+      await tester.tap(
+        find.text('Podcast Show'),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PodcastContextMenuSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(PodcastContextMenuSheet))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Album Row'), buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlbumContextMenuSheet), findsOneWidget);
+      Navigator.of(tester.element(find.byType(AlbumContextMenuSheet))).pop();
+      await tester.pumpAndSettle();
+
+      final repo = _FakeRepo()
+        ..onLibrary = (browseId) {
+          if (browseId == feMusicLibraryArtists) {
+            return LibraryPageResult(
+              chips: [
+                LibraryFilterChip(
+                  title: 'Artists',
+                  browseId: feMusicLibraryLanding,
+                  isSelected: true,
+                ),
+              ],
+              items: [
+                ArtistDetailed(
+                  type: 'ARTIST',
+                  artistId: 'UC_dp',
+                  name: 'Daft Punk',
+                  thumbnails: const [],
+                ),
+              ],
+            );
+          }
+          return LibraryPageResult(
+            chips: [
+              LibraryFilterChip(
+                title: 'Artists',
+                browseId: feMusicLibraryArtists,
+                isSelected: false,
+              ),
+            ],
+            items: [
+              PlaylistDetailed(
+                type: 'PLAYLIST',
+                playlistId: 'PL_1',
+                name: 'Liked Mix',
+                artists: [ArtistBasic(name: 'YouTube Music')],
+                thumbnails: const [],
+              ),
+            ],
+          );
+        };
+
+      await _pumpWithApp(
+        tester,
+        home: const YtmLibraryScreen(),
+        signedIn: true,
+        repo: repo,
+        size: const Size(1000, 900),
+      );
+
+      await tester.tap(find.byIcon(LucideIcons.layoutGrid));
+      await tester.pumpAndSettle();
+
+      var grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+      expect(
+        grid.gridDelegate,
+        isA<SliverGridDelegateWithMaxCrossAxisExtent>(),
+      );
+      expect(
+        (grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent)
+            .maxCrossAxisExtent,
+        170,
+      );
+
+      await tester.tap(find.text('Artists'));
+      await tester.pumpAndSettle();
+
+      grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
+      expect(
+        grid.gridDelegate,
+        isA<SliverGridDelegateWithMaxCrossAxisExtent>(),
+      );
+      expect(
+        (grid.gridDelegate as SliverGridDelegateWithMaxCrossAxisExtent)
+            .maxCrossAxisExtent,
+        140,
+      );
+    },
+  );
+
+  testWidgets(
+    'YtmPlayerLikeButton reads initial SongFull.likeStatus, toggles unlike, and opens toggling playlist picker on right-click',
+    (tester) async {
+      final repo = _FakeRepo()
+        ..initialSongLikeStatus = LikeStatus.like
+        ..addTargets = const [
+          PlaylistAddTarget(
+            playlistId: 'PL_in',
+            title: 'Already Added',
+            containsVideo: true,
+          ),
+          PlaylistAddTarget(
+            playlistId: 'PL_out',
+            title: 'Add Here',
+            containsVideo: false,
+          ),
+        ]
+        ..playlistVideos = [
+          VideoDetailed(
+            type: 'VIDEO',
+            videoId: 'dQw4w9WgXcQ',
+            name: 'Song Title',
+            artists: const [],
+            thumbnails: const [],
+            setVideoId: 'SET_99',
+          ),
+        ];
+
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        home: const Scaffold(body: YtmPlayerLikeButton(videoId: 'dQw4w9WgXcQ')),
+      );
+      await tester.pumpAndSettle();
+
+      final logoIcon = tester.widget<YtmLogoIcon>(find.byType(YtmLogoIcon));
+      expect(logoIcon.filled, isTrue);
+
+      await tester.tap(find.byKey(const Key('player-ytm-like-button')));
+      await tester.pumpAndSettle();
+      expect(repo.mutationCalls, contains('rateSong:dQw4w9WgXcQ:indifferent'));
+
+      await tester.tap(
+        find.byKey(const Key('player-ytm-like-button')),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(YtmPlaylistPickerSheet), findsOneWidget);
+
+      await tester.tap(find.text('Already Added'));
+      await tester.pumpAndSettle();
+      expect(repo.mutationCalls, contains('remove:PL_in:SET_99:dQw4w9WgXcQ'));
+
+      await tester.tap(
+        find.byKey(const Key('player-ytm-like-button')),
+        buttons: kSecondaryMouseButton,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add Here'));
+      await tester.pumpAndSettle();
+      expect(repo.mutationCalls, contains('add:PL_out:dQw4w9WgXcQ'));
+    },
+  );
+
+  testWidgets(
+    'presentContextMenu isolates menu ListTileTheme from caller overrides such as SearchWideLayout zero padding',
+    (tester) async {
+      await _pumpWithApp(
+        tester,
+        signedIn: true,
+        size: const Size(1280, 900),
+        home: Scaffold(
+          body: ListTileTheme.merge(
+            contentPadding: EdgeInsets.zero,
+            child: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () => presentContextMenu(
+                  ctx,
+                  ActionTile(
+                    icon: LucideIcons.play,
+                    label: 'Menu Row',
+                    onTap: () {},
+                  ),
+                ),
+                child: const Text('Open Menu'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Menu'));
+      await tester.pumpAndSettle();
+
+      final rowTile = find.ancestor(
+        of: find.text('Menu Row'),
+        matching: find.byType(ListTile),
+      );
+      expect(rowTile, findsOneWidget);
+      final menuTheme = ListTileTheme.of(tester.element(rowTile));
+      expect(menuTheme.contentPadding, isNull);
     },
   );
 }

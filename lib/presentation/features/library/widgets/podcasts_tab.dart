@@ -9,7 +9,8 @@ import '../../../providers/settings_provider.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/collection_shimmer.dart';
-import '../../../shared/widgets/thumbnail_widget.dart';
+import '../../../shared/widgets/podcast_card.dart';
+import '../../../shared/widgets/podcast_tile.dart';
 import '../providers/library_provider.dart';
 
 class PodcastsTab extends ConsumerWidget {
@@ -55,11 +56,12 @@ class PodcastsTab extends ConsumerWidget {
                   itemCount: podcasts.length,
                   itemBuilder: (context, i) {
                     final p = podcasts[i];
-                    return _PodcastGridTile(
+                    return PodcastCard(
                       browseId: p.browseId,
                       name: p.name,
-                      authorName: p.authorName,
+                      author: p.authorName,
                       thumbnailUrl: p.thumbnailUrl,
+                      heroTag: 'library_podcast_${p.browseId}',
                     );
                   },
                 )
@@ -70,77 +72,17 @@ class PodcastsTab extends ConsumerWidget {
                   itemCount: podcasts.length,
                   itemBuilder: (_, i) {
                     final p = podcasts[i];
-                    return ListTile(
-                      leading: ThumbnailWidget(
-                        imageUrl: p.thumbnailUrl,
-                        size: 48,
-                        shape: ThumbnailShape.rounded,
-                      ),
-                      title: Text(p.name),
-                      subtitle: Text(
-                        p.authorName ?? AppLocalizations.of(context)!.podcasts,
-                      ),
-                      trailing: const Icon(LucideIcons.chevronRight),
-                      onTap: () => context.push('/podcast/${p.browseId}'),
+                    return PodcastTile(
+                      browseId: p.browseId,
+                      name: p.name,
+                      author: p.authorName,
+                      thumbnailUrl: p.thumbnailUrl,
+                      showMenuButton: true,
                     );
                   },
                 ),
         );
       },
-    );
-  }
-}
-
-class _PodcastGridTile extends StatelessWidget {
-  final String browseId;
-  final String name;
-  final String? authorName;
-  final String? thumbnailUrl;
-
-  const _PodcastGridTile({
-    required this.browseId,
-    required this.name,
-    this.authorName,
-    this.thumbnailUrl,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => context.push('/podcast/$browseId'),
-      borderRadius: BorderRadius.circular(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ThumbnailWidget(
-              imageUrl: thumbnailUrl,
-              size: double.infinity,
-              shape: ThumbnailShape.rounded,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            name,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 2,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w500),
-          ),
-          if (authorName != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              authorName!,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

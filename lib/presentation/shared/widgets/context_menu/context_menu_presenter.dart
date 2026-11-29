@@ -20,6 +20,10 @@ import '../../../providers/player_provider.dart';
 /// and an explicit D-pad Close button — leanback D-pad cannot drive bottom sheets.
 Future<void> presentContextMenu(BuildContext context, Widget child) {
   final isTv = ProviderScope.containerOf(context).read(isAndroidTvProvider);
+  final resetChild = ListTileTheme(
+    data: Theme.of(context).listTileTheme,
+    child: child,
+  );
   if (isTv) {
     return showDialog(
       context: context,
@@ -46,7 +50,7 @@ Future<void> presentContextMenu(BuildContext context, Widget child) {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Flexible(child: child),
+                      Flexible(child: resetChild),
                       const SizedBox(height: 6),
                       TvFocusable(
                         onSelect: () => Navigator.of(dialogCtx).pop(),
@@ -87,7 +91,11 @@ Future<void> presentContextMenu(BuildContext context, Widget child) {
       builder: (_) => Center(
         child: SizedBox(
           width: 420,
-          child: Card(elevation: 8, clipBehavior: Clip.hardEdge, child: child),
+          child: Card(
+            elevation: 8,
+            clipBehavior: Clip.hardEdge,
+            child: resetChild,
+          ),
         ),
       ),
     );
@@ -95,7 +103,7 @@ Future<void> presentContextMenu(BuildContext context, Widget child) {
   return showModalBottomSheet(
     context: context,
     useRootNavigator: true,
-    builder: (_) => child,
+    builder: (_) => resetChild,
   );
 }
 

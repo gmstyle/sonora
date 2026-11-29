@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/playlist/providers/playlist_provider.dart';
 import '../features/ytm_library/providers/ytm_library_provider.dart';
+import '../shared/widgets/context_menu/song_full_provider.dart';
 import 'connectivity_provider.dart';
 import 'music_repository_provider.dart';
 import 'youtube_account_provider.dart';
@@ -100,7 +101,9 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
 
     try {
       await ref.read(musicRepositoryProvider).rateSong(videoId, status);
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
+      _invalidatePlaylist('LM');
+      ref.invalidate(songFullProvider(videoId));
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.rateSong failed: $e\n$st');
@@ -136,7 +139,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
 
     try {
       await ref.read(musicRepositoryProvider).ratePlaylist(cleanId, status);
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       ref.invalidate(playlistProvider(cleanId));
       return true;
     } catch (e, st) {
@@ -176,7 +179,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref
           .read(musicRepositoryProvider)
           .setArtistSubscription(cleanId, subscribed: subscribed);
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.setArtistSubscription failed: $e\n$st');
@@ -215,7 +218,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
             videoIds: videoIds,
             description: description,
           );
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       for (final vid in videoIds) {
         ref.invalidate(ytmPlaylistTargetsProvider(vid));
       }
@@ -226,6 +229,10 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     } finally {
       _removePending(key);
     }
+  }
+
+  void _refreshLibraryFeed() {
+    ref.invalidate(ytmLibraryFeedProvider);
   }
 
   void _invalidatePlaylist(String cleanId, {bool includeVideos = true}) {
@@ -252,7 +259,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref
           .read(musicRepositoryProvider)
           .addVideosToYtmPlaylist(cleanId, videoIds);
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       _invalidatePlaylist(cleanId);
       for (final vid in videoIds) {
         ref.invalidate(ytmPlaylistTargetsProvider(vid));
@@ -286,7 +293,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
             setVideoId: setVideoId,
             videoId: videoId,
           );
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       _invalidatePlaylist(cleanId);
       if (videoId != null && videoId.isNotEmpty) {
         ref.invalidate(ytmPlaylistTargetsProvider(videoId));
@@ -313,7 +320,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref
           .read(musicRepositoryProvider)
           .renameYtmPlaylist(cleanId, trimmed);
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       _invalidatePlaylist(cleanId, includeVideos: false);
       return true;
     } catch (e, st) {
@@ -334,7 +341,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     _addPending(key);
     try {
       await ref.read(musicRepositoryProvider).deleteYtmPlaylist(cleanId);
-      ref.invalidate(ytmLibraryFeedProvider);
+      _refreshLibraryFeed();
       ref.invalidate(playlistProvider(cleanId));
       return true;
     } catch (e, st) {

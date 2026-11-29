@@ -13,6 +13,8 @@ class AlbumTile extends ConsumerWidget {
   final String? thumbnailUrl;
   final int? year;
   final String? artistId;
+  final VoidCallback? onTap;
+  final bool showMenuButton;
 
   const AlbumTile({
     super.key,
@@ -22,31 +24,50 @@ class AlbumTile extends ConsumerWidget {
     this.thumbnailUrl,
     this.year,
     this.artistId,
+    this.onTap,
+    this.showMenuButton = false,
   });
+
+  void _showMenu(BuildContext context) {
+    ContextMenuSheet.showForAlbum(
+      context,
+      albumId: albumId,
+      name: name,
+      artist: artist,
+      artistId: artistId,
+      thumbnailUrl: thumbnailUrl,
+      year: year,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ListTile(
-      leading: ThumbnailWidget(
-        imageUrl: thumbnailUrl,
-        size: 48,
-        shape: ThumbnailShape.rounded,
-      ),
-      title: Text(name, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [artist, if (year != null) '$year'].join(' · '),
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: const Icon(LucideIcons.chevronRight),
-      onTap: () => context.push('/album/$albumId'),
-      onLongPress: () => ContextMenuSheet.showForAlbum(
-        context,
-        albumId: albumId,
-        name: name,
-        artist: artist,
-        artistId: artistId,
-        thumbnailUrl: thumbnailUrl,
-        year: year,
+    final subtitleText = [
+      if (artist.isNotEmpty) artist,
+      if (year != null) '$year',
+    ].join(' · ');
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTap: () => _showMenu(context),
+      child: ListTile(
+        leading: ThumbnailWidget(
+          imageUrl: thumbnailUrl,
+          size: 48,
+          shape: ThumbnailShape.rounded,
+        ),
+        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: subtitleText.isNotEmpty
+            ? Text(subtitleText, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : null,
+        trailing: showMenuButton
+            ? IconButton(
+                icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+                onPressed: () => _showMenu(context),
+              )
+            : const Icon(LucideIcons.chevronRight),
+        onTap: onTap ?? () => context.push('/album/$albumId'),
+        onLongPress: () => _showMenu(context),
       ),
     );
   }

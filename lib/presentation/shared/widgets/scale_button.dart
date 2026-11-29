@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 class ScaleButton extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
+  final VoidCallback? onSecondaryTap;
   final Widget child;
 
   const ScaleButton({
     super.key,
     this.onTap,
     this.onLongPress,
+    this.onSecondaryTap,
     required this.child,
   });
 
@@ -54,6 +56,7 @@ class _ScaleButtonState extends State<ScaleButton>
         _controller.reverse();
         widget.onLongPress?.call();
       },
+      onSecondaryTap: widget.onSecondaryTap ?? widget.onLongPress,
       child: ScaleTransition(scale: _scaleAnimation, child: widget.child),
     );
   }

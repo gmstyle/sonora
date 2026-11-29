@@ -22,12 +22,20 @@ class ShelfCardLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final coverMax = maxCoverSize ?? cardWidth;
+    final coverScale = maxCoverSize != null && cardWidth > 0
+        ? (maxCoverSize! / cardWidth).clamp(0.0, 1.0)
+        : 1.0;
 
     return SizedBox(
       width: cardWidth,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final resolvedWidth =
+              constraints.hasTightWidth && constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : cardWidth;
+          final resolvedCoverMax = resolvedWidth * coverScale;
+
           if (constraints.hasBoundedHeight) {
             return Column(
               crossAxisAlignment: crossAxisAlignment,
@@ -35,8 +43,8 @@ class ShelfCardLayout extends StatelessWidget {
                 Flexible(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: cardWidth,
-                      maxHeight: coverMax,
+                      maxWidth: resolvedWidth,
+                      maxHeight: resolvedCoverMax,
                     ),
                     child: AspectRatio(
                       aspectRatio: 1,
@@ -58,9 +66,9 @@ class ShelfCardLayout extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: cardWidth,
-                height: coverMax,
-                child: coverBuilder(coverMax),
+                width: resolvedWidth,
+                height: resolvedCoverMax,
+                child: coverBuilder(resolvedCoverMax),
               ),
               ...textBlock,
             ],

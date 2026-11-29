@@ -7,7 +7,6 @@ import '../../features/album/providers/album_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/action_feedback_provider.dart';
 import 'context_menu_sheet.dart';
-import 'card_menu_button.dart';
 import 'scale_button.dart';
 import 'shelf_card_layout.dart';
 import 'thumbnail_widget.dart';
@@ -23,7 +22,6 @@ class AlbumCard extends ConsumerStatefulWidget {
   final double cardWidth;
   final String? heroTag;
   final VoidCallback? onTap;
-  final bool showMenuButton;
 
   const AlbumCard({
     super.key,
@@ -36,7 +34,6 @@ class AlbumCard extends ConsumerStatefulWidget {
     this.cardWidth = 150,
     this.heroTag,
     this.onTap,
-    this.showMenuButton = false,
   });
 
   @override
@@ -103,22 +100,6 @@ class _AlbumCardState extends ConsumerState<AlbumCard> {
                 right: 8,
                 child: HoverPlayButton(isVisible: _isHovered, onTap: _play),
               ),
-              if (widget.showMenuButton)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: CardMenuButton(
-                    onPressed: () => ContextMenuSheet.showForAlbum(
-                      context,
-                      albumId: widget.albumId,
-                      name: widget.name,
-                      artist: widget.artist,
-                      artistId: widget.artistId,
-                      thumbnailUrl: widget.thumbnailUrl,
-                      year: widget.year,
-                    ),
-                  ),
-                ),
             ],
           ),
           textBlock: [

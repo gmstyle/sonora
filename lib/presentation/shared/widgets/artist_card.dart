@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/extensions/stat_format.dart';
 import '../../../l10n/app_localizations.dart';
 import 'context_menu_sheet.dart';
-import 'card_menu_button.dart';
 import 'scale_button.dart';
 import 'shelf_card_layout.dart';
 import 'thumbnail_widget.dart';
@@ -18,7 +17,6 @@ class ArtistCard extends ConsumerWidget {
   final double cardWidth;
   final String? heroTag;
   final VoidCallback? onTap;
-  final bool showMenuButton;
 
   const ArtistCard({
     super.key,
@@ -29,7 +27,6 @@ class ArtistCard extends ConsumerWidget {
     this.cardWidth = 120,
     this.heroTag,
     this.onTap,
-    this.showMenuButton = false,
   });
 
   @override
@@ -58,31 +55,13 @@ class ArtistCard extends ConsumerWidget {
         cardWidth: cardWidth,
         maxCoverSize: thumbSize,
         crossAxisAlignment: CrossAxisAlignment.center,
-        coverBuilder: (size) => Stack(
-          children: [
-            Hero(
-              tag: tag,
-              child: ThumbnailWidget(
-                imageUrl: thumbnailUrl,
-                size: size,
-                shape: ThumbnailShape.circle,
-              ),
-            ),
-            if (showMenuButton)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: CardMenuButton(
-                  onPressed: () => ContextMenuSheet.showForArtist(
-                    context,
-                    artistId: artistId,
-                    name: name,
-                    thumbnailUrl: thumbnailUrl,
-                    monthlyListeners: monthlyListeners,
-                  ),
-                ),
-              ),
-          ],
+        coverBuilder: (size) => Hero(
+          tag: tag,
+          child: ThumbnailWidget(
+            imageUrl: thumbnailUrl,
+            size: size,
+            shape: ThumbnailShape.circle,
+          ),
         ),
         textBlock: [
           const SizedBox(height: 10),

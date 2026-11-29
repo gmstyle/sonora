@@ -192,10 +192,16 @@ class _SongTileState extends ConsumerState<SongTile> {
       onLongPress: _openContextMenu,
     );
 
+    final interactiveTile = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTap: _openContextMenu,
+      child: tile,
+    );
+
     Widget result = MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: tile,
+      child: interactiveTile,
     );
     if (elevated) {
       final cardColor = isDark
@@ -216,7 +222,11 @@ class _SongTileState extends ConsumerState<SongTile> {
             ),
           ),
           clipBehavior: Clip.antiAlias,
-          child: tile,
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: interactiveTile,
+          ),
         ),
       );
     }

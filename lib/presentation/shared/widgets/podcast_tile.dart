@@ -15,6 +15,7 @@ class PodcastTile extends StatelessWidget {
     this.thumbnailUrl,
     this.trailingActions,
     this.onTap,
+    this.showMenuButton = false,
   });
 
   final String browseId;
@@ -23,6 +24,17 @@ class PodcastTile extends StatelessWidget {
   final String? thumbnailUrl;
   final List<Widget>? trailingActions;
   final VoidCallback? onTap;
+  final bool showMenuButton;
+
+  void _showMenu(BuildContext context) {
+    ContextMenuSheet.showForPodcast(
+      context,
+      browseId: browseId,
+      name: name,
+      author: author,
+      thumbnailUrl: thumbnailUrl,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,24 +44,27 @@ class PodcastTile extends StatelessWidget {
       l10n.podcasts,
     ].join(' · ');
 
-    return ListTile(
-      leading: ThumbnailWidget(
-        imageUrl: thumbnailUrl,
-        size: 48,
-        shape: ThumbnailShape.rounded,
-      ),
-      title: Text(name, overflow: TextOverflow.ellipsis, maxLines: 1),
-      subtitle: Text(subtitle, overflow: TextOverflow.ellipsis, maxLines: 1),
-      trailing: trailingActions != null && trailingActions!.isNotEmpty
-          ? Row(mainAxisSize: MainAxisSize.min, children: trailingActions!)
-          : const Icon(LucideIcons.chevronRight),
-      onTap: onTap ?? () => context.push('/podcast/$browseId'),
-      onLongPress: () => ContextMenuSheet.showForPodcast(
-        context,
-        browseId: browseId,
-        name: name,
-        author: author,
-        thumbnailUrl: thumbnailUrl,
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTap: () => _showMenu(context),
+      child: ListTile(
+        leading: ThumbnailWidget(
+          imageUrl: thumbnailUrl,
+          size: 48,
+          shape: ThumbnailShape.rounded,
+        ),
+        title: Text(name, overflow: TextOverflow.ellipsis, maxLines: 1),
+        subtitle: Text(subtitle, overflow: TextOverflow.ellipsis, maxLines: 1),
+        trailing: trailingActions != null && trailingActions!.isNotEmpty
+            ? Row(mainAxisSize: MainAxisSize.min, children: trailingActions!)
+            : showMenuButton
+            ? IconButton(
+                icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+                onPressed: () => _showMenu(context),
+              )
+            : const Icon(LucideIcons.chevronRight),
+        onTap: onTap ?? () => context.push('/podcast/$browseId'),
+        onLongPress: () => _showMenu(context),
       ),
     );
   }

@@ -71,6 +71,7 @@ class ArtistsTab extends ConsumerWidget {
                       artistId: a.artistId,
                       name: a.name,
                       thumbnailUrl: a.thumbnailUrl,
+                      showMenuButton: true,
                     );
                   },
                 ),

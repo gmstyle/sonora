@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../features/ytm_library/widgets/create_ytm_playlist_dialog.dart';
 import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/connectivity_provider.dart';
+import '../../../providers/music_repository_provider.dart';
 import '../../../providers/ytm_library_notifier.dart';
 import '../empty_state_widget.dart';
 import '../error_retry_widget.dart';
@@ -100,20 +101,52 @@ class YtmPlaylistPickerSheet extends ConsumerWidget {
                       label: target.title,
                       enabled: !isOffline,
                       onTap: () async {
-                        final ok = await ref
-                            .read(ytmLibraryActionsProvider.notifier)
-                            .addVideosToPlaylist(target.playlistId, [videoId]);
+                        final notifier = ref.read(
+                          ytmLibraryActionsProvider.notifier,
+                        );
+                        final feedback = ref.read(
+                          actionFeedbackProvider.notifier,
+                        );
+                        var ok = false;
+                        var msg = l10n.ytmActionFailed;
+
+                        if (target.containsVideo) {
+                          try {
+                            final videos = await ref
+                                .read(musicRepositoryProvider)
+                                .getPlaylistVideos(target.playlistId);
+                            String? setVideoId;
+                            for (final v in videos) {
+                              if (v.videoId == videoId &&
+                                  v.setVideoId != null &&
+                                  v.setVideoId!.isNotEmpty) {
+                                setVideoId = v.setVideoId;
+                                break;
+                              }
+                            }
+                            if (setVideoId != null) {
+                              ok = await notifier.removeVideoFromPlaylist(
+                                target.playlistId,
+                                setVideoId: setVideoId,
+                                videoId: videoId,
+                              );
+                              if (ok) msg = l10n.ytmRemovedFromPlaylist;
+                            }
+                          } catch (_) {
+                            ok = false;
+                          }
+                        } else {
+                          ok = await notifier.addVideosToPlaylist(
+                            target.playlistId,
+                            [videoId],
+                          );
+                          if (ok) msg = l10n.ytmAddedToPlaylist;
+                        }
                         if (!context.mounted) return;
-                        ref
-                            .read(actionFeedbackProvider.notifier)
-                            .report(
-                              ok
-                                  ? l10n.ytmAddedToPlaylist
-                                  : l10n.ytmActionFailed,
-                              kind: ok
-                                  ? FeedbackKind.confirm
-                                  : FeedbackKind.error,
-                            );
+                        feedback.report(
+                          msg,
+                          kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
+                        );
                         Navigator.pop(context);
                       },
                     );
