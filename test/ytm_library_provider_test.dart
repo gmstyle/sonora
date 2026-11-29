@@ -186,13 +186,28 @@ void main() {
       expect(state.chips, hasLength(2));
       expect(state.sortOptions[1].isSelected, isTrue);
 
-      // Chip selection switches browseId.
+      // Chip selection switches browseId and preserves all category chips.
       await container
           .read(ytmLibraryFeedProvider.notifier)
           .selectChip(landingChips[1]);
       state = container.read(ytmLibraryFeedProvider);
       expect(state.items, [artist]);
       expect(state.selectedBrowseId, feMusicLibraryArtists);
+      expect(state.chips, hasLength(2));
+      expect(state.chips[0].title, 'Playlists');
+      expect(state.chips[0].isSelected, isFalse);
+      expect(state.chips[0].browseId, feMusicLikedPlaylists);
+      expect(state.chips[1].title, 'Artists');
+      expect(state.chips[1].isSelected, isTrue);
+      expect(state.chips[1].browseId, feMusicLibraryArtists);
+
+      // Tapping an already-selected chip returns to landing.
+      await container
+          .read(ytmLibraryFeedProvider.notifier)
+          .selectChip(state.chips[1]);
+      state = container.read(ytmLibraryFeedProvider);
+      expect(state.selectedBrowseId, feMusicLibraryLanding);
+      expect(state.chips.every((c) => !c.isSelected), isTrue);
     },
   );
 

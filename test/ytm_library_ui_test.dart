@@ -194,6 +194,11 @@ void main() {
           return LibraryPageResult(
             chips: [
               LibraryFilterChip(
+                title: 'Playlists',
+                browseId: feMusicLikedPlaylists,
+                isSelected: false,
+              ),
+              LibraryFilterChip(
                 title: 'Artists',
                 browseId: feMusicLibraryArtists,
                 isSelected: false,
@@ -227,11 +232,14 @@ void main() {
 
       expect(find.text('Liked Mix'), findsOneWidget);
       expect(find.text('Instant Crush'), findsOneWidget);
+      expect(find.text('Playlists'), findsOneWidget);
       expect(find.text('Artists'), findsOneWidget);
 
       await tester.tap(find.text('Artists'));
       await tester.pumpAndSettle();
       expect(find.text('Daft Punk'), findsOneWidget);
+      expect(find.text('Playlists'), findsOneWidget);
+      expect(find.text('Artists'), findsOneWidget);
     },
   );
 

@@ -145,10 +145,17 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
             continuation: continuation,
           );
       if (version != _loadVersion) return;
+      final resolvedChips = _resolveChips(
+        incoming: res.chips,
+        existing: state.chips,
+        browseId: browseId,
+        params: params,
+        preserveHeader: preserveHeader,
+      );
       state = state.copyWith(
         selectedBrowseId: browseId,
         selectedParams: params,
-        chips: preserveHeader && res.chips.isEmpty ? state.chips : res.chips,
+        chips: resolvedChips,
         sortOptions: preserveHeader && res.sortOptions.isEmpty
             ? state.sortOptions
             : res.sortOptions,
@@ -164,6 +171,52 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
     }
   }
 
+  List<LibraryFilterChip> _resolveChips({
+    required List<LibraryFilterChip> incoming,
+    required List<LibraryFilterChip> existing,
+    required String browseId,
+    String? params,
+    required bool preserveHeader,
+  }) {
+    if (browseId == feMusicLibraryLanding) {
+      if (incoming.isNotEmpty && incoming.length >= existing.length) {
+        return incoming;
+      }
+      if (preserveHeader && existing.isNotEmpty) {
+        return _markSelectedChip(existing, browseId: null, params: null);
+      }
+      return incoming;
+    }
+
+    if (existing.isNotEmpty && existing.length > incoming.length) {
+      return _markSelectedChip(existing, browseId: browseId, params: params);
+    }
+    if (preserveHeader && incoming.isEmpty && existing.isNotEmpty) {
+      return _markSelectedChip(existing, browseId: browseId, params: params);
+    }
+    return incoming;
+  }
+
+  List<LibraryFilterChip> _markSelectedChip(
+    List<LibraryFilterChip> chips, {
+    required String? browseId,
+    required String? params,
+  }) {
+    return chips
+        .map(
+          (c) => LibraryFilterChip(
+            title: c.title,
+            browseId: c.browseId,
+            params: c.params,
+            isSelected:
+                browseId != null &&
+                c.browseId == browseId &&
+                c.params == params,
+          ),
+        )
+        .toList(growable: false);
+  }
+
   Future<void> refresh() async {
     if (!ref.read(youtubeAccountProvider).signedIn) return;
     await _fetchPage(
@@ -175,15 +228,33 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
 
   Future<void> selectChip(LibraryFilterChip chip) async {
     if (!ref.read(youtubeAccountProvider).signedIn) return;
+    if (chip.isSelected) {
+      await selectLanding();
+      return;
+    }
     final targetBrowseId = chip.browseId.isNotEmpty
         ? chip.browseId
         : feMusicLibraryLanding;
-    await _fetchPage(browseId: targetBrowseId, params: chip.params);
+    state = state.copyWith(
+      chips: _markSelectedChip(
+        state.chips,
+        browseId: targetBrowseId,
+        params: chip.params,
+      ),
+    );
+    await _fetchPage(
+      browseId: targetBrowseId,
+      params: chip.params,
+      preserveHeader: true,
+    );
   }
 
   Future<void> selectLanding() async {
     if (!ref.read(youtubeAccountProvider).signedIn) return;
-    await _fetchPage(browseId: feMusicLibraryLanding);
+    state = state.copyWith(
+      chips: _markSelectedChip(state.chips, browseId: null, params: null),
+    );
+    await _fetchPage(browseId: feMusicLibraryLanding, preserveHeader: true);
   }
 
   Future<void> selectSort(LibrarySortOption option) async {

@@ -228,6 +228,15 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     }
   }
 
+  void _invalidatePlaylist(String cleanId, {bool includeVideos = true}) {
+    for (final key in {cleanId, 'VL$cleanId'}) {
+      ref.invalidate(playlistProvider(key));
+      if (includeVideos) {
+        ref.invalidate(playlistVideosProvider(key));
+      }
+    }
+  }
+
   /// Adds one or more videos to a YouTube Music playlist.
   Future<bool> addVideosToPlaylist(
     String playlistId,
@@ -244,8 +253,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
           .read(musicRepositoryProvider)
           .addVideosToYtmPlaylist(cleanId, videoIds);
       ref.invalidate(ytmLibraryFeedProvider);
-      ref.invalidate(playlistProvider(cleanId));
-      ref.invalidate(playlistVideosProvider(cleanId));
+      _invalidatePlaylist(cleanId);
       for (final vid in videoIds) {
         ref.invalidate(ytmPlaylistTargetsProvider(vid));
       }
@@ -279,8 +287,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
             videoId: videoId,
           );
       ref.invalidate(ytmLibraryFeedProvider);
-      ref.invalidate(playlistProvider(cleanId));
-      ref.invalidate(playlistVideosProvider(cleanId));
+      _invalidatePlaylist(cleanId);
       if (videoId != null && videoId.isNotEmpty) {
         ref.invalidate(ytmPlaylistTargetsProvider(videoId));
       }
@@ -307,7 +314,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
           .read(musicRepositoryProvider)
           .renameYtmPlaylist(cleanId, trimmed);
       ref.invalidate(ytmLibraryFeedProvider);
-      ref.invalidate(playlistProvider(cleanId));
+      _invalidatePlaylist(cleanId, includeVideos: false);
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.renamePlaylist failed: $e\n$st');
