@@ -3219,4 +3219,149 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get trayShuffleLiked => 'Casuale nei preferiti';
+
+  @override
+  String get navYtMusic => 'YT Music';
+
+  @override
+  String get ytmLibraryTitle => 'YouTube Music';
+
+  @override
+  String get ytmSignInTitle => 'Collega la tua libreria YouTube Music';
+
+  @override
+  String get ytmSignInSubtitle =>
+      'Accedi con il tuo account Google per esplorare playlist, brani piaciuti, album, artisti seguiti e podcast, e sincronizzare le modifiche su YouTube Music.';
+
+  @override
+  String get ytmAll => 'Tutto';
+
+  @override
+  String get ytmFilterHint => 'Filtra libreria…';
+
+  @override
+  String get ytmSortBy => 'Ordina per';
+
+  @override
+  String get ytmEmptyTitle => 'Nessun contenuto qui';
+
+  @override
+  String get ytmEmptySubtitle =>
+      'Gli elementi salvati o creati su YouTube Music appariranno qui.';
+
+  @override
+  String get ytmLoadMore => 'Carica altri';
+
+  @override
+  String get ytmRefresh => 'Aggiorna';
+
+  @override
+  String get ytmNewPlaylist => 'Nuova playlist';
+
+  @override
+  String get ytmCreatePlaylistTitle => 'Nuova playlist YouTube Music';
+
+  @override
+  String get ytmPlaylistNameLabel => 'Nome playlist';
+
+  @override
+  String get ytmPlaylistDescriptionLabel => 'Descrizione (opzionale)';
+
+  @override
+  String get ytmPlaylistPrivacyLabel => 'Visibilità';
+
+  @override
+  String get ytmPrivacyPrivate => 'Privata';
+
+  @override
+  String get ytmPrivacyUnlisted => 'Non in elenco';
+
+  @override
+  String get ytmPrivacyPublic => 'Pubblica';
+
+  @override
+  String get ytmRenamePlaylist => 'Rinomina playlist YT Music';
+
+  @override
+  String get ytmDeletePlaylist => 'Elimina playlist YT Music';
+
+  @override
+  String get ytmDeletePlaylistConfirm =>
+      'Eliminare questa playlist da YouTube Music? L\'operazione non può essere annullata.';
+
+  @override
+  String get ytmAddToPlaylist => 'Aggiungi a playlist YT Music';
+
+  @override
+  String get ytmRemoveFromPlaylist => 'Rimuovi da playlist YT Music';
+
+  @override
+  String get ytmSectionTitle => 'YouTube Music';
+
+  @override
+  String get ytmLikeSong => 'Mi piace su YT Music';
+
+  @override
+  String get ytmRemoveLike => 'Rimuovi Mi piace su YT Music';
+
+  @override
+  String get ytmSubscribeArtist => 'Segui su YT Music';
+
+  @override
+  String get ytmUnsubscribeArtist => 'Non seguire su YT Music';
+
+  @override
+  String get ytmSaveAlbum => 'Salva album su YT Music';
+
+  @override
+  String get ytmRemoveAlbum => 'Rimuovi album da YT Music';
+
+  @override
+  String get ytmSavePlaylist => 'Salva playlist su YT Music';
+
+  @override
+  String get ytmRemovePlaylist => 'Rimuovi playlist da YT Music';
+
+  @override
+  String get ytmSavePodcast => 'Salva podcast su YT Music';
+
+  @override
+  String get ytmRemovePodcast => 'Rimuovi podcast da YT Music';
+
+  @override
+  String get ytmActionFailed =>
+      'Impossibile aggiornare la libreria YouTube Music';
+
+  @override
+  String get ytmSongLiked => 'Aggiunto ai Mi piace su YouTube Music';
+
+  @override
+  String get ytmSongUnliked => 'Mi piace rimosso da YouTube Music';
+
+  @override
+  String get ytmArtistSubscribed => 'Iscrizione aggiunta su YouTube Music';
+
+  @override
+  String get ytmArtistUnsubscribed => 'Iscrizione rimossa da YouTube Music';
+
+  @override
+  String get ytmSavedToLibrary => 'Salvato nella libreria YouTube Music';
+
+  @override
+  String get ytmRemovedFromLibrary => 'Rimosso dalla libreria YouTube Music';
+
+  @override
+  String get ytmPlaylistCreated => 'Playlist YT Music creata';
+
+  @override
+  String get ytmPlaylistRenamed => 'Playlist YT Music rinominata';
+
+  @override
+  String get ytmPlaylistDeleted => 'Playlist YT Music eliminata';
+
+  @override
+  String get ytmAddedToPlaylist => 'Aggiunto alla playlist YT Music';
+
+  @override
+  String get ytmRemovedFromPlaylist => 'Rimosso dalla playlist YT Music';
 }

@@ -55,4 +55,30 @@ abstract class MusicRepository {
     String params,
   );
   Future<List<VideoDetailed>> getUserVideos(String channelId, String params);
+  Future<LibraryPageResult> getLibraryPage({
+    String browseId = feMusicLibraryLanding,
+    String? params,
+    String? continuation,
+  });
+  Future<List<PlaylistAddTarget>> getAddToPlaylistTargets(String videoId);
+  Future<void> rateSong(String videoId, LikeStatus status);
+  Future<void> ratePlaylist(String playlistId, LikeStatus status);
+  Future<void> setArtistSubscription(
+    String channelId, {
+    required bool subscribed,
+  });
+  Future<String> createYtmPlaylist(
+    String title, {
+    PlaylistPrivacy privacy = PlaylistPrivacy.private,
+    List<String> videoIds = const [],
+    String? description,
+  });
+  Future<void> addVideosToYtmPlaylist(String playlistId, List<String> videoIds);
+  Future<void> removeVideoFromYtmPlaylist(
+    String playlistId, {
+    required String setVideoId,
+    String? videoId,
+  });
+  Future<void> renameYtmPlaylist(String playlistId, String title);
+  Future<void> deleteYtmPlaylist(String playlistId);
 }

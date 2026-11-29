@@ -16,14 +16,7 @@ import '../widgets/player_error_listener.dart';
 import '../widgets/sonora_logo.dart';
 import '../widgets/scale_button.dart';
 import '../widgets/youtube_account_button.dart';
-
-final _icons = [
-  LucideIcons.home,
-  LucideIcons.search,
-  LucideIcons.library,
-  LucideIcons.download,
-  LucideIcons.sparkles,
-];
+import 'shell_destinations.dart';
 
 class WideShell extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -121,8 +114,17 @@ class _WideShellState extends ConsumerState<WideShell> {
                                 child: ListView(
                                   padding: EdgeInsets.zero,
                                   children: [
-                                    for (var i = 0; i < _icons.length; i++)
-                                      _buildNavItem(i, context),
+                                    for (final dest
+                                        in railAndDrawerDestinations(
+                                          hasYtmBranch:
+                                              widget
+                                                  .navigationShell
+                                                  .route
+                                                  .branches
+                                                  .length >
+                                              kYtmLibraryBranchIndex,
+                                        ))
+                                      _buildNavItem(dest, context),
                                   ],
                                 ),
                               ),
@@ -288,14 +290,17 @@ class _WideShellState extends ConsumerState<WideShell> {
     );
   }
 
-  Widget _buildNavItem(int i, BuildContext context) {
+  Widget _buildNavItem(ShellDestination dest, BuildContext context) {
     final isCollapsed = ref.watch(sidebarCollapsedProvider);
-    final isSelected = widget.navigationShell.currentIndex == i;
+    final isSelected = widget.navigationShell.currentIndex == dest.branchIndex;
     final colorScheme = Theme.of(context).colorScheme;
-    final label = _getLabel(AppLocalizations.of(context)!, i);
-    final hasUnreadDrop = i == 4 && ref.watch(askUnreadDropsCountProvider) > 0;
+    final label = dest.label(AppLocalizations.of(context)!);
+    final hasUnreadDrop =
+        dest.supportsUnreadDropsBadge &&
+        ref.watch(askUnreadDropsCountProvider) > 0;
 
     if (isCollapsed) {
+      final iconWidget = dest.iconBuilder(context, selected: isSelected);
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         child: Tooltip(
@@ -316,22 +321,27 @@ class _WideShellState extends ConsumerState<WideShell> {
                     : colorScheme.onSurface,
                 padding: EdgeInsets.zero,
               ),
-              onPressed: () => widget.navigationShell.goBranch(i),
-              child: hasUnreadDrop
-                  ? Badge(child: Icon(_icons[i]))
-                  : Icon(_icons[i]),
+              onPressed: () =>
+                  widget.navigationShell.goBranch(dest.branchIndex),
+              child: hasUnreadDrop ? Badge(child: iconWidget) : iconWidget,
             ),
           ),
         ),
       );
     }
 
+    final expandedIcon = dest.iconBuilder(
+      context,
+      selected: isSelected,
+      color: isSelected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
       child: Stack(
         children: [
           ScaleButton(
-            onTap: () => widget.navigationShell.goBranch(i),
+            onTap: () => widget.navigationShell.goBranch(dest.branchIndex),
             child: Container(
               height: 48,
               decoration: BoxDecoration(
@@ -343,21 +353,7 @@ class _WideShellState extends ConsumerState<WideShell> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  hasUnreadDrop
-                      ? Badge(
-                          child: Icon(
-                            _icons[i],
-                            color: isSelected
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      : Icon(
-                          _icons[i],
-                          color: isSelected
-                              ? colorScheme.primary
-                              : colorScheme.onSurfaceVariant,
-                        ),
+                  hasUnreadDrop ? Badge(child: expandedIcon) : expandedIcon,
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(
@@ -395,14 +391,4 @@ class _WideShellState extends ConsumerState<WideShell> {
       ),
     );
   }
-}
-
-String _getLabel(AppLocalizations l10n, int index) {
-  return [
-    l10n.home,
-    l10n.search,
-    l10n.library,
-    l10n.downloads,
-    l10n.askNavLabel,
-  ][index];
 }

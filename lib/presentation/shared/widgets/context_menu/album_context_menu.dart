@@ -22,6 +22,7 @@ import '../detail_actions_bar.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
+import 'ytm_context_actions.dart';
 
 class AlbumContextMenuSheet extends ConsumerWidget {
   final String albumId;
@@ -32,6 +33,8 @@ class AlbumContextMenuSheet extends ConsumerWidget {
   final int? year;
   final bool hideGoToAlbum;
   final Set<String> omitActionIds;
+  final String? ytmPlaylistId;
+  final bool? initialYtmSaved;
 
   const AlbumContextMenuSheet({
     super.key,
@@ -43,6 +46,8 @@ class AlbumContextMenuSheet extends ConsumerWidget {
     this.year,
     this.hideGoToAlbum = false,
     this.omitActionIds = const {},
+    this.ytmPlaylistId,
+    this.initialYtmSaved,
   });
 
   @override
@@ -241,6 +246,11 @@ class AlbumContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
+                  YtmAlbumContextActions(
+                    albumId: albumId,
+                    ytmPlaylistId: ytmPlaylistId,
+                    initialSaved: initialYtmSaved,
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),

@@ -5600,6 +5600,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shuffle liked songs'**
   String get trayShuffleLiked;
+
+  /// No description provided for @navYtMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'YT Music'**
+  String get navYtMusic;
+
+  /// No description provided for @ytmLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube Music'**
+  String get ytmLibraryTitle;
+
+  /// No description provided for @ytmSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your YouTube Music library'**
+  String get ytmSignInTitle;
+
+  /// No description provided for @ytmSignInSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your Google account to browse your playlists, liked songs, albums, followed artists, and podcasts, and sync changes back to YouTube Music.'**
+  String get ytmSignInSubtitle;
+
+  /// No description provided for @ytmAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get ytmAll;
+
+  /// No description provided for @ytmFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter library…'**
+  String get ytmFilterHint;
+
+  /// No description provided for @ytmSortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get ytmSortBy;
+
+  /// No description provided for @ytmEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet'**
+  String get ytmEmptyTitle;
+
+  /// No description provided for @ytmEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Items you save or create on YouTube Music will appear here.'**
+  String get ytmEmptySubtitle;
+
+  /// No description provided for @ytmLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get ytmLoadMore;
+
+  /// No description provided for @ytmRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get ytmRefresh;
+
+  /// No description provided for @ytmNewPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'New playlist'**
+  String get ytmNewPlaylist;
+
+  /// No description provided for @ytmCreatePlaylistTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New YouTube Music playlist'**
+  String get ytmCreatePlaylistTitle;
+
+  /// No description provided for @ytmPlaylistNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get ytmPlaylistNameLabel;
+
+  /// No description provided for @ytmPlaylistDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get ytmPlaylistDescriptionLabel;
+
+  /// No description provided for @ytmPlaylistPrivacyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Visibility'**
+  String get ytmPlaylistPrivacyLabel;
+
+  /// No description provided for @ytmPrivacyPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get ytmPrivacyPrivate;
+
+  /// No description provided for @ytmPrivacyUnlisted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlisted'**
+  String get ytmPrivacyUnlisted;
+
+  /// No description provided for @ytmPrivacyPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get ytmPrivacyPublic;
+
+  /// No description provided for @ytmRenamePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename YT Music playlist'**
+  String get ytmRenamePlaylist;
+
+  /// No description provided for @ytmDeletePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete YT Music playlist'**
+  String get ytmDeletePlaylist;
+
+  /// No description provided for @ytmDeletePlaylistConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this playlist from YouTube Music? This cannot be undone.'**
+  String get ytmDeletePlaylistConfirm;
+
+  /// No description provided for @ytmAddToPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to YT Music playlist'**
+  String get ytmAddToPlaylist;
+
+  /// No description provided for @ytmRemoveFromPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from YT Music playlist'**
+  String get ytmRemoveFromPlaylist;
+
+  /// No description provided for @ytmSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'YouTube Music'**
+  String get ytmSectionTitle;
+
+  /// No description provided for @ytmLikeSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Like on YT Music'**
+  String get ytmLikeSong;
+
+  /// No description provided for @ytmRemoveLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove like on YT Music'**
+  String get ytmRemoveLike;
+
+  /// No description provided for @ytmSubscribeArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe on YT Music'**
+  String get ytmSubscribeArtist;
+
+  /// No description provided for @ytmUnsubscribeArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribe on YT Music'**
+  String get ytmUnsubscribeArtist;
+
+  /// No description provided for @ytmSaveAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Save album to YT Music'**
+  String get ytmSaveAlbum;
+
+  /// No description provided for @ytmRemoveAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove album from YT Music'**
+  String get ytmRemoveAlbum;
+
+  /// No description provided for @ytmSavePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Save playlist to YT Music'**
+  String get ytmSavePlaylist;
+
+  /// No description provided for @ytmRemovePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove playlist from YT Music'**
+  String get ytmRemovePlaylist;
+
+  /// No description provided for @ytmSavePodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Save podcast to YT Music'**
+  String get ytmSavePodcast;
+
+  /// No description provided for @ytmRemovePodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove podcast from YT Music'**
+  String get ytmRemovePodcast;
+
+  /// No description provided for @ytmActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to update YouTube Music library'**
+  String get ytmActionFailed;
+
+  /// No description provided for @ytmSongLiked.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked on YouTube Music'**
+  String get ytmSongLiked;
+
+  /// No description provided for @ytmSongUnliked.
+  ///
+  /// In en, this message translates to:
+  /// **'Like removed from YouTube Music'**
+  String get ytmSongUnliked;
+
+  /// No description provided for @ytmArtistSubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribed on YouTube Music'**
+  String get ytmArtistSubscribed;
+
+  /// No description provided for @ytmArtistUnsubscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsubscribed from YouTube Music'**
+  String get ytmArtistUnsubscribed;
+
+  /// No description provided for @ytmSavedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to YouTube Music library'**
+  String get ytmSavedToLibrary;
+
+  /// No description provided for @ytmRemovedFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from YouTube Music library'**
+  String get ytmRemovedFromLibrary;
+
+  /// No description provided for @ytmPlaylistCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'YT Music playlist created'**
+  String get ytmPlaylistCreated;
+
+  /// No description provided for @ytmPlaylistRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'YT Music playlist renamed'**
+  String get ytmPlaylistRenamed;
+
+  /// No description provided for @ytmPlaylistDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'YT Music playlist deleted'**
+  String get ytmPlaylistDeleted;
+
+  /// No description provided for @ytmAddedToPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to YT Music playlist'**
+  String get ytmAddedToPlaylist;
+
+  /// No description provided for @ytmRemovedFromPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from YT Music playlist'**
+  String get ytmRemovedFromPlaylist;
 }
 
 class _AppLocalizationsDelegate

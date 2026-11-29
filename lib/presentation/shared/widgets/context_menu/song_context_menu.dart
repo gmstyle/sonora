@@ -23,6 +23,7 @@ import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
 import 'pickers.dart';
 import 'song_full_provider.dart';
+import 'ytm_context_actions.dart';
 
 class SongContextMenuSheet extends ConsumerWidget {
   final String videoId;
@@ -40,6 +41,8 @@ class SongContextMenuSheet extends ConsumerWidget {
   final int? viewCount;
   final bool isExplicit;
   final bool isPlayable;
+  final String? ytmPlaylistId;
+  final String? ytmSetVideoId;
 
   const SongContextMenuSheet({
     super.key,
@@ -58,6 +61,8 @@ class SongContextMenuSheet extends ConsumerWidget {
     this.viewCount,
     this.isExplicit = false,
     this.isPlayable = true,
+    this.ytmPlaylistId,
+    this.ytmSetVideoId,
   });
 
   String? _formatStat() {
@@ -410,6 +415,12 @@ class SongContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
+                  YtmSongContextActions(
+                    videoId: videoId,
+                    ytmPlaylistId: ytmPlaylistId,
+                    ytmSetVideoId: ytmSetVideoId,
+                    isPlayable: isPlayable,
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),

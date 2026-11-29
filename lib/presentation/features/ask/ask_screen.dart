@@ -16,6 +16,7 @@ import '../../providers/action_feedback_provider.dart';
 import '../../providers/ask_llm_provider.dart';
 import '../../providers/ask_storage_provider.dart';
 import '../../providers/connectivity_provider.dart';
+import '../../shared/layouts/shell_destinations.dart';
 import '../../shared/widgets/feedback_toast.dart';
 import 'providers/ask_chat_provider.dart';
 import 'widgets/ask_composer.dart';
@@ -337,25 +338,49 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     );
 
     if (isCompact) {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.askHubTitle),
-          actions: [
-            _QuotaBadge(quota: quota),
-            IconButton(
-              tooltip: l10n.askHistoryTitle,
-              icon: const Icon(LucideIcons.history),
-              onPressed: () => _showHistorySheet(context),
-            ),
-            IconButton(
-              tooltip: l10n.askNewChat,
-              icon: const Icon(LucideIcons.plus),
-              onPressed: () =>
-                  ref.read(askChatProvider.notifier).startNewConversation(),
-            ),
-          ],
+      final navShell = StatefulNavigationShell.maybeOf(context);
+      final canSystemPop = navShell == null;
+      void returnFromAsk() {
+        final target = ref.read(mobileLastNonAskBranchProvider);
+        navShell?.goBranch(
+          target == kAskBranchIndex ? kHomeBranchIndex : target,
+        );
+      }
+
+      return PopScope(
+        canPop: canSystemPop,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          returnFromAsk();
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            leading: navShell != null
+                ? IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
+                    icon: const Icon(LucideIcons.arrowLeft),
+                    onPressed: returnFromAsk,
+                  )
+                : null,
+            title: Text(l10n.askHubTitle),
+            actions: [
+              _QuotaBadge(quota: quota),
+              IconButton(
+                tooltip: l10n.askHistoryTitle,
+                icon: const Icon(LucideIcons.history),
+                onPressed: () => _showHistorySheet(context),
+              ),
+              IconButton(
+                tooltip: l10n.askNewChat,
+                icon: const Icon(LucideIcons.plus),
+                onPressed: () =>
+                    ref.read(askChatProvider.notifier).startNewConversation(),
+              ),
+            ],
+          ),
+          body: chatColumn,
         ),
-        body: chatColumn,
       );
     }
 

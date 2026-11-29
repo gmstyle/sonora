@@ -24,6 +24,7 @@ import '../detail_actions_bar.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
+import 'ytm_context_actions.dart';
 
 class ArtistContextMenuSheet extends ConsumerWidget {
   final String artistId;
@@ -32,6 +33,7 @@ class ArtistContextMenuSheet extends ConsumerWidget {
   final String? monthlyListeners;
   final bool hideGoToArtist;
   final Set<String> omitActionIds;
+  final bool? initialYtmSubscribed;
 
   const ArtistContextMenuSheet({
     super.key,
@@ -41,6 +43,7 @@ class ArtistContextMenuSheet extends ConsumerWidget {
     this.monthlyListeners,
     this.hideGoToArtist = false,
     this.omitActionIds = const {},
+    this.initialYtmSubscribed,
   });
 
   @override
@@ -247,6 +250,10 @@ class ArtistContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
+                  YtmArtistContextActions(
+                    artistId: artistId,
+                    initialSubscribed: initialYtmSubscribed,
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),

@@ -35,6 +35,8 @@ class SongTile extends ConsumerWidget {
   final Widget? leadingOverride;
   final List<Widget>? trailingActions;
   final VoidCallback? onTap;
+  final String? ytmPlaylistId;
+  final String? ytmSetVideoId;
 
   /// Pulse track-row card (Stitch continue-listening): white/surface fill,
   /// radius 12, light shadow. Flat [ListTile] when false (album/playlist lists).
@@ -61,6 +63,8 @@ class SongTile extends ConsumerWidget {
     this.leadingOverride,
     this.trailingActions,
     this.onTap,
+    this.ytmPlaylistId,
+    this.ytmSetVideoId,
     this.elevated = false,
   });
 
@@ -141,6 +145,8 @@ class SongTile extends ConsumerWidget {
         viewCount: viewCount,
         isExplicit: isExplicit,
         isPlayable: isPlayable,
+        ytmPlaylistId: ytmPlaylistId,
+        ytmSetVideoId: ytmSetVideoId,
       ),
     );
 

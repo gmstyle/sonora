@@ -140,4 +140,61 @@ class YtmusicDatasource {
 
   Future<List<VideoDetailed>> getUserVideos(String channelId, String params) =>
       client.getUserVideos(channelId, params);
+
+  Future<LibraryPageResult> getLibraryPage({
+    String browseId = feMusicLibraryLanding,
+    String? params,
+    String? continuation,
+  }) => client.getLibraryPage(
+    browseId: browseId,
+    params: params,
+    continuation: continuation,
+  );
+
+  Future<List<PlaylistAddTarget>> getAddToPlaylistTargets(String videoId) =>
+      client.getAddToPlaylistTargets(videoId);
+
+  Future<void> rateSong(String videoId, LikeStatus status) =>
+      client.rateSong(videoId, status);
+
+  Future<void> ratePlaylist(String playlistId, LikeStatus status) =>
+      client.ratePlaylist(playlistId, status);
+
+  Future<void> setArtistSubscription(
+    String channelId, {
+    required bool subscribed,
+  }) => client.setArtistSubscription(channelId, subscribed: subscribed);
+
+  Future<String> createYtmPlaylist(
+    String title, {
+    PlaylistPrivacy privacy = PlaylistPrivacy.private,
+    List<String> videoIds = const [],
+    String? description,
+  }) => client.createPlaylist(
+    title,
+    privacy: privacy,
+    videoIds: videoIds,
+    description: description,
+  );
+
+  Future<void> addVideosToYtmPlaylist(
+    String playlistId,
+    List<String> videoIds,
+  ) => client.addVideosToPlaylist(playlistId, videoIds);
+
+  Future<void> removeVideoFromYtmPlaylist(
+    String playlistId, {
+    required String setVideoId,
+    String? videoId,
+  }) => client.removeVideoFromPlaylist(
+    playlistId,
+    setVideoId: setVideoId,
+    videoId: videoId,
+  );
+
+  Future<void> renameYtmPlaylist(String playlistId, String title) =>
+      client.renamePlaylist(playlistId, title);
+
+  Future<void> deleteYtmPlaylist(String playlistId) =>
+      client.deletePlaylist(playlistId);
 }

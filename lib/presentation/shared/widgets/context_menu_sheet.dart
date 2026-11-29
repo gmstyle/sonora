@@ -33,6 +33,8 @@ class ContextMenuSheet {
     int? viewCount,
     bool isExplicit = false,
     bool isPlayable = true,
+    String? ytmPlaylistId,
+    String? ytmSetVideoId,
   }) {
     return presentContextMenu(
       context,
@@ -52,6 +54,8 @@ class ContextMenuSheet {
         viewCount: viewCount,
         isExplicit: isExplicit,
         isPlayable: isPlayable,
+        ytmPlaylistId: ytmPlaylistId,
+        ytmSetVideoId: ytmSetVideoId,
       ),
     );
   }
@@ -161,6 +165,8 @@ class ContextMenuSheet {
     String? artist,
     String? thumbnailUrl,
     Set<String> omitActionIds = const {},
+    bool? initialYtmSaved,
+    bool? isYtmEditable,
   }) {
     final hideGoToPlaylist = isOnEntityPage(context, 'playlistId', playlistId);
     return presentContextMenu(
@@ -172,6 +178,8 @@ class ContextMenuSheet {
         thumbnailUrl: thumbnailUrl,
         hideGoToPlaylist: hideGoToPlaylist,
         omitActionIds: omitActionIds,
+        initialYtmSaved: initialYtmSaved,
+        isYtmEditable: isYtmEditable,
       ),
     );
   }

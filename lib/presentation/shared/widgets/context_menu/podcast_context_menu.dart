@@ -25,6 +25,7 @@ import '../detail_affinity_button.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
+import 'ytm_context_actions.dart';
 
 class PodcastContextMenuSheet extends ConsumerWidget {
   final String browseId;
@@ -214,6 +215,7 @@ class PodcastContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
+                  YtmPodcastContextActions(browseId: browseId),
                   const SizedBox(height: 8),
                 ],
               ),

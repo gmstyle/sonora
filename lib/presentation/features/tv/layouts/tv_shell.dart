@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/player_provider.dart';
+import '../../../shared/layouts/shell_destinations.dart';
 import '../../../shared/widgets/action_feedback_listener.dart';
 import '../../../shared/widgets/branch_fade_transition.dart';
 import '../../../shared/widgets/dock_status_banners.dart';
@@ -21,13 +22,6 @@ import '../screens/tv_now_playing_screen.dart';
 import '../tv_metrics.dart';
 import '../tv_shell_focus.dart';
 import '../widgets/tv_now_playing_pill.dart';
-
-final _destinations = [
-  (LucideIcons.home, (AppLocalizations l) => l.home),
-  (LucideIcons.search, (AppLocalizations l) => l.search),
-  (LucideIcons.library, (AppLocalizations l) => l.library),
-  (LucideIcons.download, (AppLocalizations l) => l.downloads),
-];
 
 /// Android TV chrome: Material TV left-navigation overlay + browse content.
 ///
@@ -49,7 +43,7 @@ class TvShell extends ConsumerStatefulWidget {
 class _TvShellState extends ConsumerState<TvShell> {
   final FocusScopeNode _sidebarScope = FocusScopeNode(debugLabel: 'tvSidebar');
   final FocusScopeNode _contentScope = FocusScopeNode(debugLabel: 'tvContent');
-  late final List<FocusNode> _navNodes;
+  final Map<int, FocusNode> _navNodes = {};
   final FocusNode _nowPlayingNavNode = FocusNode(debugLabel: 'tvNavNowPlaying');
   final FocusNode _pillFocusNode = FocusNode(debugLabel: 'tvNowPlayingPill');
   final FocusNode _accountNavNode = FocusNode(debugLabel: 'tvNavAccount');
@@ -57,12 +51,10 @@ class _TvShellState extends ConsumerState<TvShell> {
   bool _drawerExpanded = false;
   bool _exitDialogOpen = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _navNodes = List.generate(
-      _destinations.length,
-      (i) => FocusNode(debugLabel: 'tvNav$i'),
+  FocusNode _nodeForBranch(int branchIndex) {
+    return _navNodes.putIfAbsent(
+      branchIndex,
+      () => FocusNode(debugLabel: 'tvNav$branchIndex'),
     );
   }
 
@@ -70,7 +62,7 @@ class _TvShellState extends ConsumerState<TvShell> {
   void dispose() {
     _sidebarScope.dispose();
     _contentScope.dispose();
-    for (final node in _navNodes) {
+    for (final node in _navNodes.values) {
       node.dispose();
     }
     _nowPlayingNavNode.dispose();
@@ -130,9 +122,9 @@ class _TvShellState extends ConsumerState<TvShell> {
 
   void _focusSidebar() {
     _setExpanded(true);
-    final idx = widget.navigationShell.currentIndex;
-    if (idx >= 0 && idx < _navNodes.length) {
-      _navNodes[idx].requestFocus();
+    final node = _navNodes[widget.navigationShell.currentIndex];
+    if (node != null) {
+      node.requestFocus();
     } else {
       _sidebarScope.requestFocus();
     }
@@ -492,23 +484,45 @@ class _TvShellState extends ConsumerState<TvShell> {
                                       vertical: 4,
                                     ),
                                     children: [
-                                      for (
-                                        var i = 0;
-                                        i < _destinations.length;
-                                        i++
-                                      )
+                                      for (final dest in tvDestinations(
+                                        hasYtmBranch:
+                                            navigationShell
+                                                .route
+                                                .branches
+                                                .length >
+                                            kYtmLibraryBranchIndex,
+                                      ))
                                         _TvNavItem(
-                                          focusNode: _navNodes[i],
-                                          icon: _destinations[i].$1,
-                                          label: _destinations[i].$2(l10n),
+                                          focusNode: _nodeForBranch(
+                                            dest.branchIndex,
+                                          ),
+                                          icon:
+                                              dest.fallbackIconData ??
+                                              LucideIcons.library,
+                                          leadingBuilder:
+                                              dest.fallbackIconData == null
+                                              ? (fg) => dest.iconBuilder(
+                                                  context,
+                                                  selected:
+                                                      navigationShell
+                                                          .currentIndex ==
+                                                      dest.branchIndex,
+                                                  color: fg,
+                                                  size: TvMetrics.railIconSize,
+                                                )
+                                              : null,
+                                          label: dest.label(l10n),
                                           selected:
-                                              navigationShell.currentIndex == i,
+                                              navigationShell.currentIndex ==
+                                              dest.branchIndex,
                                           expanded: showLabels,
                                           onSelect: () {
                                             final changed =
                                                 navigationShell.currentIndex !=
-                                                i;
-                                            navigationShell.goBranch(i);
+                                                dest.branchIndex;
+                                            navigationShell.goBranch(
+                                              dest.branchIndex,
+                                            );
                                             _focusContent(
                                               resetToFirst: changed,
                                             );

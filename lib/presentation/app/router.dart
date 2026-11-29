@@ -26,6 +26,7 @@ import '../features/user/user_screen.dart';
 import '../features/user/user_videos_screen.dart';
 import '../features/user/user_playlists_screen.dart';
 import '../features/library/widgets/smart_mix_detail_view.dart';
+import '../features/ytm_library/ytm_library_screen.dart';
 import '../shared/layouts/app_shell.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -403,6 +404,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   initialPrompt: state.uri.queryParameters['prompt'],
                   initialDropId: state.uri.queryParameters['dropId'],
                 ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/ytmusic',
+                builder: (context, state) => const YtmLibraryScreen(),
               ),
             ],
           ),

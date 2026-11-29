@@ -13,14 +13,7 @@ import '../widgets/playlist_import_job_host.dart';
 import '../widgets/player_error_listener.dart';
 import '../widgets/sonora_logo.dart';
 import '../widgets/youtube_account_button.dart';
-
-final _icons = [
-  LucideIcons.home,
-  LucideIcons.search,
-  LucideIcons.library,
-  LucideIcons.download,
-  LucideIcons.sparkles,
-];
+import 'shell_destinations.dart';
 
 class TabletShell extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -31,6 +24,15 @@ class TabletShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Bound rail width (Row leaves non-flex children unbounded horizontally).
     final railWidth = NavigationRailTheme.of(context).minWidth ?? 72.0;
+    final l10n = AppLocalizations.of(context)!;
+    final hasYtmBranch =
+        navigationShell.route.branches.length > kYtmLibraryBranchIndex;
+    final destinations = railAndDrawerDestinations(hasYtmBranch: hasYtmBranch);
+    final rawSelectedIndex = destinations.indexWhere(
+      (d) => d.branchIndex == navigationShell.currentIndex,
+    );
+    final selectedIndex = rawSelectedIndex >= 0 ? rawSelectedIndex : 0;
+    final unreadDrops = ref.watch(askUnreadDropsCountProvider);
 
     return Scaffold(
       body: Column(
@@ -53,9 +55,11 @@ class TabletShell extends ConsumerWidget {
                               final compactRail =
                                   railConstraints.maxHeight < 280;
                               return NavigationRail(
-                                selectedIndex: navigationShell.currentIndex,
+                                selectedIndex: selectedIndex,
                                 onDestinationSelected: (index) =>
-                                    navigationShell.goBranch(index),
+                                    navigationShell.goBranch(
+                                      destinations[index].branchIndex,
+                                    ),
                                 labelType: compactRail
                                     ? NavigationRailLabelType.none
                                     : NavigationRailLabelType.selected,
@@ -68,22 +72,35 @@ class TabletShell extends ConsumerWidget {
                                         child: SonoraLogo.icon(36),
                                       ),
                                 destinations: [
-                                  for (var i = 0; i < _icons.length; i++)
+                                  for (final dest in destinations)
                                     NavigationRailDestination(
                                       icon:
-                                          i == 4 &&
-                                              ref.watch(
-                                                    askUnreadDropsCountProvider,
-                                                  ) >
-                                                  0
-                                          ? Badge(child: Icon(_icons[i]))
-                                          : Icon(_icons[i]),
-                                      label: Text(
-                                        _getLabel(
-                                          AppLocalizations.of(context)!,
-                                          i,
-                                        ),
-                                      ),
+                                          dest.supportsUnreadDropsBadge &&
+                                              unreadDrops > 0
+                                          ? Badge(
+                                              child: dest.iconBuilder(
+                                                context,
+                                                selected: false,
+                                              ),
+                                            )
+                                          : dest.iconBuilder(
+                                              context,
+                                              selected: false,
+                                            ),
+                                      selectedIcon:
+                                          dest.supportsUnreadDropsBadge &&
+                                              unreadDrops > 0
+                                          ? Badge(
+                                              child: dest.iconBuilder(
+                                                context,
+                                                selected: true,
+                                              ),
+                                            )
+                                          : dest.iconBuilder(
+                                              context,
+                                              selected: true,
+                                            ),
+                                      label: Text(dest.label(l10n)),
                                     ),
                                 ],
                               );
@@ -160,14 +177,4 @@ class _TabletSettingsEntry extends StatelessWidget {
       ),
     );
   }
-}
-
-String _getLabel(AppLocalizations l10n, int index) {
-  return [
-    l10n.home,
-    l10n.search,
-    l10n.library,
-    l10n.downloads,
-    l10n.askNavLabel,
-  ][index];
 }

@@ -179,4 +179,71 @@ class MusicRepositoryImpl implements MusicRepository {
   @override
   Future<List<VideoDetailed>> getUserVideos(String channelId, String params) =>
       _ytmusic.getUserVideos(channelId, params);
+
+  @override
+  Future<LibraryPageResult> getLibraryPage({
+    String browseId = feMusicLibraryLanding,
+    String? params,
+    String? continuation,
+  }) => _ytmusic.getLibraryPage(
+    browseId: browseId,
+    params: params,
+    continuation: continuation,
+  );
+
+  @override
+  Future<List<PlaylistAddTarget>> getAddToPlaylistTargets(String videoId) =>
+      _ytmusic.getAddToPlaylistTargets(videoId);
+
+  @override
+  Future<void> rateSong(String videoId, LikeStatus status) =>
+      _ytmusic.rateSong(videoId, status);
+
+  @override
+  Future<void> ratePlaylist(String playlistId, LikeStatus status) =>
+      _ytmusic.ratePlaylist(playlistId, status);
+
+  @override
+  Future<void> setArtistSubscription(
+    String channelId, {
+    required bool subscribed,
+  }) => _ytmusic.setArtistSubscription(channelId, subscribed: subscribed);
+
+  @override
+  Future<String> createYtmPlaylist(
+    String title, {
+    PlaylistPrivacy privacy = PlaylistPrivacy.private,
+    List<String> videoIds = const [],
+    String? description,
+  }) => _ytmusic.createYtmPlaylist(
+    title,
+    privacy: privacy,
+    videoIds: videoIds,
+    description: description,
+  );
+
+  @override
+  Future<void> addVideosToYtmPlaylist(
+    String playlistId,
+    List<String> videoIds,
+  ) => _ytmusic.addVideosToYtmPlaylist(playlistId, videoIds);
+
+  @override
+  Future<void> removeVideoFromYtmPlaylist(
+    String playlistId, {
+    required String setVideoId,
+    String? videoId,
+  }) => _ytmusic.removeVideoFromYtmPlaylist(
+    playlistId,
+    setVideoId: setVideoId,
+    videoId: videoId,
+  );
+
+  @override
+  Future<void> renameYtmPlaylist(String playlistId, String title) =>
+      _ytmusic.renameYtmPlaylist(playlistId, title);
+
+  @override
+  Future<void> deleteYtmPlaylist(String playlistId) =>
+      _ytmusic.deleteYtmPlaylist(playlistId);
 }

@@ -22,6 +22,7 @@ import '../detail_actions_bar.dart';
 import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
+import 'ytm_context_actions.dart';
 
 class PlaylistContextMenuSheet extends ConsumerWidget {
   final String playlistId;
@@ -30,6 +31,8 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
   final String? thumbnailUrl;
   final bool hideGoToPlaylist;
   final Set<String> omitActionIds;
+  final bool? initialYtmSaved;
+  final bool? isYtmEditable;
 
   const PlaylistContextMenuSheet({
     super.key,
@@ -39,6 +42,8 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
     this.thumbnailUrl,
     this.hideGoToPlaylist = false,
     this.omitActionIds = const {},
+    this.initialYtmSaved,
+    this.isYtmEditable,
   });
 
   @override
@@ -230,6 +235,13 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
+                  YtmPlaylistContextActions(
+                    playlistId: playlistId,
+                    name: name,
+                    initialSaved: initialYtmSaved,
+                    isEditable: isYtmEditable,
+                    popDetailOnDelete: hideGoToPlaylist,
+                  ),
                   const SizedBox(height: 8),
                 ],
               ),

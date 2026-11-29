@@ -310,7 +310,11 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
                           playlistVideosProvider(widget.playlist.playlistId),
                         ),
                       ),
-                      data: (videos) => _VideoTracklist(videos: videos),
+                      data: (videos) => _VideoTracklist(
+                        videos: videos,
+                        playlistId: widget.playlist.playlistId,
+                        isEditable: widget.playlist.isEditable,
+                      ),
                     ),
                   ),
                 ],
@@ -495,6 +499,8 @@ class _PlaylistActions extends ConsumerWidget {
             DetailActionId.queue,
             DetailActionId.save,
           },
+          initialYtmSaved: playlist.isSaved,
+          isYtmEditable: playlist.isEditable,
         );
       },
     );
@@ -664,8 +670,14 @@ class _LikePlaylistButton extends ConsumerWidget {
 
 class _VideoTracklist extends ConsumerWidget {
   final List<VideoDetailed> videos;
+  final String playlistId;
+  final bool isEditable;
 
-  const _VideoTracklist({required this.videos});
+  const _VideoTracklist({
+    required this.videos,
+    required this.playlistId,
+    required this.isEditable,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -698,6 +710,8 @@ class _VideoTracklist extends ConsumerWidget {
             isVideo: true,
             isExplicit: videos[i].isExplicit,
             isPlayable: videos[i].isPlayable,
+            ytmPlaylistId: isEditable ? playlistId : null,
+            ytmSetVideoId: isEditable ? videos[i].setVideoId : null,
             onTap: () => _playFromIndex(context, ref, i),
           ),
       ],

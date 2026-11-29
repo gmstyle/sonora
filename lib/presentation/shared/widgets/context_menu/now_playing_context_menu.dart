@@ -19,6 +19,7 @@ import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
 import 'pickers.dart';
 import 'song_full_provider.dart';
+import 'ytm_context_actions.dart';
 
 class NowPlayingContextMenuSheet extends ConsumerWidget {
   final String videoId;
@@ -271,6 +272,7 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                       );
                     },
                   ),
+                  YtmSongContextActions(videoId: videoId),
                   const SizedBox(height: 8),
                 ],
               ),
