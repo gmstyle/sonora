@@ -10,6 +10,7 @@ import '../../features/library/widgets/playlist_detail_view.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/action_feedback_provider.dart';
 import 'context_menu_sheet.dart';
+import 'card_menu_button.dart';
 import 'scale_button.dart';
 import 'shelf_card_layout.dart';
 import 'thumbnail_widget.dart';
@@ -26,6 +27,7 @@ class PlaylistCard extends ConsumerStatefulWidget {
   final String? heroTag;
   final LocalPlaylistModel? localPlaylist;
   final VoidCallback? onTap;
+  final bool showMenuButton;
 
   const PlaylistCard({
     super.key,
@@ -38,6 +40,7 @@ class PlaylistCard extends ConsumerStatefulWidget {
     this.heroTag,
     this.localPlaylist,
     this.onTap,
+    this.showMenuButton = false,
   }) : assert(
          playlistId != null || localPlaylistId != null,
          'Must provide either playlistId or localPlaylistId',
@@ -167,6 +170,20 @@ class _PlaylistCardState extends ConsumerState<PlaylistCard> {
                 right: 8,
                 child: HoverPlayButton(isVisible: _isHovered, onTap: _play),
               ),
+              if (widget.showMenuButton && !isLocal)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: CardMenuButton(
+                    onPressed: () => ContextMenuSheet.showForPlaylist(
+                      context,
+                      playlistId: widget.playlistId!,
+                      name: widget.name,
+                      artist: widget.artist,
+                      thumbnailUrl: widget.thumbnailUrl,
+                    ),
+                  ),
+                ),
             ],
           ),
           textBlock: [

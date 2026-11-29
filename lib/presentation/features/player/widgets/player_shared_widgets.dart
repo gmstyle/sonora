@@ -20,7 +20,9 @@ import '../../../providers/player_insights_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/connectivity_provider.dart';
+import '../../../providers/youtube_account_provider.dart';
 import '../../../shared/widgets/detail_affinity_button.dart';
+import '../../../shared/widgets/ytm_detail_action_button.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
 import '../../../shared/widgets/explicit_badge.dart';
 import 'overflow_title.dart';
@@ -414,7 +416,11 @@ Widget buildTrackInfoAndLikeRow(
           ],
         ),
       ),
-      const SizedBox(width: 16),
+      const SizedBox(width: 12),
+      if (!track.isEpisode && ref.watch(youtubeAccountProvider).signedIn) ...[
+        YtmPlayerLikeButton(videoId: track.videoId, iconSize: 22),
+        const SizedBox(width: 2),
+      ],
       buildLikeButton(context, ref, song),
     ],
   );
@@ -592,6 +598,15 @@ Widget buildBottomActionsRow(
             tooltip: l10n.share,
             color: theme.colorScheme.onSurfaceVariant,
           ),
+          if (!isEpisode &&
+              track != null &&
+              ref.watch(youtubeAccountProvider).signedIn)
+            YtmPlayerPlaylistButton(
+              videoId: track.videoId,
+              iconSize: iconSize,
+              color: theme.colorScheme.onSurfaceVariant,
+              style: actionStyle,
+            ),
           CastButton(
             size: iconSize,
             color: theme.colorScheme.onSurfaceVariant,

@@ -19,6 +19,8 @@ import '../../providers/library_notifier.dart';
 import '../../providers/play_album_use_case_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/start_radio_use_case_provider.dart';
+import '../../providers/youtube_account_provider.dart';
+import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/artist_card.dart';
@@ -718,6 +720,12 @@ class _ArtistActions extends ConsumerWidget {
       playLabel: l10n.playTopSongs,
       onShuffle: canShuffle ? () => _shufflePlay(context, ref, artist) : null,
       shuffleLabel: l10n.shuffle,
+      ytmControl: ref.watch(youtubeAccountProvider).signedIn
+          ? YtmDetailActionButton.artist(
+              artistId: artist.artistId,
+              initialSubscribed: artist.isSubscribed,
+            )
+          : null,
       alwaysShowOverflow: true,
       onOverflow: () {
         ContextMenuSheet.showForArtist(

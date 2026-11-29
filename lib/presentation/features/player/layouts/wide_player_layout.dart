@@ -17,6 +17,8 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/player_insights_provider.dart';
 import '../../../providers/player_provider.dart';
+import '../../../providers/youtube_account_provider.dart';
+import '../../../shared/widgets/ytm_detail_action_button.dart';
 import '../widgets/player_controls.dart';
 import '../widgets/player_insights_panel.dart';
 import '../widgets/player_shared_widgets.dart';
@@ -874,6 +876,9 @@ class _BottomBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final pc = PlayerColors.of(context);
+    final isEpisode = QueueTrack.fromMediaItem(currentSong).isEpisode;
+    final showYtmLike =
+        !isEpisode && ref.watch(youtubeAccountProvider).signedIn;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
@@ -929,6 +934,10 @@ class _BottomBar extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (showYtmLike) ...[
+                      YtmPlayerLikeButton(videoId: videoId, iconSize: 22),
+                      const SizedBox(width: 2),
+                    ],
                     buildLikeButton(context, ref, currentSong),
                   ],
                 ),

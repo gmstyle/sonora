@@ -99,6 +99,11 @@ class AlbumContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  YtmAlbumContextActions(
+                    albumId: albumId,
+                    ytmPlaylistId: ytmPlaylistId,
+                    initialSaved: initialYtmSaved,
+                  ),
                   if (showAction(omitActionIds, DetailActionId.play))
                     ActionTile(
                       icon: LucideIcons.play,
@@ -246,11 +251,6 @@ class AlbumContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
-                  YtmAlbumContextActions(
-                    albumId: albumId,
-                    ytmPlaylistId: ytmPlaylistId,
-                    initialSaved: initialYtmSaved,
-                  ),
                   const SizedBox(height: 8),
                 ],
               ),

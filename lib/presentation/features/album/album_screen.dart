@@ -15,6 +15,8 @@ import '../../providers/action_feedback_provider.dart';
 import '../../providers/library_notifier.dart';
 import '../../providers/play_album_use_case_provider.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/youtube_account_provider.dart';
+import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/song_tile.dart';
@@ -507,6 +509,13 @@ class _AlbumActions extends ConsumerWidget {
       playLabel: l10n.playAll,
       onShuffle: hasSongs ? () => _shufflePlay(context, ref, album) : null,
       shuffleLabel: l10n.shufflePlay,
+      ytmControl: ref.watch(youtubeAccountProvider).signedIn
+          ? YtmDetailActionButton.album(
+              albumId: album.albumId,
+              playlistId: album.playlistId,
+              initialSaved: album.isSaved,
+            )
+          : null,
       alwaysShowOverflow: true,
       onOverflow: () {
         ContextMenuSheet.showForAlbum(

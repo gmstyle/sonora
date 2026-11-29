@@ -164,6 +164,7 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  YtmSongContextActions(videoId: videoId),
                   if (isLoadingArtists)
                     LoadingTile(
                       icon: LucideIcons.user,
@@ -272,7 +273,6 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                       );
                     },
                   ),
-                  YtmSongContextActions(videoId: videoId),
                   const SizedBox(height: 8),
                 ],
               ),

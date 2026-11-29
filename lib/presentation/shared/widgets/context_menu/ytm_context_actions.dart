@@ -17,13 +17,16 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/youtube_account_provider.dart';
 import '../../../providers/ytm_library_notifier.dart';
 import '../detail_affinity_button.dart';
+import '../ytm_detail_action_button.dart';
 import '../ytm_logo_icon.dart';
 import 'action_tiles.dart';
 import 'ytm_playlist_picker_sheet.dart';
 
-/// Shared visual section divider + label for remote YT Music context actions.
-class YtmContextSectionHeader extends ConsumerWidget {
-  const YtmContextSectionHeader({super.key});
+/// Highlighted container holding YouTube Music actions at the top of a menu.
+class _YtmContextBlock extends ConsumerWidget {
+  final List<Widget> children;
+
+  const _YtmContextBlock({required this.children});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,28 +34,50 @@ class YtmContextSectionHeader extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final isTv = ref.watch(isAndroidTvProvider);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(height: 16),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      child: Material(
+        color: isTv
+            ? TvColors.surfaceCard
+            : cs.surfaceContainerHigh.withValues(alpha: 0.65),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: isTv
+                ? TvColors.border
+                : cs.outlineVariant.withValues(alpha: 0.45),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              YtmLogoIcon(size: 16, color: cs.primary),
-              const SizedBox(width: 8),
-              Text(
-                l10n.ytmSectionTitle,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: isTv ? TvColors.textSecondary : cs.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+                child: Row(
+                  children: [
+                    YtmLogoIcon(size: 16, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Text(
+                      l10n.ytmSectionTitle,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: isTv
+                            ? TvColors.textSecondary
+                            : cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              ...children,
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -86,10 +111,8 @@ class YtmSongContextActions extends ConsumerWidget {
         ytmSetVideoId != null &&
         ytmSetVideoId!.isNotEmpty;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return _YtmContextBlock(
       children: [
-        const YtmContextSectionHeader(),
         ActionTile(
           icon: isLiked
               ? DetailAffinityButton.likeActive
@@ -177,10 +200,8 @@ class YtmArtistContextActions extends ConsumerWidget {
     final isSubscribed =
         optimistic ?? initialSubscribed ?? cachedArtist?.isSubscribed ?? false;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return _YtmContextBlock(
       children: [
-        const YtmContextSectionHeader(),
         ActionTile(
           icon: isSubscribed
               ? DetailAffinityButton.followActive
@@ -245,10 +266,8 @@ class YtmAlbumContextActions extends ConsumerWidget {
         : null;
     final isSaved = optimistic ?? initialSaved ?? cachedAlbum?.isSaved ?? false;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return _YtmContextBlock(
       children: [
-        const YtmContextSectionHeader(),
         ActionTile(
           icon: isSaved
               ? DetailAffinityButton.likeActive
@@ -321,10 +340,8 @@ class YtmPlaylistContextActions extends ConsumerWidget {
     final editable = isEditable ?? cached?.isEditable ?? false;
 
     if (editable) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
+      return _YtmContextBlock(
         children: [
-          const YtmContextSectionHeader(),
           ActionTile(
             icon: LucideIcons.pencil,
             label: l10n.ytmRenamePlaylist,
@@ -344,38 +361,16 @@ class YtmPlaylistContextActions extends ConsumerWidget {
             icon: LucideIcons.trash2,
             label: l10n.ytmDeletePlaylist,
             enabled: !isOffline,
-            onTap: () async {
-              final nav = Navigator.of(context);
-              final rootNav = Navigator.of(context, rootNavigator: true);
-              final notifier = ref.read(ytmLibraryActionsProvider.notifier);
-              final feedback = ref.read(actionFeedbackProvider.notifier);
-              nav.pop();
-              final confirm = await showDialog<bool>(
-                context: rootNav.context,
-                builder: (ctx) => AlertDialog(
-                  title: Text(l10n.ytmDeletePlaylist),
-                  content: Text(l10n.ytmDeletePlaylistConfirm),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(l10n.cancel),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: Text(l10n.delete),
-                    ),
-                  ],
+            onTap: () {
+              Navigator.pop(context);
+              unawaited(
+                confirmAndDeleteYtmPlaylist(
+                  context,
+                  ref,
+                  playlistId: playlistId,
+                  popOnDelete: popDetailOnDelete,
                 ),
               );
-              if (confirm != true) return;
-              final ok = await notifier.deletePlaylist(playlistId);
-              feedback.report(
-                ok ? l10n.ytmPlaylistDeleted : l10n.ytmActionFailed,
-                kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
-              );
-              if (ok && popDetailOnDelete && rootNav.canPop()) {
-                rootNav.pop();
-              }
             },
           ),
         ],
@@ -387,10 +382,8 @@ class YtmPlaylistContextActions extends ConsumerWidget {
         .collectionSaved(playlistId);
     final isSaved = optimistic ?? initialSaved ?? cached?.isSaved ?? false;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return _YtmContextBlock(
       children: [
-        const YtmContextSectionHeader(),
         ActionTile(
           icon: isSaved
               ? DetailAffinityButton.likeActive
@@ -439,10 +432,8 @@ class YtmPodcastContextActions extends ConsumerWidget {
     final isSaved =
         ref.watch(ytmLibraryActionsProvider).collectionSaved(browseId) ?? false;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return _YtmContextBlock(
       children: [
-        const YtmContextSectionHeader(),
         ActionTile(
           icon: isSaved
               ? DetailAffinityButton.bookmarkActive

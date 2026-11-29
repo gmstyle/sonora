@@ -83,6 +83,10 @@ class DetailActionsBar extends StatelessWidget {
   /// overflowed the secondary budget.
   final bool alwaysShowOverflow;
 
+  /// Optional compact YouTube Music status/action control shown inside the
+  /// utility pill before Overflow when signed in.
+  final Widget? ytmControl;
+
   /// Always show at most two secondary controls in the bar.
   static const int kSecondaryBudget = 2;
 
@@ -95,6 +99,7 @@ class DetailActionsBar extends StatelessWidget {
     this.shuffleLabel,
     this.onOverflow,
     this.alwaysShowOverflow = false,
+    this.ytmControl,
   });
 
   @override
@@ -134,6 +139,7 @@ class DetailActionsBar extends StatelessWidget {
           onPressed: onShuffle,
         ),
       for (final action in rightSecondary) _UtilityAction(action: action),
+      ?ytmControl,
       if (showMore)
         _CompactIconAction(
           icon: LucideIcons.moreVertical,

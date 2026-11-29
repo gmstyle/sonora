@@ -11,6 +11,7 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../shared/widgets/album_card.dart';
 import '../../../shared/widgets/artist_card.dart';
+import '../../../shared/widgets/card_menu_button.dart';
 import '../../../shared/widgets/context_menu_sheet.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
@@ -173,6 +174,7 @@ class YtmLibraryBody extends ConsumerWidget {
           cardWidth: constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : cardWidth,
+          showMenuButton: true,
           onTap: () => context.push('/playlist/${p.playlistId}'),
         ),
       ),
@@ -186,6 +188,7 @@ class YtmLibraryBody extends ConsumerWidget {
           cardWidth: constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : cardWidth,
+          showMenuButton: true,
           onTap: () => context.push('/album/${a.albumId}'),
         ),
       ),
@@ -198,6 +201,7 @@ class YtmLibraryBody extends ConsumerWidget {
           cardWidth: constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : cardWidth,
+          showMenuButton: true,
           onTap: () => context.push('/artist/${ar.artistId}'),
         ),
       ),
@@ -221,6 +225,7 @@ class YtmLibraryBody extends ConsumerWidget {
         albumId: s.album?.albumId,
         artists: s.artists,
         isExplicit: s.isExplicit,
+        showMenuButton: true,
       ),
       VideoDetailed v => SongTile(
         videoId: v.videoId,
@@ -230,6 +235,7 @@ class YtmLibraryBody extends ConsumerWidget {
         duration: v.duration,
         isVideo: true,
         artists: v.artists,
+        showMenuButton: true,
       ),
       PlaylistDetailed p => _YtmEntityListTile(
         title: p.name,
@@ -362,10 +368,27 @@ class _YtmPodcastGridCard extends StatelessWidget {
         ),
         child: ShelfCardLayout(
           cardWidth: cardWidth,
-          coverBuilder: (coverSize) => ThumbnailWidget(
-            imageUrl: podcast.thumbnails.lastOrNull?.url,
-            size: coverSize,
-            shape: ThumbnailShape.rounded,
+          coverBuilder: (coverSize) => Stack(
+            children: [
+              ThumbnailWidget(
+                imageUrl: podcast.thumbnails.lastOrNull?.url,
+                size: coverSize,
+                shape: ThumbnailShape.rounded,
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: CardMenuButton(
+                  onPressed: () => ContextMenuSheet.showForPodcast(
+                    context,
+                    browseId: podcast.browseId,
+                    name: podcast.name,
+                    author: podcast.author,
+                    thumbnailUrl: podcast.thumbnails.lastOrNull?.url,
+                  ),
+                ),
+              ),
+            ],
           ),
           textBlock: [
             Text(

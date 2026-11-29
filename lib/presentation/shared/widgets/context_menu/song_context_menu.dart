@@ -198,6 +198,12 @@ class SongContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  YtmSongContextActions(
+                    videoId: videoId,
+                    ytmPlaylistId: ytmPlaylistId,
+                    ytmSetVideoId: ytmSetVideoId,
+                    isPlayable: isPlayable,
+                  ),
                   if (isPlayable) ...[
                     ActionTile(
                       icon: LucideIcons.play,
@@ -415,12 +421,6 @@ class SongContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
-                  YtmSongContextActions(
-                    videoId: videoId,
-                    ytmPlaylistId: ytmPlaylistId,
-                    ytmSetVideoId: ytmSetVideoId,
-                    isPlayable: isPlayable,
-                  ),
                   const SizedBox(height: 8),
                 ],
               ),

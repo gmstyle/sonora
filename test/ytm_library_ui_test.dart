@@ -1,11 +1,13 @@
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sonora/domain/models/library_models.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
 import 'package:sonora/l10n/app_localizations.dart';
+import 'package:sonora/presentation/features/artist/providers/artist_provider.dart';
 import 'package:sonora/presentation/features/playlist/providers/playlist_provider.dart';
 import 'package:sonora/presentation/features/ytm_library/ytm_library_screen.dart';
 import 'package:sonora/presentation/providers/android_tv_provider.dart';
@@ -16,9 +18,14 @@ import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
 import 'package:sonora/presentation/providers/youtube_account_provider.dart';
+import 'package:sonora/presentation/shared/widgets/card_menu_button.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/playlist_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_full_provider.dart';
+import 'package:sonora/presentation/shared/widgets/detail_actions_bar.dart';
+import 'package:sonora/presentation/shared/widgets/song_tile.dart';
+import 'package:sonora/presentation/shared/widgets/ytm_detail_action_button.dart';
+import 'package:sonora/presentation/shared/widgets/ytm_logo_icon.dart';
 
 class _FakeYoutubeAccount extends YoutubeAccountNotifier {
   _FakeYoutubeAccount(this.initialSignedIn);
@@ -49,6 +56,35 @@ class _IdleLibraryNotifier extends LibraryNotifier {
 
 class _FakeRepo extends Fake implements MusicRepository {
   LibraryPageResult Function(String browseId)? onLibrary;
+  final List<String> mutationCalls = [];
+
+  @override
+  Future<void> setArtistSubscription(
+    String channelId, {
+    required bool subscribed,
+  }) async {
+    mutationCalls.add('sub:$channelId:$subscribed');
+  }
+
+  @override
+  Future<void> rateSong(String videoId, LikeStatus status) async {
+    mutationCalls.add('rateSong:$videoId:${status.name}');
+  }
+
+  @override
+  Future<ArtistFull> getArtist(String artistId) async => ArtistFull(
+    type: 'ARTIST',
+    artistId: artistId,
+    name: 'Artist',
+    thumbnails: const [],
+    topSongs: const [],
+    topAlbums: const [],
+    topSingles: const [],
+    topVideos: const [],
+    featuredOn: const [],
+    similarArtists: const [],
+    isSubscribed: false,
+  );
 
   @override
   Future<LibraryPageResult> getLibraryPage({
@@ -122,6 +158,7 @@ Future<void> _pumpWithApp(
         likedSongProvider.overrideWith((_, _) => Stream.value(null)),
         likedPlaylistProvider.overrideWith((_, _) => Stream.value(null)),
         songFullProvider.overrideWith((ref, id) => fakeRepo.getSong(id)),
+        artistProvider.overrideWith((ref, id) => fakeRepo.getArtist(id)),
         playlistProvider.overrideWith((ref, id) => fakeRepo.getPlaylist(id)),
       ],
       child: MaterialApp(
@@ -235,11 +272,15 @@ void main() {
       expect(find.text('Playlists'), findsOneWidget);
       expect(find.text('Artists'), findsOneWidget);
 
-      await tester.tap(find.text('Artists'));
+      await tester.tap(find.byIcon(LucideIcons.layoutGrid));
+      await tester.pumpAndSettle();
+      expect(find.byType(CardMenuButton), findsWidgets);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Artists'));
       await tester.pumpAndSettle();
       expect(find.text('Daft Punk'), findsOneWidget);
-      expect(find.text('Playlists'), findsOneWidget);
-      expect(find.text('Artists'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Playlists'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Artists'), findsOneWidget);
     },
   );
 
@@ -279,6 +320,10 @@ void main() {
       expect(find.text('Like on YT Music'), findsOneWidget);
       expect(find.text('Add to YT Music playlist'), findsOneWidget);
       expect(find.text('Remove from YT Music playlist'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Like on YT Music')).dy,
+        lessThan(tester.getTopLeft(find.text('Play Now')).dy),
+      );
 
       await _pumpWithApp(
         tester,
@@ -301,6 +346,87 @@ void main() {
         ),
       );
       expect(renameTile.enabled, isFalse);
+    },
+  );
+
+  testWidgets(
+    'DetailActionsBar YTM button, Player YTM buttons, and editable SongTile controls follow auth and offline state',
+    (tester) async {
+      final repo = _FakeRepo();
+
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: false,
+        home: const Scaffold(
+          body: Column(
+            children: [
+              DetailActionsBar(
+                secondary: [],
+                onPlay: null,
+                playLabel: 'Play',
+                onShuffle: null,
+                ytmControl: YtmDetailActionButton.artist(artistId: 'UC_1'),
+              ),
+              YtmPlayerLikeButton(videoId: 'dQw4w9WgXcQ'),
+              YtmPlayerPlaylistButton(videoId: 'dQw4w9WgXcQ'),
+            ],
+          ),
+        ),
+      );
+      expect(find.byType(YtmLogoIcon), findsNothing);
+      expect(find.byKey(const Key('player-ytm-like-button')), findsNothing);
+      expect(find.byKey(const Key('player-ytm-playlist-button')), findsNothing);
+
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        home: Scaffold(
+          body: Column(
+            children: [
+              DetailActionsBar(
+                secondary: const [],
+                onPlay: () {},
+                playLabel: 'Play',
+                onShuffle: () {},
+                ytmControl: const YtmDetailActionButton.artist(
+                  artistId: 'UC_1',
+                  initialSubscribed: false,
+                ),
+              ),
+              const YtmPlayerLikeButton(videoId: 'dQw4w9WgXcQ'),
+              const YtmPlayerPlaylistButton(videoId: 'dQw4w9WgXcQ'),
+              const SongTile(
+                videoId: 'dQw4w9WgXcQ',
+                title: 'Editable Track',
+                artist: 'Artist',
+                ytmPlaylistId: 'PL_mine',
+                ytmSetVideoId: 'SET_1',
+                showMenuButton: true,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.byType(YtmLogoIcon), findsNWidgets(2));
+      expect(find.byKey(const Key('player-ytm-like-button')), findsOneWidget);
+      expect(
+        find.byKey(const Key('player-ytm-playlist-button')),
+        findsOneWidget,
+      );
+      expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
+      expect(find.byIcon(LucideIcons.ellipsisVertical), findsOneWidget);
+
+      await tester.tap(find.byType(YtmDetailActionButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('player-ytm-like-button')));
+      await tester.pumpAndSettle();
+      expect(
+        repo.mutationCalls,
+        containsAll(['sub:UC_1:true', 'rateSong:dQw4w9WgXcQ:like']),
+      );
     },
   );
 }

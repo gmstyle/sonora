@@ -101,6 +101,10 @@ class ArtistContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  YtmArtistContextActions(
+                    artistId: artistId,
+                    initialSubscribed: initialYtmSubscribed,
+                  ),
                   if (showAction(omitActionIds, DetailActionId.play))
                     ActionTile(
                       icon: LucideIcons.play,
@@ -250,10 +254,6 @@ class ArtistContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
-                  YtmArtistContextActions(
-                    artistId: artistId,
-                    initialSubscribed: initialYtmSubscribed,
-                  ),
                   const SizedBox(height: 8),
                 ],
               ),

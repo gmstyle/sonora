@@ -100,6 +100,13 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  YtmPlaylistContextActions(
+                    playlistId: playlistId,
+                    name: name,
+                    initialSaved: initialYtmSaved,
+                    isEditable: isYtmEditable,
+                    popDetailOnDelete: hideGoToPlaylist,
+                  ),
                   if (showAction(omitActionIds, DetailActionId.play))
                     ActionTile(
                       icon: LucideIcons.play,
@@ -235,13 +242,6 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
-                  YtmPlaylistContextActions(
-                    playlistId: playlistId,
-                    name: name,
-                    initialSaved: initialYtmSaved,
-                    isEditable: isYtmEditable,
-                    popDetailOnDelete: hideGoToPlaylist,
-                  ),
                   const SizedBox(height: 8),
                 ],
               ),

@@ -99,6 +99,7 @@ class PodcastContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  YtmPodcastContextActions(browseId: browseId),
                   if (showAction(omitActionIds, DetailActionId.play))
                     ActionTile(
                       icon: LucideIcons.play,
@@ -215,7 +216,6 @@ class PodcastContextMenuSheet extends ConsumerWidget {
                         unawaited(share);
                       },
                     ),
-                  YtmPodcastContextActions(browseId: browseId),
                   const SizedBox(height: 8),
                 ],
               ),

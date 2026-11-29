@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,14 +10,17 @@ import '../../../core/extensions/stat_format.dart';
 import '../../../core/theme/sonora_pulse_tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/player_provider.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/download_provider.dart';
 import '../../providers/action_feedback_provider.dart';
+import '../../providers/youtube_account_provider.dart';
+import '../../providers/ytm_library_notifier.dart';
 import 'context_menu_sheet.dart';
 import 'thumbnail_widget.dart';
 import 'video_badge.dart';
 import 'explicit_badge.dart';
 
-class SongTile extends ConsumerWidget {
+class SongTile extends ConsumerStatefulWidget {
   final String videoId;
   final String title;
   final String artist;
@@ -37,6 +42,7 @@ class SongTile extends ConsumerWidget {
   final VoidCallback? onTap;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
+  final bool showMenuButton;
 
   /// Pulse track-row card (Stitch continue-listening): white/surface fill,
   /// radius 12, light shadow. Flat [ListTile] when false (album/playlist lists).
@@ -65,11 +71,66 @@ class SongTile extends ConsumerWidget {
     this.onTap,
     this.ytmPlaylistId,
     this.ytmSetVideoId,
+    this.showMenuButton = false,
     this.elevated = false,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SongTile> createState() => _SongTileState();
+}
+
+class _SongTileState extends ConsumerState<SongTile> {
+  bool _hovered = false;
+
+  void _openContextMenu() {
+    ContextMenuSheet.showForSong(
+      context,
+      videoId: widget.videoId,
+      title: widget.title,
+      artist: widget.artist,
+      thumbnailUrl: widget.thumbnailUrl,
+      duration: widget.duration,
+      isVideo: widget.isVideo,
+      albumName: widget.albumName,
+      artistId: widget.artistId,
+      albumId: widget.albumId,
+      artists: widget.artists,
+      artistsJson: widget.artistsJson,
+      playCount: widget.playCount,
+      viewCount: widget.viewCount,
+      isExplicit: widget.isExplicit,
+      isPlayable: widget.isPlayable,
+      ytmPlaylistId: widget.ytmPlaylistId,
+      ytmSetVideoId: widget.ytmSetVideoId,
+    );
+  }
+
+  String get videoId => widget.videoId;
+  String get title => widget.title;
+  String get artist => widget.artist;
+  String? get thumbnailUrl => widget.thumbnailUrl;
+  int? get duration => widget.duration;
+  bool get isVideo => widget.isVideo;
+  String? get albumName => widget.albumName;
+  String? get artistId => widget.artistId;
+  String? get albumId => widget.albumId;
+  List<ArtistBasic>? get artists => widget.artists;
+  String? get artistsJson => widget.artistsJson;
+  String? get playCount => widget.playCount;
+  int? get viewCount => widget.viewCount;
+  bool get isExplicit => widget.isExplicit;
+  bool get isPlayable => widget.isPlayable;
+  int? get index => widget.index;
+  Widget? get leadingOverride => widget.leadingOverride;
+  List<Widget>? get trailingActions => widget.trailingActions;
+  VoidCallback? get onTap => widget.onTap;
+  String? get ytmPlaylistId => widget.ytmPlaylistId;
+  String? get ytmSetVideoId => widget.ytmSetVideoId;
+  bool get showMenuButton => widget.showMenuButton;
+  bool get elevated => widget.elevated;
+
+  @override
+  Widget build(BuildContext context) {
     final statLabel = _formatStat();
     final downloadedIds = ref.watch(downloadedIdsProvider);
     final isDownloaded = downloadedIds.contains(videoId);
@@ -128,29 +189,14 @@ class SongTile extends ConsumerWidget {
                       isVideo: isVideo,
                       isExplicit: isExplicit,
                     ),
-      onLongPress: () => ContextMenuSheet.showForSong(
-        context,
-        videoId: videoId,
-        title: title,
-        artist: artist,
-        thumbnailUrl: thumbnailUrl,
-        duration: duration,
-        isVideo: isVideo,
-        albumName: albumName,
-        artistId: artistId,
-        albumId: albumId,
-        artists: artists,
-        artistsJson: artistsJson,
-        playCount: playCount,
-        viewCount: viewCount,
-        isExplicit: isExplicit,
-        isPlayable: isPlayable,
-        ytmPlaylistId: ytmPlaylistId,
-        ytmSetVideoId: ytmSetVideoId,
-      ),
+      onLongPress: _openContextMenu,
     );
 
-    Widget result = tile;
+    Widget result = MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: tile,
+    );
     if (elevated) {
       final cardColor = isDark
           ? colors.surfaceContainer
@@ -252,6 +298,16 @@ class SongTile extends ConsumerWidget {
   Widget? _buildTrailing(BuildContext context) {
     final hasDuration = duration != null;
     final hasActions = trailingActions != null && trailingActions!.isNotEmpty;
+    final canRemoveFromYtm =
+        ytmPlaylistId != null &&
+        ytmSetVideoId != null &&
+        ytmSetVideoId!.isNotEmpty &&
+        ref.watch(youtubeAccountProvider).signedIn;
+    final showMenu = (showMenuButton || _hovered) && trailingActions == null;
+    final isOffline = canRemoveFromYtm ? ref.watch(isOfflineProvider) : false;
+    final l10n = (canRemoveFromYtm || showMenu)
+        ? AppLocalizations.of(context)
+        : null;
     final banIcon = !isPlayable
         ? Icon(
             LucideIcons.ban,
@@ -260,7 +316,13 @@ class SongTile extends ConsumerWidget {
           )
         : null;
 
-    if (!hasDuration && !hasActions && banIcon == null) return null;
+    if (!hasDuration &&
+        !hasActions &&
+        banIcon == null &&
+        !canRemoveFromYtm &&
+        !showMenu) {
+      return null;
+    }
 
     final durationWidget = hasDuration
         ? Text(
@@ -270,6 +332,12 @@ class SongTile extends ConsumerWidget {
             ),
           )
         : null;
+
+    final compactButtonStyle = IconButton.styleFrom(
+      minimumSize: const Size(32, 32),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -283,6 +351,51 @@ class SongTile extends ConsumerWidget {
           if (durationWidget != null || banIcon != null)
             const SizedBox(width: 8),
           ...trailingActions!,
+        ],
+        if (canRemoveFromYtm) ...[
+          if (durationWidget != null || banIcon != null || hasActions)
+            const SizedBox(width: 4),
+          IconButton(
+            style: compactButtonStyle,
+            tooltip: l10n?.ytmRemoveFromPlaylist ?? 'Remove',
+            icon: const Icon(LucideIcons.trash2, size: 18),
+            onPressed: isOffline
+                ? null
+                : () {
+                    final notifier = ref.read(
+                      ytmLibraryActionsProvider.notifier,
+                    );
+                    final feedback = ref.read(actionFeedbackProvider.notifier);
+                    unawaited(() async {
+                      final ok = await notifier.removeVideoFromPlaylist(
+                        ytmPlaylistId!,
+                        setVideoId: ytmSetVideoId!,
+                        videoId: videoId,
+                      );
+                      if (l10n != null) {
+                        feedback.report(
+                          ok
+                              ? l10n.ytmRemovedFromPlaylist
+                              : l10n.ytmActionFailed,
+                          kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
+                        );
+                      }
+                    }());
+                  },
+          ),
+        ],
+        if (showMenu) ...[
+          if (durationWidget != null ||
+              banIcon != null ||
+              hasActions ||
+              canRemoveFromYtm)
+            const SizedBox(width: 2),
+          IconButton(
+            style: compactButtonStyle,
+            tooltip: l10n?.more ?? 'More',
+            icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
+            onPressed: _openContextMenu,
+          ),
         ],
       ],
     );
