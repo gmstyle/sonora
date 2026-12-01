@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.1+86] - 2026-12-01
+
+### Features
+
+- **android-auto**: Integrate YouTube Music library and quick actions
+- **player**: Add YT Music like button to mini player when signed in
+
+### Bug Fixes
+
+- **player**: Prime SABR streams with 403 fallback, prevent Linux load deadlock, and fix tray menu UAF
+
 ## [2.1.0+85] - 2026-11-29
 
 ### Features
