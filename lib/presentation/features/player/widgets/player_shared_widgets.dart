@@ -973,12 +973,15 @@ class MiniPlayerAffinityButton extends ConsumerWidget {
     );
   }
 
-  ButtonStyle get _style => IconButton.styleFrom(
+  /// Compact 36x36 button style shared by mini-player affinity controls.
+  static ButtonStyle get compactButtonStyle => IconButton.styleFrom(
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     visualDensity: VisualDensity.compact,
     minimumSize: const Size(36, 36),
     padding: EdgeInsets.zero,
   );
+
+  ButtonStyle get _style => compactButtonStyle;
 
   Widget _idle({required IconData icon, required Color color}) {
     return IconButton(

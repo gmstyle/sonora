@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,15 +7,19 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sonora/core/constants/app_constants.dart';
+import 'package:sonora/domain/repositories/music_repository.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 import 'package:sonora/presentation/features/player/mini_player_content.dart';
 import 'package:sonora/presentation/features/player/player_sheet.dart';
 import 'package:sonora/presentation/features/player/player_sheet_mobile.dart';
 import 'package:sonora/presentation/features/player/widgets/animated_play_pause_icon.dart';
 import 'package:sonora/presentation/providers/cast_provider.dart';
+import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/library_notifier.dart';
+import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
+import 'package:sonora/presentation/providers/youtube_account_provider.dart';
 
 PlayerState _seed = const PlayerState();
 
@@ -26,6 +31,38 @@ class _FakePlayer extends PlayerNotifier {
 class _FakeCast extends CastNotifier {
   @override
   Future<CastState> build() async => CastState();
+}
+
+class _FakeYoutubeAccount extends YoutubeAccountNotifier {
+  _FakeYoutubeAccount(this.initialSignedIn);
+
+  final bool initialSignedIn;
+
+  @override
+  YoutubeAccountState build() => YoutubeAccountState(signedIn: initialSignedIn);
+}
+
+class _FakeRepo extends Fake implements MusicRepository {
+  final List<String> rateCalls = [];
+  LikeStatus? initialLikeStatus;
+
+  @override
+  Future<SongFull> getSong(String videoId) async => SongFull(
+    type: 'SONG',
+    videoId: videoId,
+    name: 'Above Water',
+    artists: [ArtistBasic(name: 'Jah Lil', artistId: 'art1')],
+    duration: 210,
+    thumbnails: const [],
+    formats: const [],
+    adaptiveFormats: const [],
+    likeStatus: initialLikeStatus,
+  );
+
+  @override
+  Future<void> rateSong(String videoId, LikeStatus status) async {
+    rateCalls.add('$videoId:${status.name}');
+  }
 }
 
 void main() {
@@ -49,6 +86,8 @@ void main() {
     WidgetTester tester, {
     required Size size,
     MediaItem? item,
+    bool signedIn = false,
+    _FakeRepo? repo,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final current = item ?? song;
@@ -62,6 +101,11 @@ void main() {
             likedSongProvider.overrideWith((ref, id) => Stream.value(null)),
             likedEpisodeProvider.overrideWith((ref, id) => Stream.value(null)),
             castStateProvider.overrideWith(_FakeCast.new),
+            isOfflineProvider.overrideWithValue(false),
+            youtubeAccountProvider.overrideWith(
+              () => _FakeYoutubeAccount(signedIn),
+            ),
+            if (repo != null) musicRepositoryProvider.overrideWithValue(repo),
           ],
           child: MaterialApp(
             locale: const Locale('en'),
@@ -374,4 +418,182 @@ void main() {
     expect(find.byIcon(LucideIcons.skipForward), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('signed-out shelf and mobile mini player hide YTM like button', (
+    tester,
+  ) async {
+    await pumpShelf(tester, size: const Size(1400, 900), signedIn: false);
+    expect(find.byKey(const Key('player-ytm-like-button')), findsNothing);
+
+    await pumpShelf(tester, size: const Size(360, 640), signedIn: false);
+    expect(find.byKey(const Key('player-ytm-like-button')), findsNothing);
+  });
+
+  testWidgets(
+    'signed-in wide and tablet shelves show YTM like left of local heart and call rateSong',
+    (tester) async {
+      final repo = _FakeRepo();
+      final richSong = MediaItem(
+        id: 'vid1',
+        title: 'Above Water with a Very Long Title That Should Ellipsize',
+        artist: 'Jah Lil',
+        album: 'A long album name that must not push the heart away',
+        extras: const {
+          'artistId': 'art1',
+          'albumId': 'alb1',
+          'isExplicit': true,
+          'isVideo': true,
+        },
+      );
+
+      await pumpShelf(
+        tester,
+        size: const Size(1400, 900),
+        item: richSong,
+        signedIn: true,
+        repo: repo,
+      );
+      await tester.pumpAndSettle();
+
+      final ytmFinder = find.byKey(const Key('player-ytm-like-button'));
+      final heartFinder = find.byIcon(Icons.favorite_border);
+      expect(ytmFinder, findsOneWidget);
+      expect(heartFinder, findsOneWidget);
+
+      final titleRect = tester.getRect(
+        find.text('Above Water with a Very Long Title That Should Ellipsize'),
+      );
+      final ytmRect = tester.getRect(ytmFinder);
+      final heartRect = tester.getRect(heartFinder);
+      expect(ytmRect.left, greaterThan(titleRect.right));
+      expect(ytmRect.left, lessThan(heartRect.left));
+      expect((ytmRect.center.dy - titleRect.center.dy).abs(), lessThan(12));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(ytmFinder);
+      await tester.pumpAndSettle();
+      expect(repo.rateCalls, contains('vid1:like'));
+
+      await pumpShelf(
+        tester,
+        size: const Size(640, 800),
+        item: richSong,
+        signedIn: true,
+        repo: repo,
+      );
+      await tester.pumpAndSettle();
+      expect(ytmFinder, findsOneWidget);
+      expect(heartFinder, findsOneWidget);
+      expect(
+        tester.getRect(ytmFinder).left,
+        lessThan(tester.getRect(heartFinder).left),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'signed-in mobile mini player shows YTM like left of local heart without overflow and calls rateSong',
+    (tester) async {
+      final repo = _FakeRepo();
+      final richSong = MediaItem(
+        id: 'vid1',
+        title: 'Above Water with a Very Long Mobile Title',
+        artist: 'Jah Lil featuring Another Long Artist Name',
+        extras: const {'isExplicit': true, 'isVideo': true},
+      );
+      _seed = PlayerState(
+        currentSong: richSong,
+        isPlaying: true,
+        position: const Duration(seconds: 30),
+        duration: const Duration(minutes: 3),
+      );
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(360, 640)),
+          child: ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              playerStateProvider.overrideWith(_FakePlayer.new),
+              likedSongProvider.overrideWith((ref, id) => Stream.value(null)),
+              likedEpisodeProvider.overrideWith(
+                (ref, id) => Stream.value(null),
+              ),
+              isOfflineProvider.overrideWithValue(false),
+              youtubeAccountProvider.overrideWith(
+                () => _FakeYoutubeAccount(true),
+              ),
+              musicRepositoryProvider.overrideWithValue(repo),
+            ],
+            child: const MaterialApp(
+              locale: Locale('en'),
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: PlayerSheetMobile()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final ytmFinder = find.byKey(const Key('player-ytm-like-button'));
+      final heartFinder = find.byIcon(Icons.favorite_border);
+      expect(ytmFinder, findsOneWidget);
+      expect(heartFinder, findsOneWidget);
+      expect(tester.getSize(find.byType(PlayerSheetMobile)).height, 60);
+      expect(
+        tester.getRect(ytmFinder).left,
+        lessThan(tester.getRect(heartFinder).left),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(ytmFinder);
+      await tester.pumpAndSettle();
+      expect(repo.rateCalls, contains('vid1:like'));
+    },
+  );
+
+  testWidgets(
+    'signed-in shelf and mobile mini player hide YTM like button for episodes',
+    (tester) async {
+      final repo = _FakeRepo();
+      final episode = MediaItem(
+        id: 'ep1',
+        title: 'Episode 12',
+        artist: 'Cool Podcast',
+        extras: const {'contentType': 'episode', 'podcastBrowseId': 'MPSP123'},
+      );
+      _seed = PlayerState(
+        currentSong: episode,
+        isPlaying: true,
+        position: const Duration(seconds: 30),
+        duration: const Duration(minutes: 30),
+      );
+
+      await pumpShelf(
+        tester,
+        size: const Size(1400, 900),
+        item: episode,
+        signedIn: true,
+        repo: repo,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('player-ytm-like-button')), findsNothing);
+
+      await pumpShelf(
+        tester,
+        size: const Size(360, 640),
+        item: episode,
+        signedIn: true,
+        repo: repo,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('player-ytm-like-button')), findsNothing);
+    },
+  );
 }

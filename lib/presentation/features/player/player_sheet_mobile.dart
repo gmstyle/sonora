@@ -12,9 +12,11 @@ import '../../../domain/models/artwork_style.dart';
 import '../../../domain/models/queue_track.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/youtube_account_provider.dart';
 import '../../shared/widgets/explicit_badge.dart';
 import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/styled_artwork.dart';
+import '../../shared/widgets/ytm_detail_action_button.dart';
 import 'full_player_content.dart';
 import 'widgets/animated_play_pause_icon.dart';
 import 'widgets/player_shared_widgets.dart';
@@ -53,6 +55,10 @@ class PlayerSheetMobile extends ConsumerWidget {
       settingsProvider.select((s) => s.reduceEffects),
     );
     final track = QueueTrack.fromMediaItem(currentSong);
+    final showYtmLike =
+        !track.isEpisode &&
+        track.videoId.isNotEmpty &&
+        ref.watch(youtubeAccountProvider).signedIn;
     final artUrl = currentSong.artUri?.toString();
     final artworkStyle = ref
         .watch(settingsProvider.select((s) => s.artworkStyle))
@@ -133,6 +139,12 @@ class PlayerSheetMobile extends ConsumerWidget {
                             ],
                           ),
                         ),
+                        if (showYtmLike)
+                          YtmPlayerLikeButton(
+                            videoId: track.videoId,
+                            iconSize: 20,
+                            style: MiniPlayerAffinityButton.compactButtonStyle,
+                          ),
                         MiniPlayerAffinityButton(
                           song: currentSong,
                           iconSize: 22,

@@ -16,6 +16,8 @@ import '../../shared/widgets/styled_artwork.dart';
 import '../../shared/widgets/video_badge.dart';
 import '../../shared/widgets/explicit_badge.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/youtube_account_provider.dart';
+import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../../core/utils/layout_breakpoints.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/player_colors.dart';
@@ -85,6 +87,10 @@ class MiniPlayerContent extends ConsumerWidget {
     final track = QueueTrack.fromMediaItem(currentSong);
     final activeView = ref.watch(playerSubViewProvider);
     final accent = cs.primary;
+    final showYtmLike =
+        !track.isEpisode &&
+        track.videoId.isNotEmpty &&
+        ref.watch(youtubeAccountProvider).signedIn;
 
     return GestureDetector(
       onHorizontalDragEnd: (details) {
@@ -116,7 +122,19 @@ class MiniPlayerContent extends ConsumerWidget {
                         ref: ref,
                       ),
                       onOpenPlayer: isSwitching ? null : onTap,
-                      like: MiniPlayerAffinityButton(song: currentSong),
+                      like: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showYtmLike)
+                            YtmPlayerLikeButton(
+                              videoId: track.videoId,
+                              iconSize: 18,
+                              style:
+                                  MiniPlayerAffinityButton.compactButtonStyle,
+                            ),
+                          MiniPlayerAffinityButton(song: currentSong),
+                        ],
+                      ),
                     ),
                   ),
                   Expanded(

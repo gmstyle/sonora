@@ -293,12 +293,14 @@ class YtmPlayerLikeButton extends ConsumerWidget {
   final String videoId;
   final double iconSize;
   final Color? idleColor;
+  final ButtonStyle? style;
 
   const YtmPlayerLikeButton({
     super.key,
     required this.videoId,
     this.iconSize = 24,
     this.idleColor,
+    this.style,
   });
 
   @override
@@ -326,6 +328,7 @@ class YtmPlayerLikeButton extends ConsumerWidget {
       onSecondaryTap: isOffline ? null : openPicker,
       child: IconButton(
         key: const Key('player-ytm-like-button'),
+        style: style,
         tooltip: isLiked ? l10n.ytmRemoveLike : l10n.ytmLikeSong,
         onPressed: isOffline
             ? null
