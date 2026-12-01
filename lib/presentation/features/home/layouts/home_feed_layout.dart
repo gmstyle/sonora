@@ -204,7 +204,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
           // MobileShell already shrinks for the IME; resizing here leaves a
           // blank band under Moment Mix when the keyboard opens.
           resizeToAvoidBottomInset: false,
-          body: AmbientBackground(child: bodyScrollView),
+          body: bodyScrollView,
         ),
       ),
     );

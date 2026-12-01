@@ -11,7 +11,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../providers/home_provider.dart';
 import '../../library/providers/library_provider.dart';
 
-import '../../../providers/settings_provider.dart';
 import '../../../shared/widgets/album_card.dart';
 import '../../../shared/widgets/release_card.dart';
 import '../../../shared/widgets/playlist_card.dart';
@@ -1951,47 +1950,6 @@ class HomeChipsBar extends ConsumerWidget implements PreferredSizeWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class AmbientBackground extends ConsumerWidget {
-  final Widget child;
-
-  const AmbientBackground({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final reduceEffects = ref.watch(
-      settingsProvider.select((s) => s.reduceEffects),
-    );
-
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              gradient: reduceEffects
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        brandSpectrumOf(context).colors.first
-                            .withValues(alpha: 0.05),
-                        scheme.surface,
-                        brandSpectrumOf(context).colors.last
-                            .withValues(alpha: 0.04),
-                      ],
-                      stops: const [0.0, 0.45, 1.0],
-                    ),
-            ),
-          ),
-        ),
-        Positioned.fill(child: child),
-      ],
     );
   }
 }
