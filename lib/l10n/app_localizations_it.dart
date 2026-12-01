@@ -3284,4 +3284,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get ytmRemovedFromPlaylist => 'Rimosso dalla playlist YT Music';
+
+  @override
+  String get aaYtmLibrarySubtitle => 'La tua libreria YouTube Music';
+
+  @override
+  String get aaYtmLikedSongsSubtitle => 'Piaciuti su YouTube Music';
 }

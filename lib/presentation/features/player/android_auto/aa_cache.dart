@@ -1,11 +1,12 @@
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/utils/ytm_ids.dart';
 import '../../../../domain/repositories/music_repository.dart';
 import '../../../providers/settings_provider.dart';
 
-/// Short-lived in-memory cache so Back navigation inside Android Auto's Home
-/// and Explore tabs does not re-fire multiple Innertube calls.
+/// Short-lived in-memory cache so Back navigation inside Android Auto's Home,
+/// Explore, and YT Music Library tabs does not re-fire multiple Innertube calls.
 class AaBrowseCache {
   final MusicRepository _musicRepo;
   final SharedPreferences? _prefs;
@@ -17,6 +18,10 @@ class AaBrowseCache {
   _TimedEntry<MoodCategoriesResult>? _moods;
   _TimedEntry<NewReleasesResult>? _newReleases;
   final Map<String, _TimedEntry<BrowseHomeResult>> _homeByParams = {};
+  final Map<String, _TimedEntry<LibraryPageResult>> _libraryPages = {};
+  _TimedEntry<List<VideoDetailed>>? _ytmLikedSongs;
+  final Map<String, bool> _ytmArtistSubscribedOverrides = {};
+  final Map<String, bool> _ytmCollectionSavedOverrides = {};
 
   AaBrowseCache({
     required this._musicRepo,
@@ -37,6 +42,44 @@ class AaBrowseCache {
     _moods = null;
     _newReleases = null;
     _homeByParams.clear();
+    _libraryPages.clear();
+    _ytmLikedSongs = null;
+    _ytmArtistSubscribedOverrides.clear();
+    _ytmCollectionSavedOverrides.clear();
+  }
+
+  void invalidateYtmLibrary({
+    Iterable<String>? browseIds,
+    bool likedSongs = false,
+  }) {
+    if (browseIds == null) {
+      _libraryPages.clear();
+    } else {
+      for (final id in browseIds) {
+        _libraryPages.remove(id);
+      }
+    }
+    if (likedSongs || browseIds == null) {
+      _ytmLikedSongs = null;
+    }
+  }
+
+  bool? ytmArtistSubscribedOverride(String channelId) =>
+      _ytmArtistSubscribedOverrides[normalizeYtmChannelId(channelId)];
+
+  void setYtmArtistSubscribedOverride(String channelId, bool subscribed) {
+    final cleanId = normalizeYtmChannelId(channelId);
+    if (cleanId.isEmpty) return;
+    _ytmArtistSubscribedOverrides[cleanId] = subscribed;
+  }
+
+  bool? ytmCollectionSavedOverride(String collectionId) =>
+      _ytmCollectionSavedOverrides[normalizeYtmPlaylistId(collectionId)];
+
+  void setYtmCollectionSavedOverride(String collectionId, bool saved) {
+    final cleanId = normalizeYtmPlaylistId(collectionId);
+    if (cleanId.isEmpty) return;
+    _ytmCollectionSavedOverrides[cleanId] = saved;
   }
 
   bool _isFresh<T>(_TimedEntry<T>? entry, String stamp) {
@@ -82,6 +125,47 @@ class AaBrowseCache {
     final value = await _musicRepo.getNewReleases();
     _newReleases = _TimedEntry(value, _now(), stamp);
     return value;
+  }
+
+  Future<LibraryPageResult> getLibraryPage(String browseId) async {
+    final stamp = _localeStamp();
+    final cached = _libraryPages[browseId];
+    if (_isFresh(cached, stamp)) return cached!.value;
+    final value = await _musicRepo.getLibraryPage(browseId: browseId);
+    _libraryPages[browseId] = _TimedEntry(value, _now(), stamp);
+    return value;
+  }
+
+  Future<List<VideoDetailed>> getYtmLikedSongs({int limit = 100}) async {
+    final stamp = _localeStamp();
+    if (_isFresh(_ytmLikedSongs, stamp)) return _ytmLikedSongs!.value;
+    List<VideoDetailed> tracks;
+    try {
+      final playlist = await _musicRepo.getPlaylist('LM', limit: limit);
+      tracks = playlist.tracks.isNotEmpty
+          ? playlist.tracks
+          : await _musicRepo.getPlaylistVideos('LM');
+    } catch (_) {
+      tracks = await _musicRepo.getPlaylistVideos('LM');
+    }
+    final capped = tracks.take(limit).toList(growable: false);
+    _ytmLikedSongs = _TimedEntry(capped, _now(), stamp);
+    return capped;
+  }
+
+  Future<bool> isYtmPodcastSaved(String browseId) async {
+    final override = ytmCollectionSavedOverride(browseId);
+    if (override != null) return override;
+    final cleanId = normalizeYtmPlaylistId(browseId);
+    if (cleanId.isEmpty) return false;
+    try {
+      final page = await getLibraryPage(feMusicLibraryPodcasts);
+      return page.items.whereType<PodcastDetailed>().any(
+        (p) => normalizeYtmPlaylistId(p.browseId) == cleanId,
+      );
+    } catch (_) {
+      return false;
+    }
   }
 }
 

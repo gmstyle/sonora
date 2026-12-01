@@ -2,23 +2,18 @@ import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/ytm_ids.dart';
+import '../features/player/audio_handler.dart';
 import '../features/playlist/providers/playlist_provider.dart';
 import '../features/ytm_library/providers/ytm_library_provider.dart';
 import '../shared/widgets/context_menu/song_full_provider.dart';
 import 'connectivity_provider.dart';
 import 'music_repository_provider.dart';
+import 'player_provider.dart';
 import 'youtube_account_provider.dart';
 
-String normalizeYtmPlaylistId(String id) {
-  if (id.startsWith('VL')) return id.substring(2);
-  if (id.startsWith('MPSP')) return id.substring(4);
-  return id;
-}
-
-String normalizeYtmChannelId(String channelId) {
-  if (channelId.startsWith('MPLA')) return channelId.substring(4);
-  return channelId;
-}
+export '../../core/utils/ytm_ids.dart'
+    show normalizeYtmPlaylistId, normalizeYtmChannelId;
 
 /// Session-scoped optimistic state and in-flight keys for YTM mutations.
 class YtmLibraryActionsState {
@@ -76,6 +71,43 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   bool get _canMutate =>
       ref.read(youtubeAccountProvider).signedIn && !ref.read(isOfflineProvider);
 
+  SonoraAudioHandler? _tryReadAudioHandler() {
+    try {
+      return ref.read(audioHandlerProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Syncs song like state changed from Android Auto without firing HTTP requests.
+  void syncExternalSongLike(String videoId, bool isLiked) {
+    if (videoId.isEmpty) return;
+    state = state.copyWith(
+      songRatings: {
+        ...state.songRatings,
+        videoId: isLiked ? LikeStatus.like : LikeStatus.indifferent,
+      },
+    );
+  }
+
+  /// Syncs artist subscription state changed from Android Auto.
+  void syncExternalArtistSubscription(String channelId, bool subscribed) {
+    final cleanId = normalizeYtmChannelId(channelId);
+    if (cleanId.isEmpty) return;
+    state = state.copyWith(
+      artistSubscriptions: {...state.artistSubscriptions, cleanId: subscribed},
+    );
+  }
+
+  /// Syncs album/playlist/podcast saved state changed from Android Auto.
+  void syncExternalCollectionSaved(String collectionId, bool saved) {
+    final cleanId = normalizeYtmPlaylistId(collectionId);
+    if (cleanId.isEmpty) return;
+    state = state.copyWith(
+      savedCollections: {...state.savedCollections, cleanId: saved},
+    );
+  }
+
   void _addPending(String key) {
     state = state.copyWith(pendingKeys: {...state.pendingKeys, key});
   }
@@ -104,6 +136,10 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       _refreshLibraryFeed();
       _invalidatePlaylist('LM');
       ref.invalidate(songFullProvider(videoId));
+      _tryReadAudioHandler()?.notifyYtmSongLikeChanged(
+        videoId,
+        status == LikeStatus.like,
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.rateSong failed: $e\n$st');
@@ -141,6 +177,15 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref.read(musicRepositoryProvider).ratePlaylist(cleanId, status);
       _refreshLibraryFeed();
       ref.invalidate(playlistProvider(cleanId));
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        collectionId: cleanId,
+        isSaved: nextSaved,
+        browseIds: const [
+          feMusicLikedAlbums,
+          feMusicLikedPlaylists,
+          feMusicLibraryPodcasts,
+        ],
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.rateCollection failed: $e\n$st');
@@ -180,6 +225,11 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
           .read(musicRepositoryProvider)
           .setArtistSubscription(cleanId, subscribed: subscribed);
       _refreshLibraryFeed();
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        artistId: cleanId,
+        isSubscribed: subscribed,
+        browseIds: const [feMusicLibrarySubscriptions],
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.setArtistSubscription failed: $e\n$st');
@@ -222,6 +272,10 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       for (final vid in videoIds) {
         ref.invalidate(ytmPlaylistTargetsProvider(vid));
       }
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+        playlistId: createdId.isNotEmpty ? createdId : null,
+      );
       return createdId;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.createPlaylist failed: $e\n$st');
@@ -264,6 +318,10 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       for (final vid in videoIds) {
         ref.invalidate(ytmPlaylistTargetsProvider(vid));
       }
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+        playlistId: cleanId,
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.addVideosToPlaylist failed: $e\n$st');
@@ -298,6 +356,10 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       if (videoId != null && videoId.isNotEmpty) {
         ref.invalidate(ytmPlaylistTargetsProvider(videoId));
       }
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+        playlistId: cleanId,
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.removeVideoFromPlaylist failed: $e\n$st');
@@ -322,6 +384,10 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
           .renameYtmPlaylist(cleanId, trimmed);
       _refreshLibraryFeed();
       _invalidatePlaylist(cleanId, includeVideos: false);
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+        playlistId: cleanId,
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.renamePlaylist failed: $e\n$st');
@@ -343,6 +409,9 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref.read(musicRepositoryProvider).deleteYtmPlaylist(cleanId);
       _refreshLibraryFeed();
       ref.invalidate(playlistProvider(cleanId));
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.deletePlaylist failed: $e\n$st');

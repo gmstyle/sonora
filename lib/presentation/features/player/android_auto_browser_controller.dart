@@ -20,6 +20,8 @@ import 'android_auto/aa_library_builder.dart';
 import 'android_auto/aa_media_id.dart';
 import 'android_auto/aa_playback_dispatcher.dart';
 import 'android_auto/aa_search_controller.dart';
+import 'android_auto/aa_ytm_library_builder.dart';
+import 'ytm_like_controller.dart';
 
 /// Facade for Android Auto browse tree, text/voice search, and play-from-media-id.
 ///
@@ -28,6 +30,7 @@ import 'android_auto/aa_search_controller.dart';
 class AndroidAutoBrowserController {
   final Connectivity _connectivity;
   final bool Function() _isForcedOffline;
+  final Future<bool> Function() _isYtmSignedIn;
   final MediaItem? Function() _currentMediaItem;
   final Future<void> Function() _awaitReady;
 
@@ -35,9 +38,12 @@ class AndroidAutoBrowserController {
   late final AaDownloadsBuilder _downloadsBuilder;
   late final AaHomeBuilder _homeBuilder;
   late final AaLibraryBuilder _libraryBuilder;
+  late final AaYtmLibraryBuilder _ytmLibraryBuilder;
   late final AaExploreBuilder _exploreBuilder;
   late final AaSearchController _searchController;
   late final AaPlaybackDispatcher _dispatcher;
+
+  static Future<bool> _neverSignedIn() async => false;
 
   AndroidAutoBrowserController({
     required MusicRepository musicRepo,
@@ -45,6 +51,8 @@ class AndroidAutoBrowserController {
     required PlayVideoIdUseCase playVideoIdUseCase,
     required this._connectivity,
     bool Function()? isForcedOffline,
+    Future<bool> Function()? isYtmSignedIn,
+    void Function(YtmMutationEvent)? onYtmMutation,
     SharedPreferences? prefs,
     AskStorageRepository? askStorageRepo,
     LlmCompletionRepository? llmCompletionRepo,
@@ -60,7 +68,8 @@ class AndroidAutoBrowserController {
     playNow,
     Future<void> Function()? resumePlayback,
     Duration cacheTtl = const Duration(minutes: 3),
-  }) : _isForcedOffline = isForcedOffline ?? (() => false) {
+  }) : _isForcedOffline = isForcedOffline ?? (() => false),
+       _isYtmSignedIn = isYtmSignedIn ?? _neverSignedIn {
     _cache = AaBrowseCache(musicRepo: musicRepo, prefs: prefs, ttl: cacheTtl);
     _downloadsBuilder = AaDownloadsBuilder(libraryRepo);
     _homeBuilder = AaHomeBuilder(
@@ -74,7 +83,9 @@ class AndroidAutoBrowserController {
       musicRepo: musicRepo,
       prefs: prefs,
       homeBuilder: _homeBuilder,
+      cache: _cache,
     );
+    _ytmLibraryBuilder = AaYtmLibraryBuilder(cache: _cache);
     _exploreBuilder = AaExploreBuilder(
       musicRepo: musicRepo,
       libraryRepo: libraryRepo,
@@ -98,13 +109,35 @@ class AndroidAutoBrowserController {
       libraryBuilder: _libraryBuilder,
       downloadsBuilder: _downloadsBuilder,
       askStorageRepo: askStorageRepo,
+      cache: _cache,
+      isYtmSignedIn: _isYtmSignedIn,
+      isOffline: _isOffline,
+      onYtmMutation: onYtmMutation,
       playNow: playNow,
       playFromSearch: (q, extras) => playFromSearch(q, extras),
     );
   }
 
-  /// Invalidates cached Explore / Home Innertube responses (e.g. account/locale change).
+  /// Invalidates cached Explore / Home / YT Music Innertube responses.
   void invalidateCache() => _cache.clear();
+
+  void invalidateYtmLibrary({
+    Iterable<String>? browseIds,
+    bool likedSongs = false,
+  }) {
+    _cache.invalidateYtmLibrary(browseIds: browseIds, likedSongs: likedSongs);
+  }
+
+  void setYtmArtistSubscribedOverride(String channelId, bool subscribed) =>
+      _cache.setYtmArtistSubscribedOverride(channelId, subscribed);
+
+  void setYtmCollectionSavedOverride(String collectionId, bool saved) =>
+      _cache.setYtmCollectionSavedOverride(collectionId, saved);
+
+  Future<bool> _canUseYtm([bool? knownOffline]) async {
+    if (knownOffline ?? await _isOffline()) return false;
+    return await _isYtmSignedIn();
+  }
 
   /// Pure helper for the EXTRA_RECENT browse root (0 or 1 playable item).
   @visibleForTesting
@@ -140,9 +173,11 @@ class AndroidAutoBrowserController {
           (isRoot &&
               options?['android.service.media.extra.SUGGESTED'] == true)) {
         await _awaitReady();
+        final offline = await _isOffline();
         return await _homeBuilder.buildSuggested(
-          isOffline: await _isOffline(),
+          isOffline: offline,
           l10n: l10n,
+          isYtmSignedIn: await _canUseYtm(offline),
         );
       }
 
@@ -155,7 +190,28 @@ class AndroidAutoBrowserController {
             l10n: l10n,
           );
         case AaMediaId.library:
-          return _libraryBuilder.buildLibraryRoot(l10n);
+          return _libraryBuilder.buildLibraryRoot(
+            l10n,
+            showYtmLibrary: await _canUseYtm(),
+          );
+        case AaMediaId.ytmLibrary:
+          if (!await _canUseYtm()) return const [];
+          return _ytmLibraryBuilder.buildYtmLibraryRoot(l10n);
+        case AaMediaId.ytmLikedSongs:
+          if (!await _canUseYtm()) return const [];
+          return await _ytmLibraryBuilder.buildYtmLikedSongsChildren(l10n);
+        case AaMediaId.ytmPlaylists:
+          if (!await _canUseYtm()) return const [];
+          return await _ytmLibraryBuilder.buildYtmPlaylistsChildren();
+        case AaMediaId.ytmAlbums:
+          if (!await _canUseYtm()) return const [];
+          return await _ytmLibraryBuilder.buildYtmAlbumsChildren();
+        case AaMediaId.ytmArtists:
+          if (!await _canUseYtm()) return const [];
+          return await _ytmLibraryBuilder.buildYtmArtistsChildren();
+        case AaMediaId.ytmPodcasts:
+          if (!await _canUseYtm()) return const [];
+          return await _ytmLibraryBuilder.buildYtmPodcastsChildren();
         case AaMediaId.explore:
           return await _exploreBuilder.buildExplore(
             isOffline: await _isOffline(),
@@ -209,24 +265,28 @@ class AndroidAutoBrowserController {
             return await _libraryBuilder.buildRemotePlaylistChildren(
               parentMediaId,
               l10n,
+              showYtmActions: await _canUseYtm(),
             );
           }
           if (parentMediaId.startsWith(AaMediaId.artistPrefix)) {
             return await _libraryBuilder.buildArtistChildren(
               parentMediaId,
               l10n,
+              showYtmActions: await _canUseYtm(),
             );
           }
           if (parentMediaId.startsWith(AaMediaId.albumPrefix)) {
             return await _libraryBuilder.buildAlbumChildren(
               parentMediaId,
               l10n,
+              showYtmActions: await _canUseYtm(),
             );
           }
           if (parentMediaId.startsWith(AaMediaId.podcastPrefix)) {
             return await _libraryBuilder.buildPodcastChildren(
               parentMediaId,
               l10n,
+              showYtmActions: await _canUseYtm(),
             );
           }
           if (parentMediaId.startsWith(AaMediaId.mixPrefix)) {

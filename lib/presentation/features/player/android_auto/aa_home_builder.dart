@@ -94,12 +94,31 @@ class AaHomeBuilder {
   Future<List<MediaItem>> buildSuggested({
     required bool isOffline,
     required AppLocalizations l10n,
+    bool isYtmSignedIn = false,
   }) async {
     final items = <MediaItem>[];
 
     final recent = await _libraryRepo.getRecentHistory(limit: 1);
     if (recent.isNotEmpty) {
       items.add(AaContentMapper.historyToMediaItem(recent.first, index: 0));
+    }
+
+    if (!isOffline && isYtmSignedIn) {
+      items.add(
+        MediaItem(
+          id: AaMediaId.action(
+            AaMediaId.actShuffle,
+            AaMediaId.ctxYtmLikedSongs,
+            'LM',
+          ),
+          title: '${l10n.ytmLibraryTitle} · ${l10n.favorites}',
+          artUri: AaContentStyles.drawableUri('cover_ytm_library'),
+          playable: true,
+          extras: AaContentStyles.styleExtras(
+            playable: AaContentStyles.styleList,
+          ),
+        ),
+      );
     }
 
     if (!isOffline && _askStorageRepo != null) {

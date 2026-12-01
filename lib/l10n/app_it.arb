@@ -1250,5 +1250,7 @@
   "ytmPlaylistRenamed": "Playlist YT Music rinominata",
   "ytmPlaylistDeleted": "Playlist YT Music eliminata",
   "ytmAddedToPlaylist": "Aggiunto alla playlist YT Music",
-  "ytmRemovedFromPlaylist": "Rimosso dalla playlist YT Music"
+  "ytmRemovedFromPlaylist": "Rimosso dalla playlist YT Music",
+  "aaYtmLibrarySubtitle": "La tua libreria YouTube Music",
+  "aaYtmLikedSongsSubtitle": "Piaciuti su YouTube Music"
 }

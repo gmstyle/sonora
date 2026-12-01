@@ -10,7 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/library_models.dart';
 import '../../domain/models/queue_track.dart';
 import '../../core/utils/playable_tracks.dart';
+import '../features/artist/providers/artist_provider.dart';
 import '../features/player/audio_handler.dart';
+import '../features/playlist/providers/playlist_provider.dart';
+import '../features/ytm_library/providers/ytm_library_provider.dart';
+import '../shared/widgets/context_menu/song_full_provider.dart';
 import 'play_video_id_use_case_provider.dart';
 import 'play_album_use_case_provider.dart';
 import 'play_playlist_use_case_provider.dart';
@@ -21,6 +25,7 @@ import 'queue_use_case_provider.dart';
 import 'android_tv_provider.dart';
 import 'settings_provider.dart';
 import 'youtube_account_provider.dart';
+import 'ytm_library_notifier.dart';
 
 // Re-export for convenience so UI layers don't need to import audio_handler.
 export '../features/player/audio_handler.dart'
@@ -261,6 +266,7 @@ class PlayerNotifier extends Notifier<PlayerState> with WidgetsBindingObserver {
   StreamSubscription? _volumeSub;
   StreamSubscription? _playErrorSub;
   StreamSubscription? _restoreStatusSub;
+  StreamSubscription<YtmMutationEvent>? _ytmMutationSub;
   bool _isFetchingUpNext = false;
   int _operationVersion = 0;
   Timer? _sleepTimer;
@@ -387,6 +393,7 @@ class PlayerNotifier extends Notifier<PlayerState> with WidgetsBindingObserver {
       _volumeSub?.cancel();
       _playErrorSub?.cancel();
       _restoreStatusSub?.cancel();
+      _ytmMutationSub?.cancel();
       _sleepTimer?.cancel();
       _sleepTimerTick?.cancel();
       _playDebounceTimer?.cancel();
@@ -394,7 +401,7 @@ class PlayerNotifier extends Notifier<PlayerState> with WidgetsBindingObserver {
 
     ref.listen(youtubeAccountProvider, (prev, next) {
       if (prev?.sessionGeneration != next.sessionGeneration) {
-        _handler.invalidateBrowserCache();
+        _handler.onYtmSessionChanged();
       }
     });
 
@@ -411,6 +418,8 @@ class PlayerNotifier extends Notifier<PlayerState> with WidgetsBindingObserver {
         _applyRestoreStatus,
       );
       _applyRestoreStatus(_handler.currentRestoreStatus);
+
+      _ytmMutationSub = _handler.ytmMutations.listen(_handleYtmMutation);
 
       _positionSub = _handler.positionStream.listen((pos) {
         // Don't overwrite the static saved position while restoring.
@@ -624,12 +633,38 @@ class PlayerNotifier extends Notifier<PlayerState> with WidgetsBindingObserver {
         // immediately and skip any in-flight fetch.
         unawaited(_handler.setAutoplayEnabled(false));
       }
-      if (prev?.offlineMode != true && next.offlineMode == true) {
-        unawaited(_handler.onForcedOfflineActivated());
+      if (prev?.offlineMode != next.offlineMode) {
+        _handler.onOfflineModeSettingChanged();
+        if (next.offlineMode == true) {
+          unawaited(_handler.onForcedOfflineActivated());
+        }
       }
     });
 
     return initialState;
+  }
+
+  void _handleYtmMutation(YtmMutationEvent event) {
+    final notifier = ref.read(ytmLibraryActionsProvider.notifier);
+    ref.invalidate(ytmLibraryFeedProvider);
+    switch (event.kind) {
+      case YtmMutationKind.songLike:
+        notifier.syncExternalSongLike(event.entityId, event.isActive);
+        ref.invalidate(songFullProvider(event.entityId));
+        ref.invalidate(playlistProvider('LM'));
+        ref.invalidate(playlistVideosProvider('LM'));
+      case YtmMutationKind.artistSubscription:
+        notifier.syncExternalArtistSubscription(event.entityId, event.isActive);
+        ref.invalidate(artistProvider(event.entityId));
+      case YtmMutationKind.albumSaved:
+        notifier.syncExternalCollectionSaved(event.entityId, event.isActive);
+      case YtmMutationKind.playlistSaved:
+        notifier.syncExternalCollectionSaved(event.entityId, event.isActive);
+        ref.invalidate(playlistProvider(event.entityId));
+        ref.invalidate(playlistProvider('VL${event.entityId}'));
+      case YtmMutationKind.podcastSaved:
+        notifier.syncExternalCollectionSaved(event.entityId, event.isActive);
+    }
   }
 
   @override

@@ -18,6 +18,7 @@ import 'player_media_controls.dart';
 import 'queue_controller.dart';
 import 'skip_navigator.dart';
 import 'track_url_resolver.dart';
+import 'ytm_like_controller.dart';
 
 /// Wires [PlaybackEngine] streams and runs the track-change cascade.
 ///
@@ -68,6 +69,7 @@ class TrackTransitionCoordinator {
   final QueueRepository _queueRepo;
   final PlaybackRecoveryController Function() _recoveryController;
   final LikeController _likeController;
+  final YtmLikeController? _ytmLikeController;
   final CastPlaybackController Function() _castController;
   final TrackUrlResolver _urlResolver;
   final PlaybackVolumeController _volumeController;
@@ -95,6 +97,7 @@ class TrackTransitionCoordinator {
     required this._queueRepo,
     required this._recoveryController,
     required this._likeController,
+    this._ytmLikeController,
     required this._castController,
     required this._urlResolver,
     required this._volumeController,
@@ -240,6 +243,8 @@ class TrackTransitionCoordinator {
           isLiked: _likeController.isCurrentSongLiked,
           isEpisode: _likeController.isCurrentEpisode,
           isOffline: _isOffline(),
+          isYtmSignedIn: _ytmLikeController?.isSignedIn ?? false,
+          isYtmLiked: _ytmLikeController?.isCurrentSongLiked ?? false,
           speed: _engine.state.rate,
         ),
       ),
@@ -371,6 +376,10 @@ class TrackTransitionCoordinator {
       track.videoId,
       isEpisode: track.isEpisode,
     );
+    final ytmLikeController = _ytmLikeController;
+    if (ytmLikeController != null) {
+      unawaited(ytmLikeController.checkCurrentSongLiked(item));
+    }
     _onTrackChanged?.call(item);
     _castCurrentTrack(item, track);
   }

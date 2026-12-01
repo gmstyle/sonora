@@ -10,6 +10,12 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_platform_interface/audio_service_platform_interface.dart';
 import 'package:collection/collection.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dart_ytmusic_api/dart_ytmusic_api.dart'
+    show
+        feMusicLikedAlbums,
+        feMusicLikedPlaylists,
+        feMusicLibraryPodcasts,
+        feMusicLibrarySubscriptions;
 
 import '../../../core/utils/connectivity_utils.dart';
 import 'just_audio_playback_engine.dart';
@@ -31,6 +37,7 @@ import '../../providers/cast_provider.dart';
 import '../../../data/services/cast_service.dart';
 
 import 'android_auto/aa_l10n.dart';
+import 'android_auto/aa_media_id.dart';
 import 'android_auto_browser_controller.dart';
 import 'cast_playback_controller.dart';
 import 'equalizer_controller.dart';
@@ -48,9 +55,11 @@ import 'queue_controller.dart';
 import 'skip_navigator.dart';
 import 'track_transition_coordinator.dart';
 import 'track_url_resolver.dart';
+import 'ytm_like_controller.dart';
 
 export 'playback_restore_controller.dart' show RestoreStatus;
 export 'play_error.dart' show PlayErrorEvent, PlayErrorKind;
+export 'ytm_like_controller.dart' show YtmMutationEvent, YtmMutationKind;
 
 import '../../../domain/models/queue_section.dart';
 import '../../../domain/models/queue_track.dart';
@@ -71,6 +80,7 @@ class SonoraAudioHandler extends BaseAudioHandler {
   late final EqualizerController _equalizerController;
   late final QueueController _queueController;
   late final LikeController _likeController;
+  late final YtmLikeController _ytmLikeController;
   late final PlaybackVolumeController _volumeController;
   late final PlaybackStatePublisher _statePublisher;
   late final SkipNavigator _skipNavigator;
@@ -80,11 +90,23 @@ class SonoraAudioHandler extends BaseAudioHandler {
   late final PlaylistOpenCoordinator _playlistOpener;
   late final TrackTransitionCoordinator _transitions;
   late final HeadlessSessionCoordinator _headlessCoordinator;
+  final Future<bool> Function() _isYtmSignedIn;
 
+  final _ytmMutationsController =
+      StreamController<YtmMutationEvent>.broadcast();
   final _uiPosition = StreamController<Duration>.broadcast();
   final _uiDuration = StreamController<Duration?>.broadcast();
   final _volumeStream =
       StreamController<({double volume, bool muted})>.broadcast();
+
+  Stream<YtmMutationEvent> get ytmMutations => _ytmMutationsController.stream;
+
+  void _emitYtmMutation(YtmMutationEvent event) {
+    if (!_ytmMutationsController.isClosed) {
+      _ytmMutationsController.add(event);
+    }
+  }
+
   StreamSubscription<Duration>? _engineUiPosSub;
   StreamSubscription<Duration>? _engineUiDurSub;
   StreamSubscription<PlayErrorEvent>? _headlessPlayErrorSub;
@@ -181,7 +203,19 @@ class SonoraAudioHandler extends BaseAudioHandler {
         (results.length == 1 && results.contains(ConnectivityResult.none));
     if (disconnected == _isNetworkDisconnected) return;
     _isNetworkDisconnected = disconnected;
-    if (rebuild) _transitions.rebuildControls();
+    if (rebuild) {
+      _transitions.rebuildControls();
+      _notifyAndroidAutoParents(const [
+        AaMediaId.library,
+        AaMediaId.ytmLibrary,
+        AaMediaId.suggested,
+      ]);
+      if (!disconnected) {
+        unawaited(
+          _ytmLikeController.checkCurrentSongLiked(mediaItem.valueOrNull),
+        );
+      }
+    }
   }
 
   /// Called when Settings offline mode turns on mid-session.
@@ -310,6 +344,8 @@ class SonoraAudioHandler extends BaseAudioHandler {
 
   Stream<PlayErrorEvent> get onPlayError => _recoveryController.onPlayError;
 
+  static Future<bool> _neverSignedIn() async => false;
+
   SonoraAudioHandler({
     required MusicRepository musicRepo,
     required LibraryRepository libraryRepo,
@@ -318,14 +354,30 @@ class SonoraAudioHandler extends BaseAudioHandler {
     required this._prefs,
     required this._queueRepo,
     this._proxyServer,
+    Future<bool> Function()? isYtmSignedIn,
     AskStorageRepository? askStorageRepo,
     LlmCompletionRepository? llmCompletionRepo,
-  }) : _playVideoIdUseCase = playVideoIdUseCase {
+  }) : _playVideoIdUseCase = playVideoIdUseCase,
+       _isYtmSignedIn = isYtmSignedIn ?? _neverSignedIn {
     _startRadioUseCase = StartRadioUseCase(musicRepo, playVideoIdUseCase);
 
     _likeController = LikeController(
       libraryRepo: libraryRepo,
       onLikeChanged: () => _transitions.rebuildControls(),
+    );
+
+    _ytmLikeController = YtmLikeController(
+      musicRepo: musicRepo,
+      isYtmSignedIn: _isYtmSignedIn,
+      isOffline: _isOfflineEffective,
+      onStateChanged: () => _transitions.rebuildControls(),
+      onMutation: _emitYtmMutation,
+      onNotifyChildrenChanged: (parentId) {
+        if (parentId == AaMediaId.ytmLikedSongs) {
+          _browserController.invalidateYtmLibrary(likedSongs: true);
+        }
+        _notifyAndroidAutoParents([parentId]);
+      },
     );
 
     _equalizerController = EqualizerController(
@@ -357,6 +409,8 @@ class SonoraAudioHandler extends BaseAudioHandler {
       playVideoIdUseCase: playVideoIdUseCase,
       connectivity: _sharedConnectivity,
       isForcedOffline: () => _prefs.getBool(kOfflineModeKey) ?? false,
+      isYtmSignedIn: _isYtmSignedIn,
+      onYtmMutation: _emitYtmMutation,
       prefs: _prefs,
       askStorageRepo: askStorageRepo,
       llmCompletionRepo: llmCompletionRepo,
@@ -408,6 +462,8 @@ class SonoraAudioHandler extends BaseAudioHandler {
       isResolving: () => _queueController.isResolvingItem,
       savedPosition: () => _restoreController.savedPosition,
       isLiked: () => _likeController.isCurrentSongLiked,
+      isYtmSignedIn: () => _ytmLikeController.isSignedIn,
+      isYtmLiked: () => _ytmLikeController.isCurrentSongLiked,
       isCurrentEpisode: () => _likeController.isCurrentEpisode,
       isOffline: _isOfflineEffective,
       onBecameReady: () => _recoveryController.resetRetryCount(),
@@ -562,6 +618,7 @@ class SonoraAudioHandler extends BaseAudioHandler {
       queueRepo: _queueRepo,
       recoveryController: () => _recoveryController,
       likeController: _likeController,
+      ytmLikeController: _ytmLikeController,
       castController: () => _castController,
       urlResolver: _urlResolver,
       volumeController: _volumeController,
@@ -588,6 +645,7 @@ class SonoraAudioHandler extends BaseAudioHandler {
     );
 
     unawaited(_initConnectivityTracking());
+    unawaited(_ytmLikeController.refreshSessionState(mediaItem.valueOrNull));
     unawaited(JustAudioPlaybackEngine.configureSession());
     unawaited(_castController.listenForAudioInterruptions());
     _transitions.setupListeners();
@@ -824,17 +882,22 @@ class SonoraAudioHandler extends BaseAudioHandler {
     _statePublisher.updatePlaybackState();
   }
 
-  void _notifyAndroidAutoResumption() {
+  void _notifyAndroidAutoResumption() =>
+      _notifyAndroidAutoParents(const ['recent']);
+
+  void _notifyAndroidAutoParents(Iterable<String> parentIds) {
     if (!isAndroid) return;
-    unawaited(
-      AudioServicePlatform.instance
-          .notifyChildrenChanged(
-            const NotifyChildrenChangedRequest(parentMediaId: 'recent'),
-          )
-          .catchError((Object e) {
-            dev.log('[AA] notifyChildrenChanged(recent) failed: $e');
-          }),
-    );
+    for (final parentId in parentIds.toSet()) {
+      unawaited(
+        AudioServicePlatform.instance
+            .notifyChildrenChanged(
+              NotifyChildrenChangedRequest(parentMediaId: parentId),
+            )
+            .catchError((Object e) {
+              dev.log('[AA] notifyChildrenChanged($parentId) failed: $e');
+            }),
+      );
+    }
   }
 
   @override
@@ -1140,6 +1203,72 @@ class SonoraAudioHandler extends BaseAudioHandler {
 
   void invalidateBrowserCache() => _browserController.invalidateCache();
 
+  void onYtmSessionChanged() {
+    _browserController.invalidateCache();
+    unawaited(_ytmLikeController.refreshSessionState(mediaItem.valueOrNull));
+    _notifyAndroidAutoParents(const [
+      AaMediaId.library,
+      AaMediaId.ytmLibrary,
+      AaMediaId.ytmLikedSongs,
+      AaMediaId.ytmPlaylists,
+      AaMediaId.ytmAlbums,
+      AaMediaId.ytmArtists,
+      AaMediaId.ytmPodcasts,
+      AaMediaId.suggested,
+    ]);
+  }
+
+  void onOfflineModeSettingChanged() {
+    _transitions.rebuildControls();
+    if (!_isOfflineEffective()) {
+      unawaited(
+        _ytmLikeController.checkCurrentSongLiked(mediaItem.valueOrNull),
+      );
+    }
+    _notifyAndroidAutoParents(const [
+      AaMediaId.library,
+      AaMediaId.ytmLibrary,
+      AaMediaId.suggested,
+    ]);
+  }
+
+  void notifyYtmSongLikeChanged(String videoId, bool isLiked) {
+    _ytmLikeController.applyExternalLike(videoId, isLiked);
+    _browserController.invalidateYtmLibrary(likedSongs: true);
+    _notifyAndroidAutoParents(const [AaMediaId.ytmLikedSongs]);
+  }
+
+  void notifyYtmCollectionChanged({
+    Iterable<String>? browseIds,
+    String? playlistId,
+    String? collectionId,
+    bool? isSaved,
+    String? artistId,
+    bool? isSubscribed,
+  }) {
+    if (collectionId != null && isSaved != null) {
+      _browserController.setYtmCollectionSavedOverride(collectionId, isSaved);
+    }
+    if (artistId != null && isSubscribed != null) {
+      _browserController.setYtmArtistSubscribedOverride(artistId, isSubscribed);
+    }
+    _browserController.invalidateYtmLibrary(browseIds: browseIds);
+    final parents = <String>[
+      if (playlistId != null && playlistId.isNotEmpty)
+        AaMediaId.remotePlaylist(playlistId),
+      if (artistId != null) AaMediaId.artist(artistId),
+      if (browseIds == null || browseIds.contains(feMusicLikedPlaylists))
+        AaMediaId.ytmPlaylists,
+      if (browseIds == null || browseIds.contains(feMusicLikedAlbums))
+        AaMediaId.ytmAlbums,
+      if (browseIds == null || browseIds.contains(feMusicLibrarySubscriptions))
+        AaMediaId.ytmArtists,
+      if (browseIds == null || browseIds.contains(feMusicLibraryPodcasts))
+        AaMediaId.ytmPodcasts,
+    ];
+    _notifyAndroidAutoParents(parents);
+  }
+
   Future<void> ensureUpNextPrefetch() =>
       _headlessCoordinator.maybePrefetchUpNext(mediaItem.valueOrNull);
 
@@ -1323,6 +1452,7 @@ class SonoraAudioHandler extends BaseAudioHandler {
     unawaited(_uiPosition.close());
     unawaited(_uiDuration.close());
     unawaited(_volumeStream.close());
+    unawaited(_ytmMutationsController.close());
     _engine.dispose();
   }
 
@@ -1450,6 +1580,10 @@ class SonoraAudioHandler extends BaseAudioHandler {
 
       case PlayerMediaControls.actionLike:
         await _toggleCurrentLike();
+        break;
+
+      case PlayerMediaControls.actionYtmLike:
+        await _ytmLikeController.toggleCurrentSongLike(mediaItem.valueOrNull);
         break;
 
       case PlayerMediaControls.actionStartRadio:

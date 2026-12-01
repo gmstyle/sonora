@@ -58,6 +58,14 @@ abstract final class AaMediaId {
   static const String history = '__history__';
   static const String mixes = '__mixes__';
 
+  // YouTube Music library folders
+  static const String ytmLibrary = '__ytm_library__';
+  static const String ytmLikedSongs = '__ytm_liked_songs__';
+  static const String ytmPlaylists = '__ytm_playlists__';
+  static const String ytmAlbums = '__ytm_albums__';
+  static const String ytmArtists = '__ytm_artists__';
+  static const String ytmPodcasts = '__ytm_podcasts__';
+
   // Explore folders
   static const String newReleases = '__new_releases__';
   static const String charts = '__charts__';
@@ -98,11 +106,13 @@ abstract final class AaMediaId {
   static const String ctxAskMix = 'ask_mix';
   static const String ctxHomeSection = 'home_section';
   static const String ctxDrop = 'drop';
+  static const String ctxYtmLikedSongs = 'ytm_liked_songs';
 
   // Action kinds
   static const String actPlay = 'play';
   static const String actShuffle = 'shuffle';
   static const String actAffinity = 'affinity';
+  static const String actYtmAffinity = 'ytm_affinity';
   static const String actRadio = 'radio';
   static const String actPulseDrop = 'pulse_drop';
 

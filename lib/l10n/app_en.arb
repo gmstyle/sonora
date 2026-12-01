@@ -1436,5 +1436,7 @@
   "ytmPlaylistRenamed": "YT Music playlist renamed",
   "ytmPlaylistDeleted": "YT Music playlist deleted",
   "ytmAddedToPlaylist": "Added to YT Music playlist",
-  "ytmRemovedFromPlaylist": "Removed from YT Music playlist"
+  "ytmRemovedFromPlaylist": "Removed from YT Music playlist",
+  "aaYtmLibrarySubtitle": "Your YouTube Music library",
+  "aaYtmLikedSongsSubtitle": "Liked on YouTube Music"
 }

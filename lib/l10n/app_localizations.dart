@@ -5744,6 +5744,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed from YT Music playlist'**
   String get ytmRemovedFromPlaylist;
+
+  /// No description provided for @aaYtmLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your YouTube Music library'**
+  String get aaYtmLibrarySubtitle;
+
+  /// No description provided for @aaYtmLikedSongsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked on YouTube Music'**
+  String get aaYtmLikedSongsSubtitle;
 }
 
 class _AppLocalizationsDelegate

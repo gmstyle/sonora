@@ -641,13 +641,13 @@ Since Echo devices often don't support open casting protocols reliably, Sonora p
 
 ### 6.6 Android Auto Browse Engine & Modular Builders (`android_auto_browser_controller.dart`, `android_auto/`)
 
-`AndroidAutoBrowserController` is a thin facade delegating to modular builders and controllers under `lib/presentation/features/player/android_auto/` (`AaMediaId`, `AaContentStyles`, `AaL10n`, `AaBrowseCache`, `AaContentMapper`, `AaHomeBuilder`, `AaLibraryBuilder`, `AaExploreBuilder`, `AaDownloadsBuilder`, `AaSearchController`, `AaPlaybackDispatcher`). It does not depend on `SonoraAudioHandler`; the facade injects queue/item/playback callbacks and exposes `getChildren`, `getItem`, `playFromMediaId`, `search`, `playFromSearch`, `invalidateCache`, and `resumptionChildrenFor`.
+`AndroidAutoBrowserController` is a thin facade delegating to modular builders and controllers under `lib/presentation/features/player/android_auto/` (`AaMediaId`, `AaContentStyles`, `AaL10n`, `AaBrowseCache`, `AaContentMapper`, `AaHomeBuilder`, `AaLibraryBuilder`, `AaYtmLibraryBuilder`, `AaExploreBuilder`, `AaDownloadsBuilder`, `AaSearchController`, `AaPlaybackDispatcher`). It does not depend on `SonoraAudioHandler`; the facade injects queue/item/playback/YTM-session callbacks and exposes `getChildren`, `getItem`, `playFromMediaId`, `search`, `playFromSearch`, `invalidateCache`, `invalidateYtmLibrary`, and `resumptionChildrenFor`.
 
 **Root & Browse Architecture:**
 Four fixed root tabs with vector icons (`ic_aa_home`, `ic_aa_library`, `ic_aa_explore`, `ic_aa_downloads`), grouped `Home` subsections via `EXTRA_CONTENT_STYLE_GROUP_TITLE_HINT`, `EXTRA_SUGGESTED` support, and TTL + `SharedPreferences`-backed cold-cache persistence (`AaBrowseCache`):
 
 - **Home (`__home__`)**: Adapts cleanly to online vs offline. Online: in-progress podcasts, listening history, persisted Sonora Pulse Drops & Ask Mixes (`__drops__`), quick driving moods (`__drive_moods__`), personalized / YTMusic home shelves. Offline: downloads summary, local playlists, followed artists, and history.
-- **Library (`__library__`)**: Favorites, playlists (local + liked), followed artists (Top songs, Albums, Singles, Artist Radio, Follow), liked albums, Podcasts (`__podcasts__`) + Saved Episodes (`__saved_episodes__`), History, and Smart Mixes + Ask/Pulse Drops (`__mixes__`).
+- **Library (`__library__`)**: When signed in to YouTube Music and online, **YT Music (`__ytm_library__`)** appears at the top with 5 driving-safe sub-sections (Liked Songs `LM`, Playlists, Albums, Artists, Podcasts); followed by local Favorites, playlists (local + liked), followed artists (Top songs, Albums, Singles, Artist Radio, Follow), liked albums, Podcasts (`__podcasts__`) + Saved Episodes (`__saved_episodes__`), History, and Smart Mixes + Ask/Pulse Drops (`__mixes__`).
 - **Explore (`__explore__`)**: Charts (`__charts__` → Videos, Daily, Weekly, Genres, Languages, Top Artists), Moods & Genres (`__moods__`), and explicit offline state card when offline.
 - **Downloads (`__downloads__`)**: Grouped using shared `buildDownloadGroups` logic (Downloaded Albums, Playlists, Podcasts, Singles, plus All Downloads).
 
@@ -930,6 +930,7 @@ extension StringX on String {
 │   ├── Moods for your drive (__drive_moods__)  (Energy / Focus / Chill / Workout)
 │   └── Personalized / YTMusic home shelves (online) OR Offline fallback (Downloads, Playlists, Artists)
 ├── Library               (__library__)         [root tab 2/4]
+│   ├── YT Music          (__ytm_library__)     (signed-in & online only: Liked Songs LM, Playlists, Albums, Artists, Podcasts)
 │   ├── Favorites         (__favorites__)        (Play All + Shuffle + track list)
 │   ├── Playlists         (__playlists__)        (local & liked, Play/Shuffle/Like actions)
 │   ├── Artists           (__artists__)          (followed artists → Play/Radio/Shuffle/Follow + Top songs/Albums/Singles)
@@ -959,10 +960,11 @@ Now Playing actions are built adaptively in `PlayerMediaControls.build`:
 
 | Action | ID | Function |
 |---|---|---|
-| Shuffle | `action_shuffle` | Toggle shuffle mode |
-| Repeat | `action_repeat` | Cycle repeat (none → all → one) |
-| Like | `action_like` | Toggle liked song |
-| Start Radio | `action_start_radio` | Start dynamic radio from current track (hidden offline) |
+| Like (Local) | `actionLike` (`like`) | Toggle local liked song (Coolwalk slot 1) |
+| Like on YT Music | `actionYtmLike` (`ytm_like`) | Toggle remote `rateSong` using custom YT Music icon (`ic_ytm_outline` / `ic_ytm_filled`; signed-in & online only, Coolwalk slot 2) |
+| Shuffle | `actionShuffle` (`shuffle`) | Toggle shuffle mode |
+| Repeat | `actionRepeat` (`repeat`) | Cycle repeat (none → all → one) |
+| Start Radio | `actionStartRadio` (`start_radio`) | Start dynamic radio from current track (hidden offline) |
 
 **Podcast Episode mode:**
 
@@ -975,11 +977,13 @@ Now Playing actions are built adaptively in `PlayerMediaControls.build`:
 
 **In-tree Entity Actions (also parsed by `AaMediaId`):**
 
-- Album: `play` / `shuffle` / `affinity` (like)
-- Artist: `play` / `shuffle` / `radio` / `affinity` (follow)
-- Playlist / Local Playlist: `play` / `shuffle` / `affinity` (like YTM playlist)
-- Podcast: `play` / `shuffle` / `affinity` (subscribe)
-- Smart Mix / History / Favorites / Downloads / Pulse Drop / Ask Mix: `play` / `shuffle`
+- Album: `play` / `shuffle` / `affinity` (local like) / `ytm_affinity` (save/remove on YTM when signed in & online)
+- Artist: `play` / `shuffle` / `radio` / `affinity` (local follow) / `ytm_affinity` (subscribe/unsubscribe on YTM when signed in & online)
+- Playlist / Local Playlist: `play` / `shuffle` / `affinity` (local like) / `ytm_affinity` (save/remove non-editable non-`LM` playlist on YTM)
+- Podcast: `play` / `shuffle` / `affinity` (local subscribe) / `ytm_affinity` (save/remove on YTM when signed in & online)
+- Smart Mix / History / Favorites / YT Music Liked Songs (`LM`) / Downloads / Pulse Drop / Ask Mix: `play` / `shuffle`
+
+All Android Auto remote YTM mutations sync bidirectionally with `YtmLibraryNotifier` / `PlayerNotifier` via `SonoraAudioHandler.ytmMutations`, `notifyYtmSongLikeChanged`, `notifyYtmCollectionChanged`, and `onYtmSessionChanged`.
 
 ### 10.3 AudioService & Manifest Config
 

@@ -18,6 +18,8 @@ class PlaybackStatePublisher {
   final bool Function() _isResolving;
   final Duration Function() _savedPosition;
   final bool Function() _isLiked;
+  final bool Function() _isYtmSignedIn;
+  final bool Function() _isYtmLiked;
   final bool Function() _isCurrentEpisode;
   final bool Function() _isOffline;
   final void Function() _onBecameReady;
@@ -39,13 +41,17 @@ class PlaybackStatePublisher {
     required this._isResolving,
     required this._savedPosition,
     required this._isLiked,
+    bool Function()? isYtmSignedIn,
+    bool Function()? isYtmLiked,
     bool Function()? isCurrentEpisode,
     bool Function()? isOffline,
     required this._onBecameReady,
     bool Function()? isCastConnected,
     bool Function()? isCastSessionPlaying,
     Duration? Function()? castPosition,
-  }) : _isCurrentEpisode = isCurrentEpisode ?? _alwaysFalse,
+  }) : _isYtmSignedIn = isYtmSignedIn ?? _alwaysFalse,
+       _isYtmLiked = isYtmLiked ?? _alwaysFalse,
+       _isCurrentEpisode = isCurrentEpisode ?? _alwaysFalse,
        _isOffline = isOffline ?? _alwaysFalse,
        _isCastConnected = isCastConnected ?? _alwaysFalse,
        _isCastSessionPlaying = isCastSessionPlaying ?? _alwaysFalse,
@@ -175,6 +181,8 @@ class PlaybackStatePublisher {
       isLiked: _isLiked(),
       isEpisode: _isCurrentEpisode(),
       isOffline: _isOffline(),
+      isYtmSignedIn: _isYtmSignedIn(),
+      isYtmLiked: _isYtmLiked(),
       speed: _engine.state.rate,
     );
     if (clearError) {
@@ -270,6 +278,8 @@ class PlaybackStatePublisher {
           isLiked: _isLiked(),
           isEpisode: _isCurrentEpisode(),
           isOffline: _isOffline(),
+          isYtmSignedIn: _isYtmSignedIn(),
+          isYtmLiked: _isYtmLiked(),
           speed: _engine.state.rate,
         ),
       ),

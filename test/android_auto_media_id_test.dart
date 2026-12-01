@@ -51,6 +51,32 @@ void main() {
       expect(parsed.targetId, 'MPSP:special/id?foo=bar');
     });
 
+    test('round-trips ytm_affinity and ctxYtmLikedSongs contextual tracks', () {
+      final actionId = AaMediaId.action(
+        AaMediaId.actYtmAffinity,
+        AaMediaId.ctxArtist,
+        'UC_artist_1',
+      );
+      final parsedAction = AaMediaId.tryParseAction(actionId);
+      expect(parsedAction, isNotNull);
+      expect(parsedAction!.action, AaMediaId.actYtmAffinity);
+      expect(parsedAction.targetKind, AaMediaId.ctxArtist);
+      expect(parsedAction.targetId, 'UC_artist_1');
+
+      final playId = AaMediaId.playTrack(
+        contextKind: AaMediaId.ctxYtmLikedSongs,
+        contextId: 'LM',
+        index: 3,
+        videoId: 'dQw4w9WgXcQ',
+      );
+      final parsedPlay = AaMediaId.tryParsePlayTrack(playId);
+      expect(parsedPlay, isNotNull);
+      expect(parsedPlay!.contextKind, AaMediaId.ctxYtmLikedSongs);
+      expect(parsedPlay.contextId, 'LM');
+      expect(parsedPlay.index, 3);
+      expect(parsedPlay.videoId, 'dQw4w9WgXcQ');
+    });
+
     test('returns null on malformed action IDs', () {
       expect(AaMediaId.tryParseAction('__action__:onlyone'), isNull);
       expect(AaMediaId.tryParseAction('__action__:a:b'), isNull);

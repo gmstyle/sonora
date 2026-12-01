@@ -4,6 +4,7 @@ import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 
 import '../../../../core/utils/artists_utils.dart';
 import '../../../../core/utils/playable_tracks.dart';
+import '../../../../core/utils/ytm_ids.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../domain/models/queue_track.dart';
 import '../../../../domain/repositories/ask_storage_repository.dart';
@@ -16,6 +17,8 @@ import '../../../../domain/usecases/player/play_podcast_use_case.dart';
 import '../../../../domain/usecases/player/play_smart_mix_use_case.dart';
 import '../../../../domain/usecases/player/play_video_id_use_case.dart';
 import '../../../../domain/usecases/player/start_radio_use_case.dart';
+import '../ytm_like_controller.dart';
+import 'aa_cache.dart';
 import 'aa_content_mapper.dart';
 import 'aa_downloads_builder.dart';
 import 'aa_home_builder.dart';
@@ -38,6 +41,10 @@ class AaPlaybackDispatcher {
   final AaLibraryBuilder _libraryBuilder;
   final AaDownloadsBuilder _downloadsBuilder;
   final AskStorageRepository? _askStorageRepo;
+  final AaBrowseCache? _cache;
+  final Future<bool> Function()? _isYtmSignedIn;
+  final Future<bool> Function()? _isOffline;
+  final void Function(YtmMutationEvent)? _onYtmMutation;
   final Future<void> Function(
     List<MediaItem> items, {
     int initialIndex,
@@ -57,6 +64,10 @@ class AaPlaybackDispatcher {
     required this._libraryBuilder,
     required this._downloadsBuilder,
     this._askStorageRepo,
+    this._cache,
+    this._isYtmSignedIn,
+    this._isOffline,
+    this._onYtmMutation,
     required this._playNow,
     required this._playFromSearch,
   }) : _musicRepo = musicRepo,
@@ -134,24 +145,11 @@ class AaPlaybackDispatcher {
 
       case AaMediaId.ctxPlaylist:
         final rawVideos = await _musicRepo.getPlaylistVideos(target.contextId);
-        if (aborted()) return;
-        final videos = playableVideos(rawVideos)
-            .take(100)
-            .toList(growable: false);
-        if (videos.isEmpty) return;
-        final idx = _resolveIndex(videos, (e) => e.videoId, target);
-        var leadIndex = idx;
-        final items = await _playPlaylistUseCase.execute(
-          videos,
-          playIndex: idx,
-          onResolvedLeadIndex: (i) => leadIndex = i,
-        );
-        if (aborted() || items.isEmpty) return;
-        await _playNow(
-          items,
-          initialIndex: leadIndex.clamp(0, items.length - 1),
-          shouldAbort: aborted,
-        );
+        await _playVideoList(rawVideos, target, aborted);
+
+      case AaMediaId.ctxYtmLikedSongs:
+        final rawVideos = await _fetchYtmLikedSongs();
+        await _playVideoList(rawVideos, target, aborted);
 
       case AaMediaId.ctxLocalPlaylist:
         final pid = int.tryParse(target.contextId);
@@ -348,9 +346,43 @@ class AaPlaybackDispatcher {
     }
   }
 
+  Future<void> _playVideoList(
+    List<VideoDetailed> rawVideos,
+    AaPlayTarget target,
+    bool Function() aborted,
+  ) async {
+    if (aborted()) return;
+    final videos = playableVideos(rawVideos).take(100).toList(growable: false);
+    if (videos.isEmpty) return;
+    final idx = _resolveIndex(videos, (e) => e.videoId, target);
+    var leadIndex = idx;
+    final items = await _playPlaylistUseCase.execute(
+      videos,
+      playIndex: idx,
+      onResolvedLeadIndex: (i) => leadIndex = i,
+    );
+    if (aborted() || items.isEmpty) return;
+    await _playNow(
+      items,
+      initialIndex: leadIndex.clamp(0, items.length - 1),
+      shouldAbort: aborted,
+    );
+  }
+
+  Future<List<VideoDetailed>> _fetchYtmLikedSongs() async {
+    final cache = _cache;
+    if (cache != null) return cache.getYtmLikedSongs(limit: 100);
+    return _musicRepo.getPlaylistVideos('LM');
+  }
+
   Future<void> _handleAction(AaActionTarget action) async {
     if (action.action == AaMediaId.actAffinity) {
       await _handleAffinity(action.targetKind, action.targetId);
+      return;
+    }
+
+    if (action.action == AaMediaId.actYtmAffinity) {
+      await _handleYtmAffinity(action.targetKind, action.targetId);
       return;
     }
 
@@ -380,6 +412,18 @@ class AaPlaybackDispatcher {
       case AaMediaId.ctxPlaylist:
         final videos = await _musicRepo.getPlaylistVideos(action.targetId);
         if (aborted()) return;
+        final list = shuffle
+            ? (List<VideoDetailed>.from(videos)..shuffle())
+            : videos;
+        final items = await _playPlaylistUseCase.execute(list);
+        if (aborted() || items.isEmpty) return;
+        await _playNow(items, shouldAbort: aborted);
+
+      case AaMediaId.ctxYtmLikedSongs:
+        final videos = playableVideos(await _fetchYtmLikedSongs())
+            .take(100)
+            .toList(growable: false);
+        if (aborted() || videos.isEmpty) return;
         final list = shuffle
             ? (List<VideoDetailed>.from(videos)..shuffle())
             : videos;
@@ -657,6 +701,107 @@ class AaPlaybackDispatcher {
         _notifyChanged(AaMediaId.remotePlaylist(targetId));
         _notifyChanged(AaMediaId.playlists);
     }
+  }
+
+  Future<void> _handleYtmAffinity(String targetKind, String targetId) async {
+    if (await (_isOffline?.call() ?? Future.value(false))) return;
+    if (!(await (_isYtmSignedIn?.call() ?? Future.value(false)))) return;
+
+    switch (targetKind) {
+      case AaMediaId.ctxArtist:
+        final artist = await _musicRepo.getArtist(targetId);
+        final current =
+            _cache?.ytmArtistSubscribedOverride(targetId) ??
+            artist.isSubscribed ??
+            false;
+        final next = !current;
+        await _musicRepo.setArtistSubscription(
+          normalizeYtmChannelId(targetId),
+          subscribed: next,
+        );
+        _cache?.setYtmArtistSubscribedOverride(targetId, next);
+        _cache?.invalidateYtmLibrary(browseIds: [feMusicLibrarySubscriptions]);
+        _notifyChanged(AaMediaId.artist(targetId));
+        _notifyChanged(AaMediaId.ytmArtists);
+        _onYtmMutation?.call(
+          YtmMutationEvent(
+            kind: YtmMutationKind.artistSubscription,
+            entityId: targetId,
+            isActive: next,
+          ),
+        );
+
+      case AaMediaId.ctxAlbum:
+        final albumId = await _musicRepo.resolveAlbumId(targetId);
+        final album = await _musicRepo.getAlbum(albumId);
+        final playlistId = album.playlistId;
+        if (playlistId.isEmpty) return;
+        final current =
+            _cache?.ytmCollectionSavedOverride(playlistId) ??
+            album.isSaved ??
+            false;
+        await _toggleYtmCollection(
+          collectionId: playlistId,
+          currentSaved: current,
+          browseId: feMusicLikedAlbums,
+          detailParentId: AaMediaId.album(albumId),
+          folderParentId: AaMediaId.ytmAlbums,
+          kind: YtmMutationKind.albumSaved,
+        );
+
+      case AaMediaId.ctxPlaylist:
+        if (isYtmLikedSongsPlaylistId(targetId)) return;
+        final playlist = await _musicRepo.getPlaylist(targetId, limit: 1);
+        if (playlist.isEditable) return;
+        final current =
+            _cache?.ytmCollectionSavedOverride(targetId) ??
+            playlist.isSaved ??
+            false;
+        await _toggleYtmCollection(
+          collectionId: targetId,
+          currentSaved: current,
+          browseId: feMusicLikedPlaylists,
+          detailParentId: AaMediaId.remotePlaylist(targetId),
+          folderParentId: AaMediaId.ytmPlaylists,
+          kind: YtmMutationKind.playlistSaved,
+        );
+
+      case AaMediaId.ctxPodcast:
+        final current =
+            await (_cache?.isYtmPodcastSaved(targetId) ?? Future.value(false));
+        await _toggleYtmCollection(
+          collectionId: targetId,
+          currentSaved: current,
+          browseId: feMusicLibraryPodcasts,
+          detailParentId: AaMediaId.podcast(targetId),
+          folderParentId: AaMediaId.ytmPodcasts,
+          kind: YtmMutationKind.podcastSaved,
+        );
+    }
+  }
+
+  Future<void> _toggleYtmCollection({
+    required String collectionId,
+    required bool currentSaved,
+    required String browseId,
+    required String detailParentId,
+    required String folderParentId,
+    required YtmMutationKind kind,
+  }) async {
+    final cleanId = normalizeYtmPlaylistId(collectionId);
+    if (cleanId.isEmpty) return;
+    final next = !currentSaved;
+    await _musicRepo.ratePlaylist(
+      cleanId,
+      next ? LikeStatus.like : LikeStatus.indifferent,
+    );
+    _cache?.setYtmCollectionSavedOverride(cleanId, next);
+    _cache?.invalidateYtmLibrary(browseIds: [browseId]);
+    _notifyChanged(detailParentId);
+    _notifyChanged(folderParentId);
+    _onYtmMutation?.call(
+      YtmMutationEvent(kind: kind, entityId: cleanId, isActive: next),
+    );
   }
 
   Future<void> _handlePulseDrop(String dropId) async {

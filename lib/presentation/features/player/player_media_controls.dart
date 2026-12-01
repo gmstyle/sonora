@@ -10,6 +10,7 @@ class PlayerMediaControls {
   static const String actionShuffle = 'shuffle';
   static const String actionRepeat = 'repeat';
   static const String actionLike = 'like';
+  static const String actionYtmLike = 'ytm_like';
   static const String actionStartRadio = 'start_radio';
   static const String actionRewind10 = 'rewind_10';
   static const String actionForward30 = 'forward_30';
@@ -46,6 +47,8 @@ class PlayerMediaControls {
     required bool isLiked,
     bool isEpisode = false,
     bool isOffline = false,
+    bool isYtmSignedIn = false,
+    bool isYtmLiked = false,
     double speed = 1.0,
     AppLocalizations? l10n,
   }) {
@@ -99,6 +102,21 @@ class PlayerMediaControls {
     return [
       ...base,
       MediaControl.custom(
+        androidIcon: isLiked
+            ? 'drawable/ic_favorite'
+            : 'drawable/ic_favorite_border',
+        label: isLiked ? tr.aaUnlike : tr.aaLike,
+        name: actionLike,
+      ),
+      if (isYtmSignedIn && !isOffline)
+        MediaControl.custom(
+          androidIcon: isYtmLiked
+              ? 'drawable/ic_ytm_filled'
+              : 'drawable/ic_ytm_outline',
+          label: isYtmLiked ? tr.ytmRemoveLike : tr.ytmLikeSong,
+          name: actionYtmLike,
+        ),
+      MediaControl.custom(
         androidIcon: shuffleIcon,
         label: current.shuffleMode == AudioServiceShuffleMode.all
             ? tr.aaShuffleOn
@@ -114,13 +132,6 @@ class PlayerMediaControls {
           _ => tr.repeatOff,
         },
         name: actionRepeat,
-      ),
-      MediaControl.custom(
-        androidIcon: isLiked
-            ? 'drawable/ic_favorite'
-            : 'drawable/ic_favorite_border',
-        label: isLiked ? tr.aaUnlike : tr.aaLike,
-        name: actionLike,
       ),
       if (!isOffline)
         MediaControl.custom(

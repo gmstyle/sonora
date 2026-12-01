@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:app_links/app_links.dart';
 import 'package:audio_service/audio_service.dart';
+import 'package:dart_ytmusic_api/dart_ytmusic_api.dart' as ytm;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -218,6 +219,7 @@ Future<void> main() async {
     prefs: prefs,
     queueRepo: queueRepo,
     proxyServer: proxyServer,
+    isYtmSignedIn: () => ytm.isSignedIn(ytmusicDs.client.cookieJar),
     askStorageRepo: askStorageRepo,
     llmCompletionRepo: llmCompletionRepo,
   );

@@ -4,11 +4,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/utils/artists_utils.dart';
 import '../../../../core/utils/playable_tracks.dart';
+import '../../../../core/utils/ytm_ids.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../domain/models/queue_track.dart';
 import '../../../../domain/repositories/library_repository.dart';
 import '../../../../domain/repositories/music_repository.dart';
 import '../../../../l10n/app_localizations.dart';
+import 'aa_cache.dart';
 import 'aa_content_mapper.dart';
 import 'aa_content_styles.dart';
 import 'aa_home_builder.dart';
@@ -21,6 +23,7 @@ class AaLibraryBuilder {
   final MusicRepository _musicRepo;
   final SharedPreferences? _prefs;
   final AaHomeBuilder _homeBuilder;
+  final AaBrowseCache? _cache;
 
   static const String _kSortTypeKey = 'librarySortType';
 
@@ -29,7 +32,25 @@ class AaLibraryBuilder {
     required this._musicRepo,
     required this._prefs,
     required this._homeBuilder,
+    this._cache,
   });
+
+  MediaItem _ytmAffinityItem({
+    required String kind,
+    required String targetId,
+    required String title,
+    required bool active,
+  }) {
+    return MediaItem(
+      id: AaMediaId.action(AaMediaId.actYtmAffinity, kind, targetId),
+      title: title,
+      artUri: AaContentStyles.drawableUri(
+        active ? 'ic_ytm_filled' : 'ic_ytm_outline',
+      ),
+      playable: true,
+      extras: AaContentStyles.styleExtras(playable: AaContentStyles.styleList),
+    );
+  }
 
   int get _sortIndex => _prefs?.getInt(_kSortTypeKey) ?? 2;
 
@@ -57,8 +78,23 @@ class AaLibraryBuilder {
     return list;
   }
 
-  List<MediaItem> buildLibraryRoot(AppLocalizations l10n) {
+  List<MediaItem> buildLibraryRoot(
+    AppLocalizations l10n, {
+    bool showYtmLibrary = false,
+  }) {
     return [
+      if (showYtmLibrary)
+        MediaItem(
+          id: AaMediaId.ytmLibrary,
+          title: l10n.ytmLibraryTitle,
+          displaySubtitle: l10n.aaYtmLibrarySubtitle,
+          artUri: AaContentStyles.drawableUri('cover_ytm_library'),
+          playable: false,
+          extras: AaContentStyles.styleExtras(
+            browsable: AaContentStyles.styleGrid,
+            playable: AaContentStyles.styleList,
+          ),
+        ),
       MediaItem(
         id: AaMediaId.favorites,
         title: l10n.favorites,
@@ -366,13 +402,19 @@ class AaLibraryBuilder {
 
   Future<List<MediaItem>> buildArtistChildren(
     String parentMediaId,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    bool showYtmActions = false,
+  }) async {
     final artistId = parentMediaId.substring(AaMediaId.artistPrefix.length);
     final (artistInfo, followed) = await (
       _musicRepo.getArtist(artistId),
       _libraryRepo.getFollowedArtist(artistId),
     ).wait;
+
+    final ytmSubscribed =
+        _cache?.ytmArtistSubscribedOverride(artistId) ??
+        artistInfo.isSubscribed ??
+        false;
 
     final items = <MediaItem>[
       MediaItem(
@@ -419,6 +461,15 @@ class AaLibraryBuilder {
           playable: AaContentStyles.styleList,
         ),
       ),
+      if (showYtmActions)
+        _ytmAffinityItem(
+          kind: AaMediaId.ctxArtist,
+          targetId: artistId,
+          title: ytmSubscribed
+              ? l10n.ytmUnsubscribeArtist
+              : l10n.ytmSubscribeArtist,
+          active: ytmSubscribed,
+        ),
     ];
 
     final songs = playableSongs(artistInfo.topSongs);
@@ -590,12 +641,16 @@ class AaLibraryBuilder {
 
   Future<List<MediaItem>> buildPodcastChildren(
     String parentMediaId,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    bool showYtmActions = false,
+  }) async {
     final browseId = parentMediaId.substring(AaMediaId.podcastPrefix.length);
-    final (podcast, liked) = await (
+    final (podcast, liked, ytmSaved) = await (
       _musicRepo.getPodcast(browseId, limit: 100),
       _libraryRepo.getLikedPodcast(browseId),
+      showYtmActions && _cache != null
+          ? _cache.isYtmPodcastSaved(browseId)
+          : Future.value(false),
     ).wait;
 
     final items = <MediaItem>[
@@ -636,6 +691,13 @@ class AaLibraryBuilder {
           playable: AaContentStyles.styleList,
         ),
       ),
+      if (showYtmActions)
+        _ytmAffinityItem(
+          kind: AaMediaId.ctxPodcast,
+          targetId: browseId,
+          title: ytmSaved ? l10n.ytmRemovePodcast : l10n.ytmSavePodcast,
+          active: ytmSaved,
+        ),
     ];
 
     final authorName = podcast.author?.name ?? podcast.name;
@@ -684,14 +746,20 @@ class AaLibraryBuilder {
 
   Future<List<MediaItem>> buildAlbumChildren(
     String parentMediaId,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    bool showYtmActions = false,
+  }) async {
     final rawId = parentMediaId.substring(AaMediaId.albumPrefix.length);
     final albumId = await _musicRepo.resolveAlbumId(rawId);
     final (album, liked) = await (
       _musicRepo.getAlbum(albumId),
       _libraryRepo.getLikedAlbum(albumId),
     ).wait;
+
+    final ytmSaved =
+        _cache?.ytmCollectionSavedOverride(album.playlistId) ??
+        album.isSaved ??
+        false;
 
     final items = <MediaItem>[
       MediaItem(
@@ -727,6 +795,13 @@ class AaLibraryBuilder {
           playable: AaContentStyles.styleList,
         ),
       ),
+      if (showYtmActions && album.playlistId.isNotEmpty)
+        _ytmAffinityItem(
+          kind: AaMediaId.ctxAlbum,
+          targetId: albumId,
+          title: ytmSaved ? l10n.ytmRemoveAlbum : l10n.ytmSaveAlbum,
+          active: ytmSaved,
+        ),
     ];
 
     final songs = playableSongs(album.songs).take(100).toList(growable: false);
@@ -771,15 +846,39 @@ class AaLibraryBuilder {
 
   Future<List<MediaItem>> buildRemotePlaylistChildren(
     String parentMediaId,
-    AppLocalizations l10n,
-  ) async {
+    AppLocalizations l10n, {
+    bool showYtmActions = false,
+  }) async {
     final playlistId = parentMediaId.substring(
       AaMediaId.remotePlaylistPrefix.length,
     );
-    final (videos, liked) = await (
-      _musicRepo.getPlaylistVideos(playlistId),
-      _libraryRepo.getLikedPlaylist(playlistId),
-    ).wait;
+    PlaylistFull? playlistMeta;
+    List<VideoDetailed> videos;
+    final likedFuture = _libraryRepo.getLikedPlaylist(playlistId);
+    if (showYtmActions && !isYtmLikedSongsPlaylistId(playlistId)) {
+      try {
+        playlistMeta = await _musicRepo.getPlaylist(playlistId, limit: 100);
+        videos = playlistMeta.tracks.isNotEmpty
+            ? playlistMeta.tracks
+            : await _musicRepo.getPlaylistVideos(playlistId);
+      } catch (_) {
+        videos = await _musicRepo.getPlaylistVideos(playlistId);
+      }
+    } else {
+      videos = await _musicRepo.getPlaylistVideos(playlistId);
+    }
+    final liked = await likedFuture;
+
+    final canShowYtmSave =
+        showYtmActions &&
+        !isYtmLikedSongsPlaylistId(playlistId) &&
+        playlistMeta != null &&
+        !playlistMeta.isEditable;
+    final ytmSaved = canShowYtmSave
+        ? (_cache?.ytmCollectionSavedOverride(playlistId) ??
+              playlistMeta.isSaved ??
+              false)
+        : false;
 
     final items = <MediaItem>[
       MediaItem(
@@ -823,6 +922,13 @@ class AaLibraryBuilder {
           playable: AaContentStyles.styleList,
         ),
       ),
+      if (canShowYtmSave)
+        _ytmAffinityItem(
+          kind: AaMediaId.ctxPlaylist,
+          targetId: playlistId,
+          title: ytmSaved ? l10n.ytmRemovePlaylist : l10n.ytmSavePlaylist,
+          active: ytmSaved,
+        ),
     ];
 
     final playable = playableVideos(videos).take(100).toList(growable: false);
