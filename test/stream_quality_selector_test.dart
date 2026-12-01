@@ -146,5 +146,37 @@ void main() {
       expect(selector.select(manifest, quality: MediaQuality.mid).tag, 250);
       expect(selector.select(manifest, quality: MediaQuality.low).tag, 249);
     });
+
+    test('skips sabrAudio when allowSabr is false', () {
+      final manifestWithMuxed = StreamManifest([
+        sabrAudio(251, 160000),
+        muxed(
+          18,
+          96000,
+          VideoQuality.medium360,
+          const VideoResolution(640, 360),
+        ),
+      ]);
+      expect(
+        selector
+            .select(
+              manifestWithMuxed,
+              quality: MediaQuality.high,
+              allowSabr: false,
+            )
+            .tag,
+        18,
+      );
+
+      final sabrOnlyManifest = StreamManifest([sabrAudio(251, 160000)]);
+      expect(
+        () => selector.select(
+          sabrOnlyManifest,
+          quality: MediaQuality.high,
+          allowSabr: false,
+        ),
+        throwsStateError,
+      );
+    });
   });
 }

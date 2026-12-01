@@ -345,6 +345,10 @@ Future<void> _shutdownLinuxForRestart({
   }
 
   await runStep('audio', handler.stop);
+  await runStep('tray', () {
+    _trayService?.dispose();
+    _trayService = null;
+  });
   await runStep('proxy', proxyServer.stop);
   await runStep('streams', streamDs.dispose);
   await runStep(

@@ -3,6 +3,7 @@ import 'dart:developer' as dev;
 import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'playback_engine.dart';
@@ -149,6 +150,51 @@ class JustAudioPlaybackEngine implements PlaybackEngine {
   Stream<String> get errorStream =>
       _player.errorStream.map((e) => e.message ?? 'Player error ${e.code}');
 
+  /// Upper bound for Linux `mpv` source loading when `just_audio_media_kit`
+  /// stalls without emitting either ready or an error event.
+  @visibleForTesting
+  static const Duration linuxOpenTimeout = Duration(seconds: 45);
+
+  /// Races [loadFuture] against [errorStream] and [timeout].
+  ///
+  /// `just_audio_media_kit`'s `MediaKitPlayer.load()` never completes its
+  /// internal `_loadCompleter` when `mpv` emits an error while opening a
+  /// source. Racing against `errorStream` lets [open] fail immediately instead
+  /// of hanging forever (and absorbs any late interruption error from
+  /// [loadFuture] once the race has settled).
+  @visibleForTesting
+  static Future<void> awaitLoadOrError({
+    required Future<Object?> loadFuture,
+    required Stream<Object> errorStream,
+    required Duration timeout,
+  }) async {
+    final completer = Completer<void>();
+    final errorSub = errorStream.listen((error) {
+      if (!completer.isCompleted) {
+        completer.completeError(error);
+      }
+    });
+    // Attach a completion handler up front so a subsequent interruption of
+    // loadFuture (e.g. PlayerInterruptedException) never leaks unhandled.
+    unawaited(
+      loadFuture.then(
+        (_) {
+          if (!completer.isCompleted) completer.complete();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!completer.isCompleted) {
+            completer.completeError(error, stackTrace);
+          }
+        },
+      ),
+    );
+    try {
+      await completer.future.timeout(timeout);
+    } finally {
+      await errorSub.cancel();
+    }
+  }
+
   @override
   Future<void> open(
     List<EngineMedia> medias, {
@@ -162,12 +208,21 @@ class JustAudioPlaybackEngine implements PlaybackEngine {
       return;
     }
     final clamped = index.clamp(0, medias.length - 1);
-    await _player.setAudioSources(
+    final loadFuture = _player.setAudioSources(
       medias.map(toSource).toList(),
       initialIndex: clamped,
       initialPosition: position,
       preload: true,
     );
+    if (Platform.isLinux) {
+      await awaitLoadOrError(
+        loadFuture: loadFuture,
+        errorStream: _player.errorStream,
+        timeout: linuxOpenTimeout,
+      );
+    } else {
+      await loadFuture;
+    }
     if (play) {
       // just_audio's play() Future completes only on pause/stop/track end,
       // not when playback has started. Awaiting it here froze cold restore

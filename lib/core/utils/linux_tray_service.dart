@@ -52,6 +52,119 @@ class LinuxTrayCallbacks {
   });
 }
 
+class _RetiredMenuEntry<TMenu> {
+  final TMenu menu;
+  final Timer timer;
+
+  _RetiredMenuEntry(this.menu, this.timer);
+}
+
+/// Coordinates debounced tray menu rebuilds, monotonic radio-group epochs,
+/// delayed disposal of replaced menus, and safe teardown ordering.
+///
+/// `cnativeapi`'s Linux SNI/dbusmenu implementation keeps raw `GtkWidget*`
+/// pointers in `dbusmenu_items_` across `SetContextMenu` until the host calls
+/// `GetLayout(0)`, and keeps raw `GSList*` pointers in a global `s_group_map_`
+/// keyed by radio group ID. Retiring replaced menus after a grace period and
+/// assigning unique radio-group IDs per rebuild prevents use-after-free crashes.
+@visibleForTesting
+class TrayMenuLifecycle<TMenu> {
+  final TMenu? Function(int radioGroupEpoch) buildMenu;
+  final void Function(TMenu menu) attachMenu;
+  final void Function(TMenu menu) disposeMenu;
+  final void Function() disposeIcon;
+  final Duration rebuildDebounce;
+  final Duration retirementGrace;
+
+  TMenu? _activeMenu;
+  final List<_RetiredMenuEntry<TMenu>> _retired = [];
+  Timer? _debounceTimer;
+  int _radioGroupEpoch = 0;
+  bool _disposed = false;
+
+  TrayMenuLifecycle({
+    required this.buildMenu,
+    required this.attachMenu,
+    required this.disposeMenu,
+    required this.disposeIcon,
+    this.rebuildDebounce = const Duration(milliseconds: 150),
+    this.retirementGrace = const Duration(seconds: 10),
+  });
+
+  TMenu? get activeMenu => _activeMenu;
+  int get retiredCount => _retired.length;
+  int get radioGroupEpoch => _radioGroupEpoch;
+  bool get isDisposed => _disposed;
+
+  bool isActive(TMenu menu) => identical(_activeMenu, menu);
+
+  void rebuildNow() {
+    if (_disposed) return;
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+
+    final epoch = ++_radioGroupEpoch;
+    final next = buildMenu(epoch);
+    if (next == null) return;
+
+    attachMenu(next);
+    final previous = _activeMenu;
+    _activeMenu = next;
+    if (previous != null) {
+      _retire(previous);
+    }
+  }
+
+  void scheduleRebuild() {
+    if (_disposed) return;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(rebuildDebounce, () {
+      _debounceTimer = null;
+      rebuildNow();
+    });
+  }
+
+  void _retire(TMenu previous) {
+    late final _RetiredMenuEntry<TMenu> entry;
+    final timer = Timer(retirementGrace, () {
+      _retired.remove(entry);
+      if (!_disposed) {
+        disposeMenu(previous);
+      }
+    });
+    entry = _RetiredMenuEntry(previous, timer);
+    _retired.add(entry);
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+
+    for (final entry in _retired) {
+      entry.timer.cancel();
+    }
+
+    // Unregister the SNI/D-Bus icon first while GTK menu widgets are still
+    // valid, then destroy active and retired GTK menus.
+    disposeIcon();
+
+    final active = _activeMenu;
+    _activeMenu = null;
+    if (active != null) {
+      disposeMenu(active);
+    }
+
+    final retiredMenus = [for (final entry in _retired) entry.menu];
+    _retired.clear();
+    for (final menu in retiredMenus) {
+      disposeMenu(menu);
+    }
+  }
+}
+
 class LinuxTrayService {
   static LinuxTrayService? _instance;
   static SonoraAudioHandler? _audioHandler;
@@ -120,7 +233,7 @@ class LinuxTrayService {
   LinuxTrayCallbacks _callbacks = const LinuxTrayCallbacks();
 
   TrayIcon? _icon;
-  Menu? _menu;
+  TrayMenuLifecycle<Menu>? _lifecycle;
 
   Future<void> init() async {
     _instance = this;
@@ -130,6 +243,15 @@ class LinuxTrayService {
       return;
     }
     _icon = icon;
+    _lifecycle = TrayMenuLifecycle<Menu>(
+      buildMenu: _buildMenu,
+      attachMenu: icon.setContextMenu,
+      disposeMenu: (menu) => menu.dispose(),
+      disposeIcon: () {
+        _icon?.dispose();
+        _icon = null;
+      },
+    );
 
     final image = Image.fromFile(_trayIconPath());
     if (image == null) {
@@ -147,7 +269,7 @@ class LinuxTrayService {
     icon.addListener((event) {
       if (event is TrayIconClickedEvent) _showWindow();
     });
-    _rebuildMenu();
+    _lifecycle!.rebuildNow();
     icon.setVisible(true);
   }
 
@@ -175,7 +297,7 @@ class LinuxTrayService {
     if (snapshot == _snapshot && labels == _labels) return;
     _snapshot = snapshot;
     _labels = labels;
-    _rebuildMenu();
+    _lifecycle?.scheduleRebuild();
     _icon?.setTooltip(buildLinuxTrayTooltip(_snapshot, _labels));
   }
 
@@ -183,7 +305,7 @@ class LinuxTrayService {
   void setWindowVisible(bool visible) {
     if (_snapshot.isWindowVisible == visible) return;
     _snapshot = _snapshot.copyWith(isWindowVisible: visible);
-    _rebuildMenu();
+    _lifecycle?.scheduleRebuild();
   }
 
   /// Legacy convenience update for callers that only track basic playback state.
@@ -206,30 +328,37 @@ class LinuxTrayService {
     updateSnapshot(next, _labels);
   }
 
-  void _rebuildMenu() {
-    final icon = _icon;
-    if (icon == null) return;
-
+  Menu? _buildMenu(int radioGroupEpoch) {
     final menu = Menu.create();
     if (menu == null) {
       debugPrint('Linux tray: Menu.create failed');
-      return;
+      return null;
     }
 
     final spec = buildLinuxTrayMenuSpec(_snapshot, _labels);
-    _populateMenu(menu, spec);
-
-    icon.setContextMenu(menu);
-    final previous = _menu;
-    _menu = menu;
-    previous?.dispose();
+    _populateMenu(menu, menu, spec, radioGroupEpoch: radioGroupEpoch);
+    return menu;
   }
 
-  void _populateMenu(Menu menu, List<LinuxTrayMenuEntry> entries) {
+  void _populateMenu(
+    Menu rootMenu,
+    Menu targetMenu,
+    List<LinuxTrayMenuEntry> entries, {
+    required int radioGroupEpoch,
+  }) {
+    void bindClick(MenuItem item, LinuxTrayAction action) {
+      item.addListener((event) {
+        if (event is MenuItemClickedEvent &&
+            (_lifecycle?.isActive(rootMenu) ?? false)) {
+          unawaited(_dispatchAction(action));
+        }
+      });
+    }
+
     for (final entry in entries) {
       switch (entry.kind) {
         case LinuxTrayMenuItemKind.separator:
-          menu.addSeparator();
+          targetMenu.addSeparator();
         case LinuxTrayMenuItemKind.normal:
           final item = MenuItem.createWithLabelAndType(
             entry.label,
@@ -238,14 +367,9 @@ class LinuxTrayService {
           if (item == null) continue;
           item.isEnabled = entry.enabled;
           if (entry.enabled && entry.action != null) {
-            final action = entry.action!;
-            item.addListener((event) {
-              if (event is MenuItemClickedEvent) {
-                unawaited(_dispatchAction(action));
-              }
-            });
+            bindClick(item, entry.action!);
           }
-          menu.addItem(item);
+          targetMenu.addItem(item);
         case LinuxTrayMenuItemKind.checkbox:
           final item = MenuItem.createWithLabelAndType(
             entry.label,
@@ -257,14 +381,9 @@ class LinuxTrayService {
               ? MenuItemState.checked
               : MenuItemState.unchecked;
           if (entry.enabled && entry.action != null) {
-            final action = entry.action!;
-            item.addListener((event) {
-              if (event is MenuItemClickedEvent) {
-                unawaited(_dispatchAction(action));
-              }
-            });
+            bindClick(item, entry.action!);
           }
-          menu.addItem(item);
+          targetMenu.addItem(item);
         case LinuxTrayMenuItemKind.radio:
           final item = MenuItem.createWithLabelAndType(
             entry.label,
@@ -273,20 +392,18 @@ class LinuxTrayService {
           if (item == null) continue;
           item.isEnabled = entry.enabled;
           if (entry.radioGroup != null) {
-            item.radioGroup = entry.radioGroup!;
+            // cnativeapi stores GTK radio group GSList* pointers in a static
+            // global map keyed by integer ID; offset by epoch so rebuilt menus
+            // never reuse a freed GSList* from a retired menu.
+            item.radioGroup = radioGroupEpoch * 1000 + entry.radioGroup!;
           }
           item.state = entry.checked
               ? MenuItemState.checked
               : MenuItemState.unchecked;
           if (entry.enabled && entry.action != null) {
-            final action = entry.action!;
-            item.addListener((event) {
-              if (event is MenuItemClickedEvent) {
-                unawaited(_dispatchAction(action));
-              }
-            });
+            bindClick(item, entry.action!);
           }
-          menu.addItem(item);
+          targetMenu.addItem(item);
         case LinuxTrayMenuItemKind.submenu:
           final submenu = Menu.create();
           final item = MenuItem.createWithLabelAndType(
@@ -296,10 +413,15 @@ class LinuxTrayService {
           if (submenu == null || item == null) continue;
           item.isEnabled = entry.enabled;
           if (entry.children.isNotEmpty) {
-            _populateMenu(submenu, entry.children);
+            _populateMenu(
+              rootMenu,
+              submenu,
+              entry.children,
+              radioGroupEpoch: radioGroupEpoch,
+            );
             item.submenu = submenu;
           }
-          menu.addItem(item);
+          targetMenu.addItem(item);
       }
     }
   }
@@ -408,6 +530,7 @@ class LinuxTrayService {
         debugPrint('Linux tray quit hook failed: $e');
       }
     }
+    dispose();
     await LinuxSingleInstance.dispose();
     closeWindowForQuit();
   }
@@ -430,9 +553,12 @@ class LinuxTrayService {
   }
 
   void dispose() {
-    _menu?.dispose();
-    _menu = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
     _icon?.dispose();
     _icon = null;
+    if (identical(_instance, this)) {
+      _instance = null;
+    }
   }
 }

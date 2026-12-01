@@ -112,19 +112,53 @@ class StreamDatasource {
   Future<PlaybackUrlPlan> ensurePlaybackSelection(
     String videoId, {
     MediaQuality? audioQuality,
+    bool bypassCache = false,
+    bool skipWebRemix = false,
+    bool skipSabr = false,
+    bool refreshPoToken = false,
     int attempt = 1,
   }) async {
     final resolvedAudio = audioQuality ?? getDefaultAudioQuality();
     final key = playbackKey(videoId, audioQuality: resolvedAudio);
 
     final cached = _playbackCache[key];
-    if (cached != null && !cached.isStale) {
+    if (!bypassCache &&
+        cached != null &&
+        !cached.isStale &&
+        (!skipSabr || !cached.isSabr)) {
       return cached;
     }
 
     try {
-      final manifest = await _fetchManifest(videoId);
-      final selection = _selector.select(manifest, quality: resolvedAudio);
+      if (refreshPoToken &&
+          !skipWebRemix &&
+          !skipSabr &&
+          _poTokenProvider != null) {
+        try {
+          await _poTokenProvider.getPoToken(
+            client: YoutubeApiClient.webRemix,
+            videoId: VideoId(videoId),
+            forceRefresh: true,
+          );
+        } on RequestLimitExceededException {
+          _scheduler.enterCoolDown();
+          rethrow;
+        } catch (e) {
+          dev.log(
+            '[StreamDatasource] Eager PO token refresh failed for $videoId: $e',
+          );
+        }
+      }
+      final manifest = await _fetchManifest(
+        videoId,
+        skipWebRemix: skipWebRemix,
+        skipSabr: skipSabr,
+      );
+      final selection = _selector.select(
+        manifest,
+        quality: resolvedAudio,
+        allowSabr: !skipSabr,
+      );
       final primaryUrl = selection.url.toString();
       _assertAbsoluteHttpUrl(primaryUrl, 'primary');
       final plan = PlaybackUrlPlan(
@@ -146,12 +180,20 @@ class StreamDatasource {
       return ensurePlaybackSelection(
         videoId,
         audioQuality: resolvedAudio,
+        bypassCache: bypassCache,
+        skipWebRemix: skipWebRemix,
+        skipSabr: skipSabr,
+        refreshPoToken: refreshPoToken,
         attempt: attempt + 1,
       );
     }
   }
 
-  Future<StreamManifest> _fetchManifest(String videoId) {
+  Future<StreamManifest> _fetchManifest(
+    String videoId, {
+    bool skipWebRemix = false,
+    bool skipSabr = false,
+  }) {
     return _scheduler.schedule(() async {
       final signedIn = await _isSignedIn();
       final hasPoProvider = _poTokenProvider != null;
@@ -165,16 +207,18 @@ class StreamDatasource {
             })
           >[
             if (signedIn && hasPoProvider) ...[
-              (
-                clients: const [YoutubeApiClient.webRemix],
-                requireWatchPage: false,
-                label: 'webRemix',
-              ),
-              (
-                clients: const [YoutubeApiClient.visionosSabr],
-                requireWatchPage: false,
-                label: 'visionosSabr',
-              ),
+              if (!skipWebRemix && !skipSabr)
+                (
+                  clients: const [YoutubeApiClient.webRemix],
+                  requireWatchPage: false,
+                  label: 'webRemix',
+                ),
+              if (!skipSabr)
+                (
+                  clients: const [YoutubeApiClient.visionosSabr],
+                  requireWatchPage: false,
+                  label: 'visionosSabr',
+                ),
               (
                 clients: const [
                   YoutubeApiClient.visionos,
@@ -195,19 +239,21 @@ class StreamDatasource {
               ),
             ] else ...[
               (
-                clients: const [
-                  YoutubeApiClient.visionosSabr,
-                  YoutubeApiClient.visionos,
-                ],
+                clients: skipSabr
+                    ? const [YoutubeApiClient.visionos]
+                    : const [
+                        YoutubeApiClient.visionosSabr,
+                        YoutubeApiClient.visionos,
+                      ],
                 requireWatchPage: false,
-                label: 'visionosSabr+visionos',
+                label: skipSabr ? 'visionos' : 'visionosSabr+visionos',
               ),
               (
                 clients: const [YoutubeApiClient.androidVr],
                 requireWatchPage: false,
                 label: 'androidVr',
               ),
-              if (hasPoProvider)
+              if (hasPoProvider && !skipWebRemix && !skipSabr)
                 (
                   clients: const [YoutubeApiClient.webRemix],
                   requireWatchPage: false,

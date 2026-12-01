@@ -1,23 +1,152 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:http_parser/http_parser.dart';
 import 'package:sonora/data/datasources/remote/stream_datasource.dart';
 import 'package:sonora/data/services/local_audio_proxy_server.dart';
+import 'package:sonora/data/services/media_cache_service.dart';
 import 'package:sonora/domain/models/media_quality.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
+
+SabrAudioStreamInfo _makeSabrStream({
+  required String videoId,
+  required int clientNameId,
+  required int totalBytes,
+  String url = 'https://rr1.googlevideo.com/videoplayback?id=1',
+}) {
+  final bootstrap = SabrBootstrap(
+    videoId: videoId,
+    serverAbrStreamingUrl: url,
+    videoPlaybackUstreamerConfig: Uint8List.fromList([1, 2, 3]),
+    clientNameId: clientNameId,
+    clientVersion: '1.0',
+    audioFormat: const SabrFormatId(251, lastModified: 1700000),
+    discardVideoFormat: const SabrFormatId(160, lastModified: 1700000),
+    discardVideoHeight: 144,
+    durationMs: 10000,
+    contentLengthBytes: totalBytes,
+    mimeType: 'audio/webm',
+  );
+  return SabrAudioStreamInfo(
+    VideoId(videoId),
+    251,
+    Uri.parse(url),
+    StreamContainer.webM,
+    FileSize(totalBytes),
+    Bitrate(128000),
+    'opus',
+    'medium',
+    const [],
+    MediaType('audio', 'webm'),
+    null,
+    bootstrap,
+    const Duration(seconds: 10),
+  );
+}
+
+class _FakeSabrStream extends Fake implements SabrStream {
+  final Stream<SabrChunk> Function() _chunksFactory;
+
+  _FakeSabrStream(this._chunksFactory);
+
+  @override
+  Stream<SabrChunk> chunks() => _chunksFactory();
+}
 
 class MockStreamDatasource extends StreamDatasource {
   bool invalidateCalled = false;
+  int invalidatePoTokenCalls = 0;
   MediaQuality? lastAudioQuality;
+
+  final List<
+    ({bool bypassCache, bool skipWebRemix, bool skipSabr, bool refreshPoToken})
+  >
+  selectionCalls = [];
+  Future<PlaybackUrlPlan> Function(
+    String videoId, {
+    MediaQuality? audioQuality,
+    bool bypassCache,
+    bool skipWebRemix,
+    bool skipSabr,
+  })?
+  onEnsureSelection;
+  SabrStream Function(SabrAudioStreamInfo stream)? onOpenSabrStream;
+
+  @override
+  Future<PlaybackUrlPlan> ensurePlaybackSelection(
+    String videoId, {
+    MediaQuality? audioQuality,
+    bool bypassCache = false,
+    bool skipWebRemix = false,
+    bool skipSabr = false,
+    bool refreshPoToken = false,
+    int attempt = 1,
+  }) async {
+    lastAudioQuality = audioQuality;
+    selectionCalls.add((
+      bypassCache: bypassCache,
+      skipWebRemix: skipWebRemix,
+      skipSabr: skipSabr,
+      refreshPoToken: refreshPoToken,
+    ));
+    if (onEnsureSelection != null) {
+      return onEnsureSelection!(
+        videoId,
+        audioQuality: audioQuality,
+        bypassCache: bypassCache,
+        skipWebRemix: skipWebRemix,
+        skipSabr: skipSabr,
+      );
+    }
+    return const PlaybackUrlPlan(
+      primaryUrl: 'http://example.com/test_stream.mp3',
+    );
+  }
 
   @override
   Future<String> getStreamUrl(
     String videoId, {
     MediaQuality? audioQuality,
-    int attempt = 1,
+    bool bypassCache = false,
   }) async {
-    lastAudioQuality = audioQuality;
-    return 'http://example.com/test_stream.mp3';
+    final plan = await ensurePlaybackSelection(
+      videoId,
+      audioQuality: audioQuality,
+      bypassCache: bypassCache,
+    );
+    return plan.primaryUrl;
+  }
+
+  @override
+  SabrAudioStreamInfo? cachedSabrStream(
+    String videoId, {
+    MediaQuality? audioQuality,
+  }) => null;
+
+  @override
+  SabrStream openSabrStream(
+    SabrAudioStreamInfo stream, {
+    int initialPlayerTimeMs = 0,
+    int Function()? playbackPositionMs,
+  }) {
+    if (onOpenSabrStream != null) {
+      return onOpenSabrStream!(stream);
+    }
+    return super.openSabrStream(
+      stream,
+      initialPlayerTimeMs: initialPlayerTimeMs,
+      playbackPositionMs: playbackPositionMs,
+    );
+  }
+
+  @override
+  void invalidatePoTokenSession() {
+    invalidatePoTokenCalls++;
+    super.invalidatePoTokenSession();
   }
 
   @override
@@ -25,6 +154,39 @@ class MockStreamDatasource extends StreamDatasource {
     invalidateCalled = true;
     super.invalidateCache(videoId);
   }
+}
+
+class _SabrCapableMockStreamDatasource extends MockStreamDatasource {
+  SabrAudioStreamInfo? activeSabr;
+
+  @override
+  Future<PlaybackUrlPlan> ensurePlaybackSelection(
+    String videoId, {
+    MediaQuality? audioQuality,
+    bool bypassCache = false,
+    bool skipWebRemix = false,
+    bool skipSabr = false,
+    bool refreshPoToken = false,
+    int attempt = 1,
+  }) async {
+    final plan = await super.ensurePlaybackSelection(
+      videoId,
+      audioQuality: audioQuality,
+      bypassCache: bypassCache,
+      skipWebRemix: skipWebRemix,
+      skipSabr: skipSabr,
+      refreshPoToken: refreshPoToken,
+      attempt: attempt,
+    );
+    activeSabr = plan.sabrStream;
+    return plan;
+  }
+
+  @override
+  SabrAudioStreamInfo? cachedSabrStream(
+    String videoId, {
+    MediaQuality? audioQuality,
+  }) => activeSabr;
 }
 
 void main() {
@@ -126,5 +288,311 @@ void main() {
         expect(mockStreamDs.lastAudioQuality, isNull);
       },
     );
+
+    group('SABR priming and 403 recovery', () {
+      late Directory tempDir;
+      late _SabrCapableMockStreamDatasource sabrDs;
+      late LocalAudioProxyServer sabrProxy;
+
+      setUp(() async {
+        tempDir = await Directory.systemTemp.createTemp('sonora_proxy_sabr_');
+        MediaCacheService.instance.debugCacheDir = tempDir;
+        sabrDs = _SabrCapableMockStreamDatasource();
+        sabrProxy = LocalAudioProxyServer(
+          streamDatasource: sabrDs,
+          sabrTempDir: tempDir,
+        );
+        await sabrProxy.start();
+      });
+
+      tearDown(() async {
+        await sabrProxy.stop();
+        MediaCacheService.instance.debugCacheDir = null;
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      test('refreshes PO token inline when WEB_REMIX SABR fails with HTTP 403', () async {
+        final payload = Uint8List.fromList([10, 20, 30, 40, 50, 60]);
+        final stream1 = _makeSabrStream(
+          videoId: 'sabr403Vid1',
+          clientNameId: 67, // WEB_REMIX
+          totalBytes: payload.length,
+          url: 'https://rr1.googlevideo.com/videoplayback?id=attempt1',
+        );
+        final stream2 = _makeSabrStream(
+          videoId: 'sabr403Vid1',
+          clientNameId: 67,
+          totalBytes: payload.length,
+          url: 'https://rr1.googlevideo.com/videoplayback?id=attempt2',
+        );
+        var resolveCount = 0;
+        sabrDs.onEnsureSelection =
+            (
+              videoId, {
+              audioQuality,
+              bypassCache = false,
+              skipWebRemix = false,
+              skipSabr = false,
+            }) async {
+              resolveCount++;
+              final s = resolveCount == 1 ? stream1 : stream2;
+              return PlaybackUrlPlan(
+                primaryUrl: s.url.toString(),
+                sabrStream: s,
+              );
+            };
+        sabrDs.onOpenSabrStream = (stream) {
+          if (stream == stream1) {
+            return _FakeSabrStream(
+              () => Stream.error(
+                SabrProtocolException(
+                  'SABR request failed with HTTP 403',
+                  kind: SabrFailureKind.attestationRequired,
+                  httpStatusCode: 403,
+                ),
+              ),
+            );
+          }
+          return _FakeSabrStream(
+            () => Stream.fromIterable([
+              SabrChunk(data: payload, startRange: 0, isInitialization: true),
+            ]),
+          );
+        };
+
+        final req = await httpClient.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabr403Vid1&qa=high',
+          ),
+        );
+        final res = await req.close();
+        final body = await res.expand((e) => e).toList();
+
+        expect(res.statusCode, 200);
+        expect(body, orderedEquals(payload));
+        expect(sabrDs.invalidatePoTokenCalls, 1);
+        expect(sabrDs.selectionCalls.length, 2);
+        expect(sabrDs.selectionCalls[1].bypassCache, isTrue);
+        expect(sabrDs.selectionCalls[1].refreshPoToken, isTrue);
+        expect(sabrDs.selectionCalls[1].skipWebRemix, isFalse);
+      });
+
+      test('falls back to skipWebRemix when WEB_REMIX keeps returning 403 after PO refresh', () async {
+        final payload = Uint8List.fromList([1, 3, 5, 7, 9]);
+        final webRemix1 = _makeSabrStream(
+          videoId: 'sabr403Vid2',
+          clientNameId: 67,
+          totalBytes: payload.length,
+          url: 'https://rr1.googlevideo.com/videoplayback?id=wr1',
+        );
+        final webRemix2 = _makeSabrStream(
+          videoId: 'sabr403Vid2',
+          clientNameId: 67,
+          totalBytes: payload.length,
+          url: 'https://rr1.googlevideo.com/videoplayback?id=wr2',
+        );
+        final visionOsSabr = _makeSabrStream(
+          videoId: 'sabr403Vid2',
+          clientNameId: 101,
+          totalBytes: payload.length,
+          url: 'https://rr1.googlevideo.com/videoplayback?id=vos',
+        );
+
+        var resolveCount = 0;
+        sabrDs.onEnsureSelection =
+            (
+              videoId, {
+              audioQuality,
+              bypassCache = false,
+              skipWebRemix = false,
+              skipSabr = false,
+            }) async {
+              resolveCount++;
+              final s = skipWebRemix
+                  ? visionOsSabr
+                  : (resolveCount == 1 ? webRemix1 : webRemix2);
+              return PlaybackUrlPlan(
+                primaryUrl: s.url.toString(),
+                sabrStream: s,
+              );
+            };
+        sabrDs.onOpenSabrStream = (stream) {
+          if (stream == visionOsSabr) {
+            return _FakeSabrStream(
+              () => Stream.fromIterable([
+                SabrChunk(data: payload, startRange: 0, isInitialization: true),
+              ]),
+            );
+          }
+          return _FakeSabrStream(
+            () => Stream.error(
+              SabrProtocolException(
+                'SABR request failed with HTTP 403',
+                kind: SabrFailureKind.attestationRequired,
+                httpStatusCode: 403,
+              ),
+            ),
+          );
+        };
+
+        final req = await httpClient.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabr403Vid2&qa=high',
+          ),
+        );
+        final res = await req.close();
+        final body = await res.expand((e) => e).toList();
+
+        expect(res.statusCode, 200);
+        expect(body, orderedEquals(payload));
+        expect(sabrDs.selectionCalls.length, 3);
+        expect(sabrDs.selectionCalls.last.skipWebRemix, isTrue);
+        expect(sabrDs.selectionCalls.last.skipSabr, isFalse);
+      });
+
+      test('falls back to direct HTTP stream when all SABR attempts fail, or 502 if none work', () async {
+        final directBytes = utf8.encode('direct-audio-bytes');
+        final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => upstream.close(force: true));
+        upstream.listen((req) {
+          req.response
+            ..statusCode = HttpStatus.ok
+            ..headers.contentType = ContentType('audio', 'mp4')
+            ..headers.contentLength = directBytes.length
+            ..add(directBytes);
+          req.response.close();
+        });
+
+        final visionOsSabr = _makeSabrStream(
+          videoId: 'sabrFail001',
+          clientNameId: 101,
+          totalBytes: 64,
+        );
+        sabrDs.onEnsureSelection =
+            (
+              videoId, {
+              audioQuality,
+              bypassCache = false,
+              skipWebRemix = false,
+              skipSabr = false,
+            }) async {
+              if (skipSabr) {
+                return PlaybackUrlPlan(
+                  primaryUrl: 'http://127.0.0.1:${upstream.port}/audio.m4a',
+                );
+              }
+              return PlaybackUrlPlan(
+                primaryUrl: visionOsSabr.url.toString(),
+                sabrStream: visionOsSabr,
+              );
+            };
+        sabrDs.onOpenSabrStream = (_) => _FakeSabrStream(
+          () => Stream.error(
+            SabrProtocolException(
+              'SABR request failed with HTTP 403',
+              kind: SabrFailureKind.attestationRequired,
+              httpStatusCode: 403,
+            ),
+          ),
+        );
+
+        final req = await httpClient.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrFail001&qa=high',
+          ),
+        );
+        final res = await req.close();
+        final body = await res.expand((e) => e).toList();
+        expect(res.statusCode, 200);
+        expect(body, orderedEquals(directBytes));
+
+        // When even direct fallback has no streams, returns clean 502 (not 0-byte 200).
+        sabrDs.onEnsureSelection =
+            (
+              videoId, {
+              audioQuality,
+              bypassCache = false,
+              skipWebRemix = false,
+              skipSabr = false,
+            }) async {
+              if (skipSabr) {
+                throw StateError('No direct streams');
+              }
+              return PlaybackUrlPlan(
+                primaryUrl: visionOsSabr.url.toString(),
+                sabrStream: visionOsSabr,
+              );
+            };
+        final failReq = await httpClient.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrFail002&qa=high',
+          ),
+        );
+        final failRes = await failReq.close();
+        await failRes.drain<void>();
+        expect(failRes.statusCode, HttpStatus.badGateway);
+      });
+
+      test('coalesces concurrent SABR requests while prime is in flight', () async {
+        final payload = Uint8List.fromList([7, 8, 9, 10, 11, 12]);
+        final stream = _makeSabrStream(
+          videoId: 'sabrCoales1',
+          clientNameId: 101,
+          totalBytes: payload.length,
+        );
+        var openCalls = 0;
+        final controller = StreamController<SabrChunk>();
+
+        sabrDs.onEnsureSelection =
+            (
+              videoId, {
+              audioQuality,
+              bypassCache = false,
+              skipWebRemix = false,
+              skipSabr = false,
+            }) async {
+              return PlaybackUrlPlan(
+                primaryUrl: stream.url.toString(),
+                sabrStream: stream,
+              );
+            };
+        sabrDs.onOpenSabrStream = (_) {
+          openCalls++;
+          return _FakeSabrStream(() => controller.stream);
+        };
+
+        final req1 = await httpClient.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrCoales1&qa=high',
+          ),
+        );
+        final res1Future = req1.close();
+        // Wait until first request has started openSabrStream and is priming.
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+
+        final req2 = await httpClient.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrCoales1&qa=high',
+          ),
+        );
+        final res2Future = req2.close();
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+
+        controller.add(
+          SabrChunk(data: payload, startRange: 0, isInitialization: true),
+        );
+        await controller.close();
+
+        final res1 = await res1Future;
+        final res2 = await res2Future;
+        expect(res1.statusCode, 200);
+        expect(res2.statusCode, 200);
+        expect(await res1.expand((e) => e).toList(), orderedEquals(payload));
+        expect(await res2.expand((e) => e).toList(), orderedEquals(payload));
+        expect(openCalls, 1);
+      });
+    });
   });
 }

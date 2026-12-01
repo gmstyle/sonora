@@ -94,6 +94,7 @@ class SabrProxySession {
   int _pumpGeneration = 0;
   int _activePumpStartByte = 0;
   int? _activePumpCursor;
+  bool _hasReceivedData = false;
   bool _pumpDone = false;
   Object? _pumpError;
   bool _promoted = false;
@@ -110,6 +111,9 @@ class SabrProxySession {
   }) : _mediaCacheService = mediaCacheService ?? MediaCacheService.instance;
 
   bool get isDisposed => _disposed;
+
+  /// Whether at least one non-empty SABR chunk has been written to disk.
+  bool get hasReceivedData => _hasReceivedData;
 
   Future<T> _withIo<T>(Future<T> Function() action) {
     final completer = Completer<T>();
@@ -164,6 +168,9 @@ class SabrProxySession {
           await raf.setPosition(chunk.startRange);
           await raf.writeFrom(chunk.data);
           _ranges.addRange(chunk.startRange, chunk.endRangeExclusive);
+          if (chunk.data.isNotEmpty) {
+            _hasReceivedData = true;
+          }
           if (!chunk.isInitialization && chunk.startMs != null) {
             _segmentTimings[chunk.startRange] = _SegmentTiming(
               startByte: chunk.startRange,
@@ -192,6 +199,10 @@ class SabrProxySession {
       onError: (Object error, StackTrace stackTrace) {
         if (_disposed || gen != _pumpGeneration) return;
         dev.log('[SabrProxySession] SABR error for $videoId: $error');
+        // Record error state BEFORE invoking callbacks that might synchronously
+        // dispose this session (e.g. attestation failure invalidating sessions).
+        _pumpError = error;
+        _pumpDone = true;
         if (error is SabrProtocolException) {
           if (error.kind == SabrFailureKind.attestationRequired) {
             _onAttestationFailure?.call();
@@ -201,8 +212,6 @@ class SabrProxySession {
         } else if (error is RequestLimitExceededException) {
           _onRateLimited?.call();
         }
-        _pumpError = error;
-        _pumpDone = true;
         _notify();
       },
       onDone: () {
@@ -278,6 +287,79 @@ class SabrProxySession {
     return estimated.clamp(0, math.max(0, durationMs - 1000));
   }
 
+  ({int start, int end, bool hasRange}) _parseRange(
+    String? rangeHeaderStr,
+    int totalBytes,
+  ) {
+    final hasRange =
+        rangeHeaderStr != null && rangeHeaderStr.startsWith('bytes=');
+    var start = 0;
+    var end = totalBytes - 1;
+    if (hasRange) {
+      final rangeValue = rangeHeaderStr.substring(6).trim();
+      final parts = rangeValue.split('-');
+      start = int.tryParse(parts[0]) ?? 0;
+      if (parts.length > 1 && parts[1].isNotEmpty) {
+        end = int.tryParse(parts[1]) ?? (totalBytes - 1);
+      }
+    }
+    final safeEnd = math.min(end, totalBytes - 1);
+    final safeStart = start > safeEnd ? 0 : math.max(0, start);
+    return (start: safeStart, end: safeEnd, hasRange: hasRange);
+  }
+
+  Future<void> _ensurePumpFor(int start, int totalBytes) async {
+    if (_ranges.availableFrom(start) > 0) return;
+    final effectiveCursor =
+        _activePumpCursor ?? (_activeSub != null ? _activePumpStartByte : null);
+    final needsRestart =
+        _activeSub == null ||
+        _pumpDone ||
+        (effectiveCursor != null &&
+            (start < effectiveCursor ||
+                start > effectiveCursor + _seekJumpThresholdBytes));
+    if (needsRestart) {
+      final targetMs = _estimateTimeMsForOffset(start, totalBytes);
+      await _startPump(targetMs, startByte: start);
+    }
+  }
+
+  /// Waits until bytes at [rangeHeader]'s start offset are buffered on disk (or
+  /// for `start > 0`, until any initial chunk proves the SABR stream is alive)
+  /// so callers can handle initial SABR failures before committing HTTP headers.
+  Future<void> prime({String? rangeHeader, Duration? timeout}) async {
+    final totalBytes = sabrStream.size.totalBytes;
+    if (totalBytes <= 0) return;
+
+    final (:start, end: _, hasRange: _) = _parseRange(rangeHeader, totalBytes);
+    bool isReady() =>
+        _ranges.availableFrom(start) > 0 || (start > 0 && _hasReceivedData);
+
+    if (isReady()) return;
+    if (_pumpError != null) throw _pumpError!;
+    if (_disposed) throw StateError('SABR session disposed');
+
+    final deadline = timeout != null ? DateTime.now().add(timeout) : null;
+    await _ensurePumpFor(start, totalBytes);
+
+    while (!isReady()) {
+      if (_pumpError != null) throw _pumpError!;
+      if (_disposed) throw StateError('SABR session disposed');
+      if (_pumpDone) {
+        throw StateError('SABR stream ended before initial byte $start');
+      }
+      Duration? waitTimeout;
+      if (deadline != null) {
+        final remaining = deadline.difference(DateTime.now());
+        if (remaining <= Duration.zero) {
+          throw TimeoutException('SABR prime timed out');
+        }
+        waitTimeout = remaining < _waitTimeout ? remaining : _waitTimeout;
+      }
+      await _waitForUpdate(timeout: waitTimeout);
+    }
+  }
+
   /// Serves a full `200 OK` or partial `206 Partial Content` HTTP response for
   /// [rangeHeaderStr].
   Future<Response> serveRange(String? rangeHeaderStr) async {
@@ -298,24 +380,10 @@ class SabrProxySession {
       );
     }
 
-    final hasRange =
-        rangeHeaderStr != null && rangeHeaderStr.startsWith('bytes=');
-    var start = 0;
-    var end = totalBytes - 1;
-    if (hasRange) {
-      final rangeValue = rangeHeaderStr.substring(6).trim();
-      final parts = rangeValue.split('-');
-      start = int.tryParse(parts[0]) ?? 0;
-      if (parts.length > 1 && parts[1].isNotEmpty) {
-        end = int.tryParse(parts[1]) ?? (totalBytes - 1);
-      }
-    }
+    final (:start, :end, :hasRange) = _parseRange(rangeHeaderStr, totalBytes);
+    final contentLength = end - start + 1;
 
-    final safeEnd = math.min(end, totalBytes - 1);
-    final safeStart = start > safeEnd ? 0 : math.max(0, start);
-    final contentLength = safeEnd - safeStart + 1;
-
-    final bodyStream = _streamRange(safeStart, safeEnd, totalBytes);
+    final bodyStream = _streamRange(start, end, totalBytes);
 
     if (hasRange) {
       return Response(
@@ -324,7 +392,7 @@ class SabrProxySession {
         headers: {
           'Content-Type': contentType,
           'Content-Length': contentLength.toString(),
-          'Content-Range': 'bytes $safeStart-$safeEnd/$totalBytes',
+          'Content-Range': 'bytes $start-$end/$totalBytes',
           'Accept-Ranges': 'bytes',
         },
       );
@@ -341,21 +409,7 @@ class SabrProxySession {
   }
 
   Stream<List<int>> _streamRange(int start, int end, int totalBytes) async* {
-    if (_ranges.availableFrom(start) == 0) {
-      final effectiveCursor =
-          _activePumpCursor ??
-          (_activeSub != null ? _activePumpStartByte : null);
-      final needsRestart =
-          _activeSub == null ||
-          _pumpDone ||
-          (effectiveCursor != null &&
-              (start < effectiveCursor ||
-                  start > effectiveCursor + _seekJumpThresholdBytes));
-      if (needsRestart) {
-        final targetMs = _estimateTimeMsForOffset(start, totalBytes);
-        await _startPump(targetMs, startByte: start);
-      }
-    }
+    await _ensurePumpFor(start, totalBytes);
 
     var cursor = start;
     var restarts = 0;
@@ -419,10 +473,10 @@ class SabrProxySession {
     }
   }
 
-  Future<void> _waitForUpdate() async {
+  Future<void> _waitForUpdate({Duration? timeout}) async {
     if (_disposed || _updates.isClosed) return;
     try {
-      await _updates.stream.first.timeout(_waitTimeout);
+      await _updates.stream.first.timeout(timeout ?? _waitTimeout);
     } on StateError {
       // Stream closed during dispose().
     }

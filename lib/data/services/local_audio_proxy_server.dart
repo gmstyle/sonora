@@ -3,6 +3,7 @@ import 'dart:developer' as dev;
 import 'dart:io';
 
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:shelf_router/shelf_router.dart';
@@ -32,11 +33,16 @@ class LocalAudioProxyServer {
   static const Duration streamResolveTimeout = Duration(seconds: 40);
 
   static const int _maxSabrSessions = 2;
+  static const int _webRemixClientId = 67;
+  static const Set<int> _poTokenClientIds = {1, 2, 67, 75};
 
   final StreamDatasource _streamDatasource;
   final MediaCacheService _mediaCacheService;
   final bool Function() _isForcedOffline;
+  @visibleForTesting
+  final Directory? sabrTempDir;
   final Map<String, SabrProxySession> _sabrSessions = {};
+  final Map<String, Future<SabrProxySession?>> _primingSabrSessions = {};
 
   HttpServer? _server;
 
@@ -44,6 +50,7 @@ class LocalAudioProxyServer {
     required this._streamDatasource,
     MediaCacheService? mediaCacheService,
     bool Function()? isForcedOffline,
+    @visibleForTesting this.sabrTempDir,
   }) : _mediaCacheService = mediaCacheService ?? MediaCacheService.instance,
        _isForcedOffline = isForcedOffline ?? (() => false) {
     _streamDatasource.addSessionInvalidationListener(_onSessionInvalidated);
@@ -88,6 +95,7 @@ class LocalAudioProxyServer {
 
   /// Disposes and clears all active SABR proxy sessions.
   Future<void> clearSabrSessions() async {
+    _primingSabrSessions.clear();
     final sessions = _sabrSessions.values.toList();
     _sabrSessions.clear();
     for (final session in sessions) {
@@ -275,42 +283,278 @@ class LocalAudioProxyServer {
     required MediaQuality audioQuality,
   }) async {
     final key = '$videoId|${audioQuality.storageValue}';
-    var session = _sabrSessions.remove(key);
-    if (session != null &&
-        (session.isDisposed ||
-            session.sabrStream.tag != sabrStream.tag ||
-            session.sabrStream.url != sabrStream.url)) {
-      unawaited(session.dispose());
-      session = null;
+    final existing = _sabrSessions[key];
+    if (existing != null) {
+      if (!existing.isDisposed &&
+          existing.hasReceivedData &&
+          existing.sabrStream.tag == sabrStream.tag &&
+          existing.sabrStream.url == sabrStream.url) {
+        // Refresh LRU order.
+        _sabrSessions.remove(key);
+        _sabrSessions[key] = existing;
+        return existing.serveRange(rangeHeaderStr);
+      }
+      _sabrSessions.remove(key);
+      unawaited(existing.dispose());
     }
 
-    session ??= SabrProxySession(
-      videoId: videoId,
-      sabrStream: sabrStream,
-      mediaCacheService: _mediaCacheService,
-      openChunks: ({int initialPlayerTimeMs = 0}) => _streamDatasource
-          .openSabrStream(sabrStream, initialPlayerTimeMs: initialPlayerTimeMs)
-          .chunks(),
-      onAttestationFailure: () {
-        _streamDatasource.invalidatePoTokenSession();
-        final stale = _sabrSessions.remove(key);
-        if (stale != null) {
-          unawaited(stale.dispose());
-        }
-      },
-      onRateLimited: _streamDatasource.reportRateLimit,
-    );
-
-    _sabrSessions[key] = session;
-    while (_sabrSessions.length > _maxSabrSessions) {
-      final oldestKey = _sabrSessions.keys.first;
-      final evicted = _sabrSessions.remove(oldestKey);
-      if (evicted != null) {
-        unawaited(evicted.dispose());
+    final inFlight = _primingSabrSessions[key];
+    if (inFlight != null) {
+      SabrProxySession? coalesced;
+      try {
+        coalesced = await inFlight;
+      } catch (_) {}
+      if (coalesced != null &&
+          !coalesced.isDisposed &&
+          coalesced.hasReceivedData) {
+        _sabrSessions.remove(key);
+        _sabrSessions[key] = coalesced;
+        return coalesced.serveRange(rangeHeaderStr);
       }
     }
 
-    return session.serveRange(rangeHeaderStr);
+    final primeCompleter = Completer<SabrProxySession?>();
+    _primingSabrSessions[key] = primeCompleter.future;
+
+    final deadline = DateTime.now().add(streamResolveTimeout);
+    Duration remainingBudget() {
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        throw TimeoutException('Timed out opening SABR stream for $videoId');
+      }
+      return remaining;
+    }
+
+    Future<
+      ({SabrProxySession? session, Object? error, bool attestationNotified})
+    >
+    tryPrime(SabrAudioStreamInfo candidateStream) async {
+      var attestationNotified = false;
+      final candidate = SabrProxySession(
+        videoId: videoId,
+        sabrStream: candidateStream,
+        mediaCacheService: _mediaCacheService,
+        tempDir: sabrTempDir,
+        openChunks: ({int initialPlayerTimeMs = 0}) => _streamDatasource
+            .openSabrStream(
+              candidateStream,
+              initialPlayerTimeMs: initialPlayerTimeMs,
+            )
+            .chunks(),
+        onAttestationFailure: () {
+          attestationNotified = true;
+          _streamDatasource.invalidatePoTokenSession();
+          final stale = _sabrSessions.remove(key);
+          if (stale != null) {
+            unawaited(stale.dispose());
+          }
+        },
+        onRateLimited: _streamDatasource.reportRateLimit,
+      );
+      try {
+        await candidate.prime(
+          rangeHeader: rangeHeaderStr,
+          timeout: remainingBudget(),
+        );
+        if (_isForcedOffline() || !isRunning) {
+          await candidate.dispose();
+          return (
+            session: null,
+            error: const SocketException('Proxy stopped or offline'),
+            attestationNotified: attestationNotified,
+          );
+        }
+        return (
+          session: candidate,
+          error: null,
+          attestationNotified: attestationNotified,
+        );
+      } catch (e) {
+        await candidate.dispose();
+        return (
+          session: null,
+          error: e,
+          attestationNotified: attestationNotified,
+        );
+      }
+    }
+
+    Future<Response> registerAndServe(SabrProxySession session) {
+      _sabrSessions[key] = session;
+      while (_sabrSessions.length > _maxSabrSessions) {
+        final oldestKey = _sabrSessions.keys.first;
+        final evicted = _sabrSessions.remove(oldestKey);
+        if (evicted != null) {
+          unawaited(evicted.dispose());
+        }
+      }
+      if (!primeCompleter.isCompleted) {
+        primeCompleter.complete(session);
+      }
+      return session.serveRange(rangeHeaderStr);
+    }
+
+    bool isRateLimitFailure(Object? error) =>
+        error is YoutubeRateLimitedException ||
+        error is RequestLimitExceededException ||
+        (error is SabrProtocolException && error.httpStatusCode == 429) ||
+        _streamDatasource.isRateLimited;
+
+    bool isAttestationFailure(Object? error) =>
+        error is SabrProtocolException &&
+        error.kind == SabrFailureKind.attestationRequired;
+
+    try {
+      // Stage 1: prime the initial SABR stream before sending HTTP headers.
+      var activeStream = sabrStream;
+      var attempt = await tryPrime(activeStream);
+      if (attempt.session != null) {
+        return await registerAndServe(attempt.session!);
+      }
+
+      var lastError = attempt.error;
+      if (isRateLimitFailure(lastError)) {
+        _streamDatasource.reportRateLimit();
+        return Response(
+          HttpStatus.tooManyRequests,
+          body: 'YouTube rate-limited SABR stream for $videoId',
+        );
+      }
+
+      // Stage 2: PO-token refresh retry on PO-token clients (e.g. WEB_REMIX).
+      if (lastError is! TimeoutException &&
+          isAttestationFailure(lastError) &&
+          _poTokenClientIds.contains(activeStream.sabrBootstrap.clientNameId)) {
+        if (!attempt.attestationNotified) {
+          _streamDatasource.invalidatePoTokenSession();
+        }
+        try {
+          final refreshed = await _streamDatasource
+              .ensurePlaybackSelection(
+                videoId,
+                audioQuality: audioQuality,
+                bypassCache: true,
+                refreshPoToken: true,
+              )
+              .timeout(remainingBudget());
+          if (!refreshed.isSabr) {
+            return await _proxyRemoteStream(
+              videoId,
+              refreshed.primaryUrl,
+              rangeHeaderStr,
+              audioQuality: audioQuality,
+            );
+          }
+          activeStream = refreshed.sabrStream!;
+          attempt = await tryPrime(activeStream);
+          if (attempt.session != null) {
+            return await registerAndServe(attempt.session!);
+          }
+          lastError = attempt.error;
+          if (isRateLimitFailure(lastError)) {
+            _streamDatasource.reportRateLimit();
+            return Response(
+              HttpStatus.tooManyRequests,
+              body: 'YouTube rate-limited SABR stream for $videoId',
+            );
+          }
+        } catch (e) {
+          lastError = e;
+        }
+      }
+
+      // Stage 3: skip WEB_REMIX and try cookieless / alternate clients.
+      if (lastError is! TimeoutException &&
+          !isRateLimitFailure(lastError) &&
+          !_isForcedOffline() &&
+          activeStream.sabrBootstrap.clientNameId == _webRemixClientId) {
+        try {
+          final fallbackPlan = await _streamDatasource
+              .ensurePlaybackSelection(
+                videoId,
+                audioQuality: audioQuality,
+                bypassCache: true,
+                skipWebRemix: true,
+              )
+              .timeout(remainingBudget());
+          if (!fallbackPlan.isSabr) {
+            return await _proxyRemoteStream(
+              videoId,
+              fallbackPlan.primaryUrl,
+              rangeHeaderStr,
+              audioQuality: audioQuality,
+            );
+          }
+          activeStream = fallbackPlan.sabrStream!;
+          attempt = await tryPrime(activeStream);
+          if (attempt.session != null) {
+            return await registerAndServe(attempt.session!);
+          }
+          lastError = attempt.error;
+          if (isRateLimitFailure(lastError)) {
+            _streamDatasource.reportRateLimit();
+            return Response(
+              HttpStatus.tooManyRequests,
+              body: 'YouTube rate-limited SABR stream for $videoId',
+            );
+          }
+        } catch (e) {
+          lastError = e;
+        }
+      }
+
+      // Stage 4: direct non-SABR stream fallback (skipping WEB_REMIX and SABR).
+      if (lastError is! TimeoutException &&
+          !isRateLimitFailure(lastError) &&
+          !_isForcedOffline()) {
+        try {
+          final directPlan = await _streamDatasource
+              .ensurePlaybackSelection(
+                videoId,
+                audioQuality: audioQuality,
+                bypassCache: true,
+                skipWebRemix: true,
+                skipSabr: true,
+              )
+              .timeout(remainingBudget());
+          if (!directPlan.isSabr) {
+            return await _proxyRemoteStream(
+              videoId,
+              directPlan.primaryUrl,
+              rangeHeaderStr,
+              audioQuality: audioQuality,
+            );
+          }
+        } catch (e) {
+          lastError = e;
+        }
+      }
+
+      if (isRateLimitFailure(lastError)) {
+        _streamDatasource.reportRateLimit();
+        return Response(
+          HttpStatus.serviceUnavailable,
+          body: 'YouTube rate-limit cool-down active for $videoId',
+        );
+      }
+      if (lastError is TimeoutException) {
+        return Response(
+          HttpStatus.gatewayTimeout,
+          body: 'Timed out opening SABR stream for $videoId',
+        );
+      }
+      return Response(
+        HttpStatus.badGateway,
+        body: 'SABR stream failed for $videoId: $lastError',
+      );
+    } finally {
+      if (identical(_primingSabrSessions[key], primeCompleter.future)) {
+        _primingSabrSessions.remove(key);
+      }
+      if (!primeCompleter.isCompleted) {
+        primeCompleter.complete(null);
+      }
+    }
   }
 
   /// Serves a local disk file with full HTTP Range request support.

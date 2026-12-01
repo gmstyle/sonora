@@ -11,13 +11,22 @@ class StreamQualitySelector {
 
   /// Selects a stream matching [quality].
   ///
+  /// When [allowSabr] is `false`, SABR audio streams are skipped so callers can
+  /// fall back directly to progressive/muxed streams.
+  ///
   /// Throws [StateError] if the manifest has no usable streams.
-  StreamInfo select(StreamManifest manifest, {required MediaQuality quality}) {
+  StreamInfo select(
+    StreamManifest manifest, {
+    required MediaQuality quality,
+    bool allowSabr = true,
+  }) {
     final primary = _pickByBitrate(manifest.audioOnly, quality);
     if (primary != null) return primary;
 
-    final sabr = _pickByBitrate(manifest.sabrAudio, quality);
-    if (sabr != null) return sabr;
+    if (allowSabr) {
+      final sabr = _pickByBitrate(manifest.sabrAudio, quality);
+      if (sabr != null) return sabr;
+    }
 
     final fallback = _pickBestMuxed(manifest.muxed);
     if (fallback != null) return fallback;

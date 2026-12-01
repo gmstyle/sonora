@@ -378,6 +378,7 @@ class PlaybackRestoreController {
     // already reports duration without starting playback; play:true was a
     // media_kit workaround that produced a ~1s audio blip on cold start.
     _queueController.beginResolving();
+    var openSucceeded = false;
     try {
       await _engine.open(
         restoredMedias,
@@ -385,6 +386,7 @@ class PlaybackRestoreController {
         play: false,
         position: _savedPosition,
       );
+      openSucceeded = true;
 
       // The engine may briefly report index 0 while opening a non-zero playlist
       // index. Wait for the intended item before seeking so the seek is not
@@ -466,7 +468,7 @@ class PlaybackRestoreController {
       _statePublisher.updatePlaybackState();
       // Look-ahead was skipped while restoring. Start it on the persisted
       // slot now that the playlist is open, not on the transient index 0.
-      if (publishIndex >= 0) {
+      if (openSucceeded && publishIndex >= 0) {
         unawaited(
           _urlResolver
               .resolvePendingItems(publishIndex)

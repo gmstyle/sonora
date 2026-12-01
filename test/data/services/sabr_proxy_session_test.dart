@@ -391,5 +391,103 @@ void main() {
       );
       expect(rateLimitedCalls, 1);
     });
+
+    test('prime buffers first chunk, propagates attestation error even if callback disposes, and rejects empty stream', () async {
+      final bytes = Uint8List.fromList([1, 2, 3, 4, 5, 6]);
+      final readySession = SabrProxySession(
+        videoId: 'sabrPrimeOk',
+        sabrStream: _makeSabrAudio(bytes.length),
+        tempDir: tempRoot,
+        openChunks: ({int initialPlayerTimeMs = 0}) => Stream.fromIterable([
+          SabrChunk(data: bytes, startRange: 0, isInitialization: true),
+        ]),
+      );
+      addTearDown(readySession.dispose);
+
+      expect(readySession.hasReceivedData, isFalse);
+      await readySession.prime();
+      expect(readySession.hasReceivedData, isTrue);
+      final okResp = await readySession.serveRange(null);
+      expect(okResp.statusCode, 200);
+      expect(
+        await okResp.read().expand((e) => e).toList(),
+        orderedEquals(bytes),
+      );
+
+      // Attestation error whose callback immediately disposes the session must
+      // still surface the SabrProtocolException instead of StateError('disposed').
+      late SabrProxySession attestationSession;
+      attestationSession = SabrProxySession(
+        videoId: 'sabrPrime403',
+        sabrStream: _makeSabrAudio(100),
+        tempDir: tempRoot,
+        openChunks: ({int initialPlayerTimeMs = 0}) => Stream.error(
+          SabrProtocolException(
+            'SABR request failed with HTTP 403',
+            kind: SabrFailureKind.attestationRequired,
+            httpStatusCode: 403,
+          ),
+        ),
+        onAttestationFailure: () => unawaited(attestationSession.dispose()),
+      );
+      addTearDown(attestationSession.dispose);
+      await expectLater(
+        attestationSession.prime(),
+        throwsA(
+          isA<SabrProtocolException>().having(
+            (e) => e.kind,
+            'kind',
+            SabrFailureKind.attestationRequired,
+          ),
+        ),
+      );
+
+      final emptySession = SabrProxySession(
+        videoId: 'sabrPrimeEmpty',
+        sabrStream: _makeSabrAudio(100),
+        tempDir: tempRoot,
+        openChunks: ({int initialPlayerTimeMs = 0}) => const Stream.empty(),
+      );
+      addTearDown(emptySession.dispose);
+      await expectLater(emptySession.prime(), throwsStateError);
+    });
+
+    test('prime tolerates non-zero initial range probe once stream delivers data, and enforces timeout', () async {
+      final initBytes = Uint8List.fromList([1, 2, 3, 4]);
+      final nonZeroProbeSession = SabrProxySession(
+        videoId: 'sabrPrimeRange',
+        sabrStream: _makeSabrAudio(100),
+        tempDir: tempRoot,
+        openChunks: ({int initialPlayerTimeMs = 0}) =>
+            Stream.fromIterable([
+              SabrChunk(data: initBytes, startRange: 0, isInitialization: true),
+            ]).asyncExpand((chunk) async* {
+              yield chunk;
+              await Future<void>.delayed(const Duration(seconds: 5));
+            }),
+      );
+      addTearDown(nonZeroProbeSession.dispose);
+
+      // Even if chunks begin at byte 0 rather than 50, prime succeeds once data arrives.
+      await nonZeroProbeSession.prime(rangeHeader: 'bytes=50-59');
+      expect(nonZeroProbeSession.hasReceivedData, isTrue);
+
+      final stalledController = StreamController<SabrChunk>();
+      final timeoutSession = SabrProxySession(
+        videoId: 'sabrPrimeTimeout',
+        sabrStream: _makeSabrAudio(100),
+        tempDir: tempRoot,
+        openChunks: ({int initialPlayerTimeMs = 0}) => stalledController.stream,
+      );
+      addTearDown(() async {
+        await timeoutSession.dispose();
+        await stalledController.close();
+      });
+
+      await expectLater(
+        timeoutSession.prime(timeout: const Duration(milliseconds: 30)),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
   });
 }
