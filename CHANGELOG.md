@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.2+87] - 2026-12-02
+
+### Bug Fixes
+
+- **android-auto**: Keep YTM drawables from release resource shrinking
+
 ## [2.1.1+86] - 2026-12-01
 
 ### Features
