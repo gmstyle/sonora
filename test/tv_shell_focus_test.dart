@@ -9,6 +9,7 @@ import 'package:sonora/core/theme/brand_accent.dart';
 import 'package:sonora/core/theme/player_colors.dart';
 import 'package:sonora/domain/models/ask_capabilities.dart';
 import 'package:sonora/domain/models/ask_chat_models.dart';
+import 'package:sonora/domain/usecases/update/check_for_updates_use_case.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 import 'package:sonora/presentation/features/player/widgets/lyrics_view.dart';
 import 'package:sonora/presentation/features/tv/layouts/tv_shell.dart';
@@ -27,9 +28,11 @@ import 'package:sonora/presentation/providers/download_provider.dart';
 import 'package:sonora/presentation/providers/library_notifier.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
+import 'package:sonora/presentation/providers/update_notifier.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/action_tiles.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu_sheet.dart';
 import 'package:sonora/presentation/shared/widgets/sonora_logo.dart';
+import 'package:sonora/presentation/shared/widgets/update_dialog.dart';
 
 class _FakePlayer extends PlayerNotifier {
   final PlayerState initial;
@@ -55,6 +58,24 @@ class _FakePlayer extends PlayerNotifier {
   @override
   Future<void> skipToPrevious() async {
     prevCalls++;
+  }
+}
+
+class _FakeUpdateNotifier extends UpdateNotifier {
+  final UpdateState initial;
+
+  _FakeUpdateNotifier(this.initial);
+
+  @override
+  UpdateState build() => initial;
+
+  void setStatus(UpdateState next) {
+    state = next;
+  }
+
+  @override
+  void reset() {
+    state = const UpdateState();
   }
 }
 
@@ -663,6 +684,259 @@ void main() {
       expect(find.byType(TvContextMenuTile), findsWidgets);
       expect(find.text('Close'), findsOneWidget);
       expect(find.text('Share'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'startup UpdateDialog keeps D-pad focus when TvHomeScreen mounts autofocus card behind it',
+    (tester) async {
+      tester.view.physicalSize = const Size(
+        TvMetrics.designWidth,
+        TvMetrics.designHeight,
+      );
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final homeLoaded = ValueNotifier<bool>(false);
+      addTearDown(homeLoaded.dispose);
+      final rootNavKey = GlobalKey<NavigatorState>();
+      final updateNotifier = _FakeUpdateNotifier(
+        const UpdateState(
+          status: UpdateStatus.updateAvailable,
+          result: UpdateCheckResult(
+            latestVersion: 'v9.9.9',
+            changelog: '## Changes\n- Fix TV focus',
+            isNewer: true,
+            releaseAssetUrl: 'https://example.com/app.apk',
+            releaseAssetName: 'app.apk',
+            installTarget: UpdateInstallTarget.androidApk,
+          ),
+        ),
+      );
+
+      final router = GoRouter(
+        navigatorKey: rootNavKey,
+        initialLocation: '/',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) =>
+                TvShell(navigationShell: navigationShell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, state) => ValueListenableBuilder<bool>(
+                      valueListenable: homeLoaded,
+                      builder: (context, loaded, _) {
+                        if (!loaded) {
+                          return const Center(child: Text('Loading'));
+                        }
+                        return ListView(
+                          children: [
+                            TvFeaturedCard(
+                              key: const Key('home-card'),
+                              title: 'Home Card',
+                              autofocus: true,
+                              onSelect: () {},
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/search',
+                    builder: (context, state) => const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/library',
+                    builder: (context, state) => const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/downloads',
+                    builder: (context, state) => const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      SharedPreferences.setMockInitialValues({kReduceEffectsKey: true});
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isAndroidTvProvider.overrideWithValue(true),
+            isOfflineProvider.overrideWithValue(false),
+            playerStateProvider.overrideWith(
+              () => _FakePlayer(const PlayerState()),
+            ),
+            downloadBannerSummaryProvider.overrideWithValue(null),
+            appVersionProvider.overrideWithValue(() async => 'v2.1.2+87'),
+            updateProvider.overrideWith(() => updateNotifier),
+          ],
+          child: MaterialApp.router(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open UpdateDialog on rootNavigatorKey while Home is still loading.
+      showDialog<void>(
+        context: rootNavKey.currentContext!,
+        barrierDismissible: false,
+        builder: (_) => const UpdateDialog(),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'updateDialogPrimaryAction',
+      );
+
+      // Home finishes loading behind the open dialog and mounts autofocus card.
+      homeLoaded.value = true;
+      await tester.pumpAndSettle();
+
+      // Focus must remain in UpdateDialog, NOT stolen by the Home card behind it.
+      expect(isFocused(tester, const Key('home-card')), isFalse);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'updateDialogPrimaryAction',
+      );
+
+      // D-pad Left moves from Download Update to Close, Enter dismisses dialog.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(UpdateDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      // Dialog is closed and TvShell cleanly focuses the loaded Home card.
+      expect(find.byType(UpdateDialog), findsNothing);
+      expect(isFocused(tester, const Key('home-card')), isTrue);
+    },
+  );
+
+  testWidgets(
+    'UpdateDialog focuses Close when offline and moves focus onto Download after checking finishes',
+    (tester) async {
+      final updateNotifier = _FakeUpdateNotifier(
+        const UpdateState(status: UpdateStatus.checking),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isAndroidTvProvider.overrideWithValue(true),
+            isOfflineProvider.overrideWithValue(false),
+            appVersionProvider.overrideWithValue(() async => 'v2.1.2+87'),
+            updateProvider.overrideWith(() => updateNotifier),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: UpdateDialog()),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Transition from checking (no actions) -> updateAvailable.
+      updateNotifier.setStatus(
+        const UpdateState(
+          status: UpdateStatus.updateAvailable,
+          result: UpdateCheckResult(
+            latestVersion: 'v9.9.9',
+            isNewer: true,
+            releaseAssetUrl: 'https://example.com/app.apk',
+            releaseAssetName: 'app.apk',
+            installTarget: UpdateInstallTarget.androidApk,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final downloadButton = find.ancestor(
+        of: find.text('Download Update'),
+        matching: find.byType(Focus),
+      );
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'updateDialogPrimaryAction',
+      );
+      expect(downloadButton, findsWidgets);
+
+      // When offline, Download Update is disabled so Close receives primary focus.
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isAndroidTvProvider.overrideWithValue(true),
+            isOfflineProvider.overrideWithValue(true),
+            appVersionProvider.overrideWithValue(() async => 'v2.1.2+87'),
+            updateProvider.overrideWith(
+              () => _FakeUpdateNotifier(
+                const UpdateState(
+                  status: UpdateStatus.updateAvailable,
+                  result: UpdateCheckResult(
+                    latestVersion: 'v9.9.9',
+                    isNewer: true,
+                    releaseAssetUrl: 'https://example.com/app.apk',
+                    releaseAssetName: 'app.apk',
+                    installTarget: UpdateInstallTarget.androidApk,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: UpdateDialog()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'updateDialogPrimaryAction',
+      );
+      final closeBtn = tester.widget<TextButton>(find.byType(TextButton));
+      expect(closeBtn.focusNode?.hasFocus, isTrue);
     },
   );
 }

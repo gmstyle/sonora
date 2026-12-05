@@ -274,7 +274,7 @@ Future<void> main() async {
     });
   }
 
-  final isAndroidTv = await AndroidTv.isAndroidTv();
+  final isAndroidTv = await AndroidTv.isAndroidTv(prefs: prefs);
   await AndroidTv.debugLogDetection();
   debugPrint('[AndroidTv] isAndroidTv=$isAndroidTv');
 

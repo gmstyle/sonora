@@ -50,6 +50,8 @@ class _TvShellState extends ConsumerState<TvShell> {
   final FocusNode _settingsNavNode = FocusNode(debugLabel: 'tvNavSettings');
   bool _drawerExpanded = false;
   bool _exitDialogOpen = false;
+  bool _isCurrentRoute = true;
+  FocusNode? _focusBeforeModal;
 
   FocusNode _nodeForBranch(int branchIndex) {
     return _navNodes.putIfAbsent(
@@ -90,20 +92,39 @@ class _TvShellState extends ConsumerState<TvShell> {
     return offstage;
   }
 
+  FocusNode? _deepestFocusedLeaf(FocusScopeNode scope) {
+    FocusNode? node = scope.focusedChild;
+    while (node is FocusScopeNode) {
+      node = node.focusedChild;
+    }
+    return node;
+  }
+
+  bool _isConcreteFocusLeaf(FocusNode? node) {
+    return node != null &&
+        node is! FocusScopeNode &&
+        !node.skipTraversal &&
+        node.canRequestFocus &&
+        !_isOffstage(node.context);
+  }
+
   void _focusContent({bool resetToFirst = false}) {
+    if (!_isCurrentRoute) return;
     _setExpanded(false);
     void applyFocus() {
-      if (!mounted) return;
-      final saved = _contentScope.focusedChild;
-      if (!resetToFirst &&
-          saved != null &&
-          saved.canRequestFocus &&
-          !_isOffstage(saved.context)) {
-        saved.requestFocus();
+      if (!mounted || !_isCurrentRoute) return;
+      final saved = _deepestFocusedLeaf(_contentScope);
+      if (!resetToFirst && _isConcreteFocusLeaf(saved)) {
+        saved!.requestFocus();
         return;
       }
       final firstVisible = _contentScope.traversalDescendants
-          .where((n) => n != _pillFocusNode && !_isOffstage(n.context))
+          .where(
+            (n) =>
+                n is! FocusScopeNode &&
+                n != _pillFocusNode &&
+                !_isOffstage(n.context),
+          )
           .firstOrNull;
       if (firstVisible != null) {
         firstVisible.requestFocus();
@@ -121,6 +142,7 @@ class _TvShellState extends ConsumerState<TvShell> {
   }
 
   void _focusSidebar() {
+    if (!_isCurrentRoute) return;
     _setExpanded(true);
     final node = _navNodes[widget.navigationShell.currentIndex];
     if (node != null) {
@@ -331,6 +353,37 @@ class _TvShellState extends ConsumerState<TvShell> {
       playerStateProvider.select((s) => s.currentSong),
     );
     final isPlaying = ref.watch(playerStateProvider.select((s) => s.isPlaying));
+    final isCurrentRoute = ModalRoute.isCurrentOf(context) ?? true;
+    if (isCurrentRoute != _isCurrentRoute) {
+      final wasCurrent = _isCurrentRoute;
+      _isCurrentRoute = isCurrentRoute;
+      if (wasCurrent && !isCurrentRoute) {
+        final primary = FocusManager.instance.primaryFocus;
+        if (_isConcreteFocusLeaf(primary) &&
+            primary!.ancestors.contains(_contentScope)) {
+          _focusBeforeModal = primary;
+        } else {
+          final leaf = _deepestFocusedLeaf(_contentScope);
+          _focusBeforeModal = _isConcreteFocusLeaf(leaf) ? leaf : null;
+        }
+      } else if (!wasCurrent && isCurrentRoute) {
+        final saved = _focusBeforeModal;
+        _focusBeforeModal = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_isCurrentRoute) return;
+          final primary = FocusManager.instance.primaryFocus;
+          final hasConcreteFocus =
+              _isConcreteFocusLeaf(primary) &&
+              (_contentScope.hasFocus || _sidebarScope.hasFocus);
+          if (hasConcreteFocus) return;
+          if (!_drawerExpanded && _isConcreteFocusLeaf(saved)) {
+            saved!.requestFocus();
+            return;
+          }
+          _focusContent();
+        });
+      }
+    }
 
     return PopScope(
       canPop: false,
@@ -379,6 +432,8 @@ class _TvShellState extends ConsumerState<TvShell> {
                           child: FocusScope(
                             node: _contentScope,
                             autofocus: true,
+                            canRequestFocus: isCurrentRoute,
+                            descendantsAreFocusable: isCurrentRoute,
                             onKeyEvent: _onContentKey,
                             child: Stack(
                               children: [
@@ -415,6 +470,8 @@ class _TvShellState extends ConsumerState<TvShell> {
                       ),
                     FocusScope(
                       node: _sidebarScope,
+                      canRequestFocus: isCurrentRoute,
+                      descendantsAreFocusable: isCurrentRoute,
                       onFocusChange: _setExpanded,
                       onKeyEvent: _onSidebarKey,
                       child: AnimatedContainer(

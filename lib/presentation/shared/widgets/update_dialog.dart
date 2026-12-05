@@ -20,12 +20,29 @@ class UpdateDialog extends ConsumerStatefulWidget {
 }
 
 class _UpdateDialogState extends ConsumerState<UpdateDialog> {
+  final FocusNode _primaryActionFocusNode = FocusNode(
+    debugLabel: 'updateDialogPrimaryAction',
+  );
+  UpdateStatus? _lastFocusedStatus;
   String _localVersion = '';
 
   @override
   void initState() {
     super.initState();
     _loadVersion();
+  }
+
+  @override
+  void dispose() {
+    _primaryActionFocusNode.dispose();
+    super.dispose();
+  }
+
+  bool _isActionableStatus(UpdateStatus status) {
+    return status == UpdateStatus.updateAvailable ||
+        status == UpdateStatus.downloadComplete ||
+        status == UpdateStatus.noUpdateAvailable ||
+        status == UpdateStatus.error;
   }
 
   Future<void> _loadVersion() async {
@@ -51,15 +68,33 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         state.status == UpdateStatus.installing ||
         state.status == UpdateStatus.restarting;
 
+    if (_isActionableStatus(state.status)) {
+      if (_lastFocusedStatus != state.status) {
+        _lastFocusedStatus = state.status;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_primaryActionFocusNode.canRequestFocus &&
+              !_primaryActionFocusNode.hasFocus) {
+            _primaryActionFocusNode.requestFocus();
+          }
+        });
+      }
+    } else {
+      _lastFocusedStatus = null;
+    }
+
     return PopScope(
       canPop: !isBusy,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) notifier.reset();
       },
-      child: AlertDialog(
-        title: _buildTitle(state, l10n),
-        content: _buildContent(context, state, l10n),
-        actions: _buildActions(context, state, l10n, notifier, isOffline),
+      child: FocusScope(
+        autofocus: true,
+        child: AlertDialog(
+          title: _buildTitle(state, l10n),
+          content: _buildContent(context, state, l10n),
+          actions: _buildActions(context, state, l10n, notifier, isOffline),
+        ),
       ),
     );
   }
@@ -219,6 +254,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
             child: Text(l10n.close),
           ),
           FilledButton.icon(
+            focusNode: _primaryActionFocusNode,
+            autofocus: true,
             onPressed: isLinuxTarget
                 ? () => notifier.installLinuxUpdate()
                 : () => notifier.installApk(),
@@ -230,13 +267,18 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         ];
 
       case UpdateStatus.updateAvailable:
+        final canAct = !isOffline;
         return [
           TextButton(
+            focusNode: canAct ? null : _primaryActionFocusNode,
+            autofocus: !canAct,
             onPressed: () => _close(context, notifier),
             child: Text(l10n.close),
           ),
           if (target == UpdateInstallTarget.manual)
             FilledButton.icon(
+              focusNode: canAct ? _primaryActionFocusNode : null,
+              autofocus: canAct,
               onPressed: isOffline
                   ? null
                   : () => _openReleases(context, notifier),
@@ -245,6 +287,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
             )
           else
             FilledButton.icon(
+              focusNode: canAct ? _primaryActionFocusNode : null,
+              autofocus: canAct,
               onPressed: isOffline ? null : () => notifier.downloadAndInstall(),
               icon: const Icon(LucideIcons.download),
               label: Text(l10n.downloadUpdate),
@@ -254,6 +298,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       case UpdateStatus.noUpdateAvailable:
         return [
           FilledButton(
+            focusNode: _primaryActionFocusNode,
+            autofocus: true,
             onPressed: () => _close(context, notifier),
             child: Text(l10n.close),
           ),
@@ -268,9 +314,12 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         final showRetry =
             state.result?.isNewer == true &&
             (canRetryLocalInstall || target != UpdateInstallTarget.manual);
+        final canRetry = showRetry && (canRetryLocalInstall || !isOffline);
 
         return [
           TextButton(
+            focusNode: canRetry ? null : _primaryActionFocusNode,
+            autofocus: !canRetry,
             onPressed: () => _close(context, notifier),
             child: Text(l10n.close),
           ),
@@ -284,6 +333,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
             ),
           if (showRetry)
             FilledButton.icon(
+              focusNode: canRetry ? _primaryActionFocusNode : null,
+              autofocus: canRetry,
               onPressed: canRetryLocalInstall
                   ? () => notifier.installLinuxUpdate()
                   : (isOffline ? null : () => notifier.downloadAndInstall()),

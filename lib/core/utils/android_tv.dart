@@ -2,26 +2,54 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// Detects Android TV / Leanback / remote-only boxes via MainActivity.
+/// Detects Android TV / Leanback / remote-only boxes via MainActivity, with a
+/// fallback to the value cached by `SonoraApplication` in SharedPreferences so
+/// headless `AudioService` startups and cold-boot channel races still detect TV.
 ///
 /// Combines uiMode, leanback features, `ro.build.characteristics=tv`, and
 /// missing touchscreen — hybrid STBs often omit FEATURE_LEANBACK alone.
 class AndroidTv {
   static const _channel = MethodChannel('com.gmstyle.sonora/android_tv');
 
+  /// Key written natively by `AndroidTvDetector.cacheInPreferences` into
+  /// `FlutterSharedPreferences` (without the `flutter.` prefix).
+  static const String nativeCachePrefKey = 'sonora_native_is_android_tv';
+
   /// Whether the current device should use the TV shell.
   ///
-  /// Returns `false` off Android and on any channel failure.
-  static Future<bool> isAndroidTv() async {
-    if (!Platform.isAndroid) return false;
+  /// Returns `false` off Android. When the `MainActivity` method channel is
+  /// not yet registered (e.g. headless `AudioService` warmup at boot or an
+  /// early cold-start race), falls back to [prefs]'s [nativeCachePrefKey] or
+  /// retries the channel briefly.
+  static Future<bool> isAndroidTv({
+    SharedPreferences? prefs,
+    @visibleForTesting bool? isAndroidOverride,
+    @visibleForTesting Duration retryDelay = const Duration(milliseconds: 100),
+  }) async {
+    if (!(isAndroidOverride ?? Platform.isAndroid)) return false;
+    final direct = await _invokeIsAndroidTv();
+    if (direct != null) return direct;
+
+    final cached = prefs?.getBool(nativeCachePrefKey);
+    if (cached != null) return cached;
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await Future<void>.delayed(retryDelay);
+      final retried = await _invokeIsAndroidTv();
+      if (retried != null) return retried;
+    }
+    return false;
+  }
+
+  static Future<bool?> _invokeIsAndroidTv() async {
     try {
-      final value = await _channel.invokeMethod<bool>('isAndroidTv');
-      return value ?? false;
+      return await _channel.invokeMethod<bool>('isAndroidTv');
     } on PlatformException {
-      return false;
+      return null;
     } on MissingPluginException {
-      return false;
+      return null;
     }
   }
 
