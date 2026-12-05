@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../datasources/remote/stream_datasource.dart';
 import '../datasources/remote/ytmusic_datasource.dart';
+import 'desktop_web_session.dart';
 import 'webview_cookie_reader.dart';
 import 'youtube_session_store.dart';
 
@@ -65,6 +66,7 @@ class YoutubeAccountService {
     store.cancelPendingSave();
     await ytm.clearAuthCookies(_client.cookieJar);
     await WebViewCookieReader.clearCookies();
+    await clearDesktopWebSession();
     await store.clear();
     await _refreshClients();
   }
@@ -73,6 +75,7 @@ class YoutubeAccountService {
   Future<void> handleRemoteRevocation() async {
     store.cancelPendingSave();
     await WebViewCookieReader.clearCookies();
+    await clearDesktopWebSession();
     await store.clear();
     streams.invalidatePoTokenSession();
   }

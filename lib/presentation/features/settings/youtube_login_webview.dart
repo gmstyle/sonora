@@ -10,6 +10,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../../data/services/webview_cookie_reader.dart';
+import '../../../data/services/youtube_login_rules.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/youtube_account_provider.dart';
 
@@ -118,22 +119,6 @@ class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
     );
   }
 
-  bool _isAuthFlowHost(String host) {
-    final lower = host.toLowerCase();
-    if (lower.isEmpty) return true;
-    return lower == 'accounts.youtube.com' ||
-        lower == 'consent.youtube.com' ||
-        lower == 'consent.google.com' ||
-        lower.startsWith('accounts.google.') ||
-        lower == 'myaccount.google.com' ||
-        lower == 'gds.google.com' ||
-        lower == 'myactivity.google.com' ||
-        (lower.endsWith('.google.com') &&
-            (lower.contains('accounts') || lower.contains('consent')));
-  }
-
-  bool _isMusicUrl(String url) => url.contains('music.youtube.com');
-
   Future<Map<String, String>> _readCookies() async {
     // Only YouTube origins — never read .google.com, whose SAPISID/SIDCC
     // values differ from .youtube.com and would overwrite the YT session.
@@ -231,7 +216,7 @@ class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
     Map<String, String> cookies,
   ) async {
     final url = await _controller.currentUrl() ?? '';
-    if (!_isMusicUrl(url)) {
+    if (!isMusicUrl(url)) {
       debugPrint('YT login: skip account fetch, url=$url');
       return null;
     }
@@ -342,11 +327,11 @@ class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
       final currentUrl = await _controller.currentUrl() ?? '';
       final host = Uri.tryParse(currentUrl)?.host ?? '';
       // Never navigate away while Google OAuth or YouTube SetSID is still running.
-      if (_isAuthFlowHost(host)) return;
+      if (isYoutubeAuthFlowHost(host)) return;
 
       // Always settle on Music before closing — youtube.com alone is not enough
       // for account_menu / LOGIN_INFO in the Dart jar.
-      if (!_isMusicUrl(currentUrl)) {
+      if (!isMusicUrl(currentUrl)) {
         await _ensureMusic();
         return;
       }

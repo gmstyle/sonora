@@ -11,6 +11,7 @@ import '../../../core/utils/platform_utils.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../features/settings/device_link_qr_panel.dart';
 import '../../features/settings/device_link_scanner_screen.dart';
+import '../../features/settings/youtube_login_linux.dart';
 import '../../features/settings/youtube_login_webview.dart';
 import '../../features/tv/widgets/tv_youtube_account_dialog.dart';
 import '../../providers/action_feedback_provider.dart';
@@ -189,8 +190,16 @@ Future<void> handleYoutubeAccountTap(
   }
 
   final isTv = ref.read(isAndroidTvProvider);
-  if (isTv || isLinux) {
+  if (isTv) {
     await DeviceLinkQrPanel.showAsDialog(context);
+    return;
+  }
+
+  if (isLinux) {
+    final ok = await YoutubeLoginLinuxDialog.open(context);
+    if (ok == true && context.mounted) {
+      ref.read(actionFeedbackProvider.notifier).report(l10n.accountSignedIn);
+    }
     return;
   }
 

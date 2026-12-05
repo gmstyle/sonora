@@ -11,8 +11,8 @@ MAINTAINER="Gabriele Martina <gabriele.martina@example.com>"
 HOMEPAGE="https://github.com/gmstyle/sonora"
 
 # ─── RPM / DEB dependencies ─────────────────────────────────────────────────
-DEB_DEPENDS="libgtk-3-0, libayatana-appindicator3-1, libmpv2"
-RPM_DEPENDS="gtk3, libappindicator-gtk3, mpv-libs"
+DEB_DEPENDS="libgtk-3-0, libayatana-appindicator3-1, libmpv2, libwebkit2gtk-4.1-0"
+RPM_DEPENDS="gtk3, libappindicator-gtk3, mpv-libs, webkit2gtk4.1"
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

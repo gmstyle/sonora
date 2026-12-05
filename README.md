@@ -65,7 +65,8 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 - **Optional sign-in**: use Sonora anonymously out of the box, or sign in with your YouTube Music account for personalized Home shelves, Quick Picks, and age-gated tracks
 - **YouTube Music library & remote sync**: browse your YouTube Music playlists, liked songs, albums, followed artists, and podcasts in the dedicated **YT Music** tab (with category filters, sorting, and Android TV support), create/rename/delete playlists, and sync likes, subscriptions, library saves, and playlist track edits directly from detail screens, context menus, and the player
 - **Android**: sign in directly inside the app via WebView
-- **Linux & Android TV**: link your account from a signed-in Android phone over local Wi-Fi by scanning an encrypted QR code (verified with a 6-digit confirmation code)
+- **Linux**: sign in directly in a native YouTube window (WebKitGTK), or link the account from a signed-in Android phone with a QR code
+- **Android TV**: link your account from a signed-in Android phone over local Wi-Fi by scanning an encrypted QR code (verified with a 6-digit confirmation code)
 
 ### 🧭 Explore
 
@@ -96,7 +97,7 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 |----------|-------------|
 | 🤖 Android | Android 11+ (API 30), phone and tablet |
 | 📺 Android TV | Sideload APK, 10-foot UI |
-| 🐧 Linux | x64 desktop |
+| 🐧 Linux | x64 desktop (WebKitGTK 4.1 for direct sign-in; installed by the packages) |
 
 Windows, macOS and iOS are not planned.
 
@@ -125,7 +126,8 @@ Grab the latest build from [GitHub Releases](https://github.com/gmstyle/sonora/r
 
 ```bash
 sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
-  libmpv-dev libayatana-appindicator3-dev libx11-dev libxi-dev
+  libmpv-dev libayatana-appindicator3-dev libx11-dev libxi-dev \
+  libwebkit2gtk-4.1-dev libsoup-3.0-dev
 ```
 
 </details>

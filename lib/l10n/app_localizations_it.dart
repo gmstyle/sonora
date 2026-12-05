@@ -979,6 +979,25 @@ class AppLocalizationsIt extends AppLocalizations {
       'L’accesso non è disponibile su questo dispositivo';
 
   @override
+  String get accountLoginDesktopStarting =>
+      'Apertura della finestra di accesso YouTube…';
+
+  @override
+  String get accountLoginDesktopHint =>
+      'Completa l’accesso nella finestra di YouTube appena aperta. Si chiude da sola quando la sessione è pronta.';
+
+  @override
+  String get accountLoginDesktopFinishing =>
+      'Accesso effettuato, sincronizzazione della libreria…';
+
+  @override
+  String get accountLoginDesktopFailed =>
+      'Accesso con Google non riuscito. Riprova o collega il dispositivo dal telefono.';
+
+  @override
+  String get accountLoginUseQr => 'Collega con il telefono';
+
+  @override
   String get deviceLinkTitle => 'Collega dispositivi';
 
   @override

@@ -43,6 +43,7 @@ import '../../../domain/models/ask_chat_models.dart';
 import '../player/widgets/equalizer_panel.dart';
 import 'device_link_qr_panel.dart';
 import 'device_link_scanner_screen.dart';
+import 'youtube_login_linux.dart';
 import 'youtube_login_webview.dart';
 
 class SettingsScreenContent extends ConsumerWidget {
@@ -1019,9 +1020,26 @@ class _AccountSection extends ConsumerWidget {
                     }
                   },
           ),
-        if (!signedIn && (isLinux || isTv))
+        if (!signedIn && isLinux && !isTv)
           SettingsButtonTile(
             title: l10n.accountSignIn,
+            subtitle: l10n.accountSignInHint,
+            icon: LucideIcons.logIn,
+            onPressed: isOffline
+                ? null
+                : () async {
+                    final ok = await YoutubeLoginLinuxDialog.open(context);
+                    if (ok == true && context.mounted) {
+                      ref
+                          .read(actionFeedbackProvider.notifier)
+                          .report(l10n.accountSignedIn);
+                    }
+                  },
+          ),
+        if (!signedIn && isLinux && !isTv) const Divider(height: 1),
+        if (!signedIn && (isLinux || isTv))
+          SettingsButtonTile(
+            title: l10n.accountLinkDevice,
             subtitle: l10n.deviceLinkQrHint,
             icon: LucideIcons.qrCode,
             onPressed: isOffline

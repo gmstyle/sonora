@@ -974,6 +974,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign-in isn’t available on this device';
 
   @override
+  String get accountLoginDesktopStarting =>
+      'Opening the YouTube sign-in window…';
+
+  @override
+  String get accountLoginDesktopHint =>
+      'Finish signing in inside the YouTube window that just opened. It closes by itself when the session is ready.';
+
+  @override
+  String get accountLoginDesktopFinishing => 'Signed in, syncing your library…';
+
+  @override
+  String get accountLoginDesktopFailed =>
+      'Couldn’t finish the Google sign-in. Try again, or link this device from your phone.';
+
+  @override
+  String get accountLoginUseQr => 'Link with my phone';
+
+  @override
   String get deviceLinkTitle => 'Link devices';
 
   @override

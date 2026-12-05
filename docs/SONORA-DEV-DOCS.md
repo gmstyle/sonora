@@ -220,7 +220,7 @@ lib/
         ├── downloads/                    # DownloadsScreen: active batches + completed groups (mobile accordion / tablet–wide split)
         ├── ask/                          # AskScreen (/ask hub) + AskChatNotifier + Rich Cards + Guided Sheets + Follow-up Chips + Pulse Drops (hidden on TV)
         ├── ytm_library/                  # YtmLibraryScreen (/ytmusic) + YtmLibraryFeedNotifier + split/mobile layouts + playlist create/rename dialog
-        ├── settings/                     # SettingsScreen + 3 layouts + local_sync_panel + youtube_login_webview + device_link_*
+        ├── settings/                     # SettingsScreen + 3 layouts + local_sync_panel + youtube_login_webview + youtube_login_linux + device_link_*
         └── tv/                           # Android TV 10-foot UI (TvShell, TvYoutubeAccountDialog, TvYtmLibraryScreen, dedicated TV screens & widgets)
 ```
 
@@ -793,7 +793,7 @@ To offer a premium, native-feeling user experience on both mobile and wide scree
 - **Device Casting** (`CastDialog`)
 - **Sleep Timer** (`showPlayerTimerDialog` inside `PlayerSharedWidgets`)
 - **Playlist import** (`ImportPlaylistDialog`): short form, so compact (<600dp) is a full-width modal bottom sheet; tablet (600–1199dp) is a centered dialog locked at 480dp; wide (≥1200dp) is locked at 560dp. The card width is fixed up front so pasting a long YouTube/Spotify URL cannot grow the overlay.
-- **YouTube Music Account** (`YoutubeAccountSheet` when signed in: bottom sheet below 1200dp, centered dialog at ≥1200dp, `TvYoutubeAccountDialog` on Android TV; when signed out, opens `YoutubeLoginWebView` on Android phone/tablet or `DeviceLinkQrPanel` dialog on Linux and Android TV).
+- **YouTube Music Account** (`YoutubeAccountSheet` when signed in: bottom sheet below 1200dp, centered dialog at ≥1200dp, `TvYoutubeAccountDialog` on Android TV; when signed out, opens `YoutubeLoginWebView` on Android phone/tablet, `YoutubeLoginLinuxDialog` (native WebKitGTK window) on Linux with the `DeviceLinkQrPanel` QR as fallback, or the `DeviceLinkQrPanel` dialog on Android TV).
 
 ---
 
@@ -1445,7 +1445,7 @@ Sonora supports optional YouTube Music sign-in so users can access personalized 
 ### 22.1 Session storage & service
 
 - **`YoutubeSessionStore`** ([youtube_session_store.dart](../lib/data/services/youtube_session_store.dart)): Persists filtered YouTube auth cookies and the cached `AccountInfo` card to `youtube_session.json` inside the application support directory (excluded from Settings backups).
-- **`YoutubeAccountService`** ([youtube_account_service.dart](../lib/data/services/youtube_account_service.dart)): Restores cookies into `YTMusic.cookieJar` at startup, applies new cookies via `applyAuthCookies` (forcing `SOCS=CAI`), reinitializes `YtmusicDatasource` with the active `gl`/`hl`, and calls `streams.invalidatePoTokenSession()` on sign-in, sign-out, or remote `LOGIN_INFO` revocation (clearing the BotGuard minter, URL cache, and active `SabrProxySession`s).
+- **`YoutubeAccountService`** ([youtube_account_service.dart](../lib/data/services/youtube_account_service.dart)): Restores cookies into `YTMusic.cookieJar` at startup, applies new cookies via `applyAuthCookies` (forcing `SOCS=CAI`), reinitializes `YtmusicDatasource` with the active `gl`/`hl`, and calls `streams.invalidatePoTokenSession()` on sign-in, sign-out, or remote `LOGIN_INFO` revocation (clearing the BotGuard minter, URL cache, and active `SabrProxySession`s). Sign-out and revocation also call `clearDesktopWebSession()` ([desktop_web_session.dart](../lib/data/services/desktop_web_session.dart)), which wipes the Linux WebKitGTK profile (`WebviewWindow.clearAll()`); cookies there are memory-only, but `localstorage`/`indexeddb` persist on disk.
 
 ### 22.2 Providers & Home reactivity
 
@@ -1457,7 +1457,8 @@ Sonora supports optional YouTube Music sign-in so users can access personalized 
 
 - **Android (phone/tablet, `!isAndroidTv`)**: `YoutubeLoginWebView` ([youtube_login_webview.dart](../lib/presentation/features/settings/youtube_login_webview.dart)) clears WebView cookies asynchronously via `MainActivity.clearWebViewCookies`, strips `; wv)` / `Version/4.0` from the system WebView UA (`MainActivity.getDefaultUserAgent`), runs Google `ServiceLogin` directly, settles on `music.youtube.com`, captures cookies only from YouTube origins (`WebViewCookieReader`, never `.google.com`) plus `account_menu` `AccountInfo` (`SESSION_INDEX`, `DELEGATED_SESSION_ID`, `VISITOR_DATA`), and applies them via `youtubeAccountProvider`.
 - **Cookie rotation & revocation**: `YTMusic.onSessionCookiesChanged` triggers a debounced `YoutubeSessionStore.scheduleSaveFrom` so rotated cookies persist to `youtube_session.json`; `onSessionRevoked` clears local session state if YouTube explicitly wipes `LOGIN_INFO`.
-- **Linux & Android TV (`isLinux || isAndroidTv`)**: `DeviceLinkQrPanel` ([device_link_qr_panel.dart](../lib/presentation/features/settings/device_link_qr_panel.dart)) starts an ephemeral LAN HTTP server (`DeviceLinkServer`, skipping virtual/tunnel network interfaces when selecting the LAN IPv4) and renders a QR offer (`sonora-link:1:<ip>:<port>:<keyBase64Url>`, 3-minute TTL) alongside a 6-digit HMAC-SHA256 SAS confirmation code (`DeviceLinkOffer` in [device_link.dart](../lib/data/services/device_link.dart)). On a signed-in Android phone, `DeviceLinkScannerScreen` ([device_link_scanner_screen.dart](../lib/presentation/features/settings/device_link_scanner_screen.dart)) scans the QR, seals cookies + cached `AccountInfo` with 256-bit AES-GCM (`DeviceLinkCrypto`), and POSTs the payload to `/session`. Both Sign-in and Link Device CTAs are disabled while `isOfflineProvider` is true.
+- **Linux (phone-free, `isLinux`)**: `YoutubeLoginLinuxDialog` ([youtube_login_linux.dart](../lib/presentation/features/settings/youtube_login_linux.dart)) opens a native WebKitGTK window through `desktop_webview_window` (`webview_flutter` has no Linux implementation), and keeps Google popups/`target=_blank` links in the same window with an injected script. It polls `getAllCookies()` (per current URI) plus `location.href`, collects cookies only from YouTube hosts through `YoutubeLoginCookieCollector` ([youtube_login_rules.dart](../lib/data/services/youtube_login_rules.dart)), and finishes on `music.youtube.com` once `SAPISID` + `LOGIN_INFO` have been stable for 2s. The cookies are normalized onto `.youtube.com` and applied through `youtubeAccountProvider`; the window and profile are cleared with `WebviewWindow.clearAll()` before and after the flow.
+- **Linux & Android TV device link (`isAndroidTv`, or `isLinux` fallback)**: `DeviceLinkQrPanel` ([device_link_qr_panel.dart](../lib/presentation/features/settings/device_link_qr_panel.dart)) starts an ephemeral LAN HTTP server (`DeviceLinkServer`, skipping virtual/tunnel network interfaces when selecting the LAN IPv4) and renders a QR offer (`sonora-link:1:<ip>:<port>:<keyBase64Url>`, 3-minute TTL) alongside a 6-digit HMAC-SHA256 SAS confirmation code (`DeviceLinkOffer` in [device_link.dart](../lib/data/services/device_link.dart)). On a signed-in Android phone, `DeviceLinkScannerScreen` ([device_link_scanner_screen.dart](../lib/presentation/features/settings/device_link_scanner_screen.dart)) scans the QR, seals cookies + cached `AccountInfo` with 256-bit AES-GCM (`DeviceLinkCrypto`), and POSTs the payload to `/session`. Both Sign-in and Link Device CTAs are disabled while `isOfflineProvider` is true.
 
 ### 22.4 Shell entry points & Account Details UI
 
@@ -1467,7 +1468,7 @@ Shared widgets live in [youtube_account_button.dart](../lib/presentation/shared/
 - **Tablet (`TabletShell`)**: `YoutubeAccountRailButton` sits at the bottom of the `NavigationRail`, directly above Settings (no Settings gear in the Tablet Home `AppBar`).
 - **Wide (`WideShell`)**: Uses `YoutubeAccountRailButton` when collapsed (`72px`) and a full account row (`YoutubeAccountAvatar` + display name from `resolveYoutubeAccountLabel`) when expanded (`240px`), above Settings.
 - **Android TV (`TvShell`)**: Focusable `_TvNavItem` above Settings in the left overlay drawer; when signed in, opens the D-pad navigable `TvYoutubeAccountDialog`; when signed out, opens the D-pad `DeviceLinkQrPanel` dialog.
-- **Settings (`_AccountSection`)**: Shares `YoutubeAccountAvatar`, `confirmYoutubeSignOut` (which also clears Android WebView cookies), and the same `isAndroid && !isTv` vs `isLinux || isTv` routing.
+- **Settings (`_AccountSection`)**: Shares `YoutubeAccountAvatar` and `confirmYoutubeSignOut` (which clears Android WebView cookies and the Linux WebKitGTK profile). Signed-out routing is `isAndroid && !isTv` → `YoutubeLoginWebView`, `isLinux && !isTv` → `YoutubeLoginLinuxDialog` with a secondary "Link a device" QR tile, `isTv` → QR only.
 
 ### 22.5 Personal YT Music Library & Remote Sync
 

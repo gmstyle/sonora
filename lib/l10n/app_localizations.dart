@@ -1660,6 +1660,36 @@ abstract class AppLocalizations {
   /// **'Sign-in isn’t available on this device'**
   String get accountSignInUnavailable;
 
+  /// No description provided for @accountLoginDesktopStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the YouTube sign-in window…'**
+  String get accountLoginDesktopStarting;
+
+  /// No description provided for @accountLoginDesktopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in inside the YouTube window that just opened. It closes by itself when the session is ready.'**
+  String get accountLoginDesktopHint;
+
+  /// No description provided for @accountLoginDesktopFinishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in, syncing your library…'**
+  String get accountLoginDesktopFinishing;
+
+  /// No description provided for @accountLoginDesktopFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t finish the Google sign-in. Try again, or link this device from your phone.'**
+  String get accountLoginDesktopFailed;
+
+  /// No description provided for @accountLoginUseQr.
+  ///
+  /// In en, this message translates to:
+  /// **'Link with my phone'**
+  String get accountLoginUseQr;
+
   /// No description provided for @deviceLinkTitle.
   ///
   /// In en, this message translates to:
