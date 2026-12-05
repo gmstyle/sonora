@@ -3308,4 +3308,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aaYtmLikedSongsSubtitle => 'Liked on YouTube Music';
+
+  @override
+  String get suggestedSongs => 'Suggested songs';
+
+  @override
+  String get suggestedSongsEmpty => 'No suggestions available right now';
 }

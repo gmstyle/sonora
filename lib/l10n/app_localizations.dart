@@ -5810,6 +5810,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Liked on YouTube Music'**
   String get aaYtmLikedSongsSubtitle;
+
+  /// No description provided for @suggestedSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested songs'**
+  String get suggestedSongs;
+
+  /// No description provided for @suggestedSongsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No suggestions available right now'**
+  String get suggestedSongsEmpty;
 }
 
 class _AppLocalizationsDelegate

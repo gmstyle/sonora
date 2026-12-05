@@ -12,12 +12,14 @@ import '../../../core/utils/layout_breakpoints.dart';
 import '../../../domain/models/library_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/action_feedback_provider.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/library_notifier.dart';
 import '../../providers/play_playlist_use_case_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/start_radio_use_case_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../../shared/widgets/ytm_detail_action_button.dart';
+import '../../shared/widgets/playlist_suggestions_section.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/shimmer_loading.dart';
@@ -312,13 +314,35 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
                           playlistVideosProvider(widget.playlist.playlistId),
                         ),
                       ),
-                      data: (videos) => _VideoTracklist(
-                        videos: videos,
-                        playlistId: widget.playlist.playlistId,
-                        isEditable:
+                      data: (videos) {
+                        final isEditable =
                             widget.playlist.isEditable &&
-                            !isYtmSystemPlaylistId(widget.playlist.playlistId),
-                      ),
+                            !isYtmSystemPlaylistId(widget.playlist.playlistId);
+                        final showSuggestions =
+                            isEditable &&
+                            ref.watch(youtubeAccountProvider).signedIn &&
+                            !ref.watch(isOfflineProvider);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _VideoTracklist(
+                              videos: videos,
+                              playlistId: widget.playlist.playlistId,
+                              isEditable: isEditable,
+                            ),
+                            if (showSuggestions)
+                              PlaylistSuggestionsSection.ytm(
+                                playlistId: widget.playlist.playlistId,
+                                playlistName: widget.playlist.name,
+                                initialContinuation:
+                                    widget.playlist.suggestionsContinuation,
+                                existingVideoIds: {
+                                  for (final v in videos) v.videoId,
+                                },
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],

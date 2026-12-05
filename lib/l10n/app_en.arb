@@ -1447,5 +1447,7 @@
   "ytmAddedToPlaylist": "Added to YT Music playlist",
   "ytmRemovedFromPlaylist": "Removed from YT Music playlist",
   "aaYtmLibrarySubtitle": "Your YouTube Music library",
-  "aaYtmLikedSongsSubtitle": "Liked on YouTube Music"
+  "aaYtmLikedSongsSubtitle": "Liked on YouTube Music",
+  "suggestedSongs": "Suggested songs",
+  "suggestedSongsEmpty": "No suggestions available right now"
 }

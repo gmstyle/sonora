@@ -77,6 +77,11 @@ class YtmusicDatasource {
   Future<List<VideoDetailed>> getPlaylistVideos(String playlistId) =>
       client.getPlaylistVideos(playlistId);
 
+  Future<PlaylistSuggestionsResult> getPlaylistSuggestions(
+    String playlistId, {
+    String? continuation,
+  }) => client.getPlaylistSuggestions(playlistId, continuation: continuation);
+
   Future<WatchPlaylistResult> getWatchPlaylist({
     String? videoId,
     String? playlistId,

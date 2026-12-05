@@ -3324,4 +3324,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get aaYtmLikedSongsSubtitle => 'Piaciuti su YouTube Music';
+
+  @override
+  String get suggestedSongs => 'Brani consigliati';
+
+  @override
+  String get suggestedSongsEmpty =>
+      'Nessun suggerimento disponibile al momento';
 }

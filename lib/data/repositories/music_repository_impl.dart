@@ -89,6 +89,12 @@ class MusicRepositoryImpl implements MusicRepository {
       _ytmusic.getPlaylistVideos(playlistId);
 
   @override
+  Future<PlaylistSuggestionsResult> getPlaylistSuggestions(
+    String playlistId, {
+    String? continuation,
+  }) => _ytmusic.getPlaylistSuggestions(playlistId, continuation: continuation);
+
+  @override
   Future<String> getStreamUrl(String videoId, {MediaQuality? quality}) =>
       _stream.getStreamUrl(videoId, audioQuality: quality);
 

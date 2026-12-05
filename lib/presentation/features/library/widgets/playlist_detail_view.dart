@@ -19,6 +19,7 @@ import '../../../shared/widgets/entity_banner_header.dart';
 import '../../../shared/widgets/entity_wide_body.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/playlist_cover_collage.dart';
+import '../../../shared/widgets/playlist_suggestions_section.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
 import '../../../shared/widgets/thumbnail_widget.dart';
 import '../../../shared/widgets/song_tile.dart';
@@ -305,11 +306,24 @@ class _PlaylistDetailContentState
             ],
             data: (loadedEntries) {
               final displayEntries = _localEntries ?? loadedEntries;
+              final existingIds = {for (final e in displayEntries) e.videoId};
+              final suggestionsSliver = SliverPadding(
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, bottomPad),
+                sliver: SliverToBoxAdapter(
+                  child: PlaylistSuggestionsSection.local(
+                    localPlaylistId: widget.playlist.id,
+                    playlistName: widget.playlist.name,
+                    existingVideoIds: existingIds,
+                    onAdded: widget.onUpdated,
+                  ),
+                ),
+              );
+
               if (displayEntries.isEmpty) {
                 return [
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, bottomPad),
+                      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8),
                       child: EmptyStateWidget(
                         icon: LucideIcons.listVideo,
                         title: AppLocalizations.of(context)!.emptyPlaylist,
@@ -317,12 +331,13 @@ class _PlaylistDetailContentState
                       ),
                     ),
                   ),
+                  suggestionsSliver,
                 ];
               }
 
               return [
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(hPad, 16, hPad, bottomPad),
+                  padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8),
                   sliver: SliverReorderableList(
                     itemCount: displayEntries.length,
                     proxyDecorator: (child, index, animation) =>
@@ -437,6 +452,7 @@ class _PlaylistDetailContentState
                         _reorder(displayEntries, oldIndex, newIndex),
                   ),
                 ),
+                suggestionsSliver,
               ];
             },
           ),
