@@ -463,42 +463,40 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
 
     final recent = _recentlyCreated[cleanId];
     if (recent != null) {
-      final p = recent.playlist;
       _recentlyCreated[cleanId] = (
-        playlist: PlaylistDetailed(
-          type: p.type,
-          playlistId: p.playlistId,
-          name: trimmed,
-          artists: p.artists,
-          thumbnails: p.thumbnails,
-          isExplicit: p.isExplicit,
-        ),
+        playlist: _copyPlaylistWithName(recent.playlist, trimmed),
         createdAt: recent.createdAt,
       );
     }
 
     var changed = false;
-    final updated = [
-      for (final item in state.items)
-        if (item is PlaylistDetailed &&
-            normalizeYtmPlaylistId(item.playlistId) == cleanId) ...[
-          () {
-            changed = true;
-            return PlaylistDetailed(
-              type: item.type,
-              playlistId: item.playlistId,
-              name: trimmed,
-              artists: item.artists,
-              thumbnails: item.thumbnails,
-              isExplicit: item.isExplicit,
-            );
-          }(),
-        ] else
-          item,
-    ];
+    final updated = <Object>[];
+    for (final item in state.items) {
+      if (item is PlaylistDetailed &&
+          normalizeYtmPlaylistId(item.playlistId) == cleanId) {
+        changed = true;
+        updated.add(_copyPlaylistWithName(item, trimmed));
+      } else {
+        updated.add(item);
+      }
+    }
     if (changed) {
       state = state.copyWith(items: updated);
     }
+  }
+
+  PlaylistDetailed _copyPlaylistWithName(
+    PlaylistDetailed playlist,
+    String name,
+  ) {
+    return PlaylistDetailed(
+      type: playlist.type,
+      playlistId: playlist.playlistId,
+      name: name,
+      artists: playlist.artists,
+      thumbnails: playlist.thumbnails,
+      isExplicit: playlist.isExplicit,
+    );
   }
 
   /// Optimistically removes a deleted playlist from the current feed.

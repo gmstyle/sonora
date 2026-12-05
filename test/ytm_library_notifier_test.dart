@@ -22,6 +22,7 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
     String? params,
     String? continuation,
   }) async {
+    calls.add('library:$browseId');
     return LibraryPageResult(items: const []);
   }
 
@@ -397,5 +398,29 @@ void main() {
       feed.items.whereType<PlaylistDetailed>().map((p) => p.playlistId),
       contains('PL_new_123'),
     );
+  });
+
+  test('mutations do not instantiate or fetch ytmLibraryFeedProvider when tab was never opened', () async {
+    final repo = _FakeMusicRepository();
+    final account = _FakeYoutubeAccount(true);
+    final container = ProviderContainer(
+      overrides: [
+        musicRepositoryProvider.overrideWithValue(repo),
+        youtubeAccountProvider.overrideWith(() => account),
+        isOfflineProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    expect(
+      await container
+          .read(ytmLibraryActionsProvider.notifier)
+          .rateSong('dQw4w9WgXcQ', LikeStatus.like),
+      isTrue,
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(container.read(ytmLibraryFeedProvider.exists), isFalse);
+    expect(repo.calls, ['rateSong:dQw4w9WgXcQ:like']);
   });
 }

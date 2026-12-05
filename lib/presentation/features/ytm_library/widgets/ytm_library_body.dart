@@ -366,6 +366,7 @@ class _YtmQuickActionTile extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: ListTile(
+        enabled: enabled,
         leading: Container(
           width: 48,
           height: 48,

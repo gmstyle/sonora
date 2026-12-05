@@ -270,7 +270,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
             videoIds: videoIds,
             description: description,
           );
-      if (createdId.isNotEmpty) {
+      if (createdId.isNotEmpty && ref.read(ytmLibraryFeedProvider.exists)) {
         final authorName = ref
             .read(youtubeAccountInfoProvider)
             .asData
@@ -300,6 +300,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   }
 
   void _refreshLibraryFeed() {
+    if (!ref.read(ytmLibraryFeedProvider.exists)) return;
     unawaited(ref.read(ytmLibraryFeedProvider.notifier).refresh());
   }
 
@@ -471,9 +472,11 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref
           .read(musicRepositoryProvider)
           .renameYtmPlaylist(cleanId, trimmed);
-      ref
-          .read(ytmLibraryFeedProvider.notifier)
-          .applyPlaylistRenamed(cleanId, trimmed);
+      if (ref.read(ytmLibraryFeedProvider.exists)) {
+        ref
+            .read(ytmLibraryFeedProvider.notifier)
+            .applyPlaylistRenamed(cleanId, trimmed);
+      }
       _refreshLibraryFeed();
       _invalidatePlaylist(cleanId, includeVideos: false);
       ref.invalidate(ytmPlaylistTargetsProvider);
@@ -502,7 +505,9 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     _addPending(key);
     try {
       await ref.read(musicRepositoryProvider).deleteYtmPlaylist(cleanId);
-      ref.read(ytmLibraryFeedProvider.notifier).applyPlaylistDeleted(cleanId);
+      if (ref.read(ytmLibraryFeedProvider.exists)) {
+        ref.read(ytmLibraryFeedProvider.notifier).applyPlaylistDeleted(cleanId);
+      }
       _refreshLibraryFeed();
       _invalidatePlaylist(cleanId);
       ref.invalidate(ytmPlaylistTargetsProvider);
