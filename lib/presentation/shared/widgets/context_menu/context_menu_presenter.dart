@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/link/sonora_link.dart';
+import '../../../../core/utils/ytm_ids.dart';
 import '../../../../domain/usecases/player/start_radio_use_case.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../features/player/player_navigation.dart';
@@ -127,7 +128,12 @@ Future<void> shareSonoraLinkFromMenu(
 /// (e.g. `artistId` / `albumId` on the current go_router match).
 bool isOnEntityPage(BuildContext context, String paramKey, String id) {
   try {
-    return GoRouterState.of(context).pathParameters[paramKey] == id;
+    final current = GoRouterState.of(context).pathParameters[paramKey];
+    if (current == null) return false;
+    if (paramKey == 'playlistId' || paramKey == 'browseId') {
+      return normalizeYtmPlaylistId(current) == normalizeYtmPlaylistId(id);
+    }
+    return current == id;
   } catch (_) {
     return false;
   }

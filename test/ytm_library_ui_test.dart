@@ -4,6 +4,7 @@ import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,7 @@ import 'package:sonora/presentation/shared/widgets/context_menu/podcast_context_
 import 'package:sonora/presentation/shared/widgets/context_menu/song_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_full_provider.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/ytm_playlist_picker_sheet.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu_sheet.dart';
 import 'package:sonora/presentation/shared/widgets/detail_actions_bar.dart';
 import 'package:sonora/presentation/shared/widgets/episode_tile.dart';
 import 'package:sonora/presentation/shared/widgets/playlist_card.dart';
@@ -162,6 +164,11 @@ class _FakeRepo extends Fake implements MusicRepository {
     String? videoId,
   }) async {
     mutationCalls.add('remove:$playlistId:$setVideoId:$videoId');
+  }
+
+  @override
+  Future<void> deleteYtmPlaylist(String playlistId) async {
+    mutationCalls.add('delete:$playlistId');
   }
 
   @override
@@ -951,6 +958,228 @@ void main() {
           .getSize(find.byType(YtmPlaylistPickerSheet))
           .height;
       expect(emptyHeight, lessThan(420));
+    },
+  );
+
+  testWidgets(
+    'deleting a YTM playlist from overflow menu on detail route pops back to /ytmusic even with VL prefix mismatch',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = _FakeRepo();
+      final router = GoRouter(
+        initialLocation: '/ytmusic',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) => navigationShell,
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, state) =>
+                        const Scaffold(body: Text('Home Branch')),
+                    routes: [
+                      GoRoute(
+                        path: 'playlist/:playlistId',
+                        builder: (context, state) {
+                          final routeId = state.pathParameters['playlistId']!;
+                          return Scaffold(
+                            body: Column(
+                              children: [
+                                Text('Playlist Detail $routeId'),
+                                TextButton(
+                                  onPressed: () =>
+                                      ContextMenuSheet.showForPlaylist(
+                                        context,
+                                        playlistId: 'VL$routeId',
+                                        name: 'Owned Playlist',
+                                        isYtmEditable: true,
+                                      ),
+                                  child: const Text('Overflow'),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/ytmusic',
+                    builder: (context, state) => Scaffold(
+                      body: TextButton(
+                        onPressed: () => context.push('/playlist/PL_owned'),
+                        child: const Text('Open YTM Playlist'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isAndroidTvProvider.overrideWithValue(false),
+            isOfflineProvider.overrideWithValue(false),
+            youtubeAccountProvider.overrideWith(
+              () => _FakeYoutubeAccount(true),
+            ),
+            musicRepositoryProvider.overrideWithValue(repo),
+            libraryNotifierProvider.overrideWith(_IdleLibraryNotifier.new),
+            playerStateProvider.overrideWith(_FakePlayer.new),
+            allDownloadsProvider.overrideWith(
+              (_) => Stream.value(const <DownloadModel>[]),
+            ),
+            likedPlaylistProvider.overrideWith((_, _) => Stream.value(null)),
+            playlistProvider.overrideWith((ref, id) => repo.getPlaylist(id)),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open YTM Playlist'));
+      await tester.pumpAndSettle();
+      expect(find.text('Playlist Detail PL_owned'), findsOneWidget);
+
+      await tester.tap(find.text('Overflow'));
+      await tester.pumpAndSettle();
+      expect(find.text('Go to playlist'), findsNothing);
+
+      await tester.tap(find.text('Delete YT Music playlist'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(repo.mutationCalls, contains('delete:PL_owned'));
+      expect(find.text('Playlist Detail PL_owned'), findsNothing);
+      expect(find.text('Open YTM Playlist'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'deleting a YTM playlist from YtmDetailActionButton pops back to /ytmusic',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = _FakeRepo();
+      final router = GoRouter(
+        initialLocation: '/ytmusic',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, navigationShell) => navigationShell,
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (context, state) =>
+                        const Scaffold(body: Text('Home Branch')),
+                    routes: [
+                      GoRoute(
+                        path: 'playlist/:playlistId',
+                        builder: (context, state) {
+                          final routeId = state.pathParameters['playlistId']!;
+                          return Scaffold(
+                            body: Column(
+                              children: [
+                                Text('Playlist Detail $routeId'),
+                                YtmDetailActionButton.playlist(
+                                  playlistId: 'VL$routeId',
+                                  name: 'Owned Playlist',
+                                  isEditable: true,
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/ytmusic',
+                    builder: (context, state) => Scaffold(
+                      body: TextButton(
+                        onPressed: () => context.push('/playlist/PL_owned'),
+                        child: const Text('Open YTM Playlist'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isAndroidTvProvider.overrideWithValue(false),
+            isOfflineProvider.overrideWithValue(false),
+            youtubeAccountProvider.overrideWith(
+              () => _FakeYoutubeAccount(true),
+            ),
+            musicRepositoryProvider.overrideWithValue(repo),
+            libraryNotifierProvider.overrideWith(_IdleLibraryNotifier.new),
+            playerStateProvider.overrideWith(_FakePlayer.new),
+            allDownloadsProvider.overrideWith(
+              (_) => Stream.value(const <DownloadModel>[]),
+            ),
+            likedPlaylistProvider.overrideWith((_, _) => Stream.value(null)),
+            playlistProvider.overrideWith((ref, id) => repo.getPlaylist(id)),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('en'),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open YTM Playlist'));
+      await tester.pumpAndSettle();
+      expect(find.text('Playlist Detail PL_owned'), findsOneWidget);
+
+      await tester.tap(find.byType(YtmDetailActionButton));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Delete YT Music playlist'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(repo.mutationCalls, contains('delete:PL_owned'));
+      expect(find.text('Playlist Detail PL_owned'), findsNothing);
+      expect(find.text('Open YTM Playlist'), findsOneWidget);
     },
   );
 }
