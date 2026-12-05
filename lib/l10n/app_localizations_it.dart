@@ -3265,22 +3265,22 @@ class AppLocalizationsIt extends AppLocalizations {
   String get ytmUnsubscribeArtist => 'Non seguire su YT Music';
 
   @override
-  String get ytmSaveAlbum => 'Salva album su YT Music';
+  String get ytmSaveAlbum => 'Salva album nella libreria YT Music';
 
   @override
-  String get ytmRemoveAlbum => 'Rimuovi album da YT Music';
+  String get ytmRemoveAlbum => 'Rimuovi album dalla libreria YT Music';
 
   @override
-  String get ytmSavePlaylist => 'Salva playlist su YT Music';
+  String get ytmSavePlaylist => 'Salva playlist nella libreria YT Music';
 
   @override
-  String get ytmRemovePlaylist => 'Rimuovi playlist da YT Music';
+  String get ytmRemovePlaylist => 'Rimuovi playlist dalla libreria YT Music';
 
   @override
-  String get ytmSavePodcast => 'Salva podcast su YT Music';
+  String get ytmSavePodcast => 'Salva podcast nella libreria YT Music';
 
   @override
-  String get ytmRemovePodcast => 'Rimuovi podcast da YT Music';
+  String get ytmRemovePodcast => 'Rimuovi podcast dalla libreria YT Music';
 
   @override
   String get ytmActionFailed =>

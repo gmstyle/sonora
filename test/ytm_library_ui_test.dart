@@ -879,7 +879,7 @@ void main() {
           body: PlaylistContextMenuSheet(playlistId: 'LM', name: 'Liked Music'),
         ),
       );
-      expect(find.text('Save playlist to YT Music'), findsNothing);
+      expect(find.text('Save playlist to YT Music library'), findsNothing);
       expect(find.text('Delete YT Music playlist'), findsNothing);
 
       final playlistCompleter = Completer<PlaylistFull>();
@@ -898,7 +898,7 @@ void main() {
       );
 
       // While playlistProvider is loading, never flash "Save playlist".
-      expect(find.text('Save playlist to YT Music'), findsNothing);
+      expect(find.text('Save playlist to YT Music library'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       playlistCompleter.complete(
@@ -916,7 +916,7 @@ void main() {
 
       expect(find.text('Rename YT Music playlist'), findsOneWidget);
       expect(find.text('Delete YT Music playlist'), findsOneWidget);
-      expect(find.text('Save playlist to YT Music'), findsNothing);
+      expect(find.text('Save playlist to YT Music library'), findsNothing);
     },
   );
 

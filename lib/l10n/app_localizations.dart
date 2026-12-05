@@ -5694,37 +5694,37 @@ abstract class AppLocalizations {
   /// No description provided for @ytmSaveAlbum.
   ///
   /// In en, this message translates to:
-  /// **'Save album to YT Music'**
+  /// **'Save album to YT Music library'**
   String get ytmSaveAlbum;
 
   /// No description provided for @ytmRemoveAlbum.
   ///
   /// In en, this message translates to:
-  /// **'Remove album from YT Music'**
+  /// **'Remove album from YT Music library'**
   String get ytmRemoveAlbum;
 
   /// No description provided for @ytmSavePlaylist.
   ///
   /// In en, this message translates to:
-  /// **'Save playlist to YT Music'**
+  /// **'Save playlist to YT Music library'**
   String get ytmSavePlaylist;
 
   /// No description provided for @ytmRemovePlaylist.
   ///
   /// In en, this message translates to:
-  /// **'Remove playlist from YT Music'**
+  /// **'Remove playlist from YT Music library'**
   String get ytmRemovePlaylist;
 
   /// No description provided for @ytmSavePodcast.
   ///
   /// In en, this message translates to:
-  /// **'Save podcast to YT Music'**
+  /// **'Save podcast to YT Music library'**
   String get ytmSavePodcast;
 
   /// No description provided for @ytmRemovePodcast.
   ///
   /// In en, this message translates to:
-  /// **'Remove podcast from YT Music'**
+  /// **'Remove podcast from YT Music library'**
   String get ytmRemovePodcast;
 
   /// No description provided for @ytmActionFailed.
