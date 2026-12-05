@@ -247,5 +247,57 @@ void main() {
       // Unseen tracks (rel2, liked_unseen) come before previously shown rel1.
       expect(refreshed.map((t) => t.videoId).toSet(), {'rel2', 'liked_unseen'});
     });
+
+    test('forYtmPlaylist falls back on refresh when no continuation token or when native repeats already-shown tracks', () async {
+      final music = _FakeMusicRepository()
+        ..onSuggestions = (pid, cont) {
+          return PlaylistSuggestionsResult(
+            tracks: [_video('same1')],
+            continuation: cont,
+          );
+        }
+        ..searchResult = [
+          SongDetailed(
+            type: 'SONG',
+            videoId: 'fresh_fallback',
+            name: 'Fresh Fallback',
+            artists: [ArtistBasic(name: 'Artist F')],
+            thumbnails: const [],
+          ),
+        ];
+      final library = _FakeLibraryRepository();
+      final useCase = GetPlaylistSuggestionsUseCase(
+        music,
+        library,
+        random: Random(5),
+      );
+
+      // Refresh without continuation skips native and goes straight to fallback.
+      final noCont = await useCase.forYtmPlaylist(
+        playlistId: 'PL_1',
+        playlistName: 'Indie',
+        existingVideoIds: const {},
+        continuation: null,
+        excludeVideoIds: {'same1'},
+        refreshCount: 1,
+      );
+      expect(music.calls, ['search:Indie']);
+      expect(noCont.tracks.map((t) => t.videoId), ['fresh_fallback']);
+      expect(noCont.continuation, isNull);
+
+      music.calls.clear();
+
+      // Native returns only already-shown tracks -> falls back instead of repeating.
+      final allSeen = await useCase.forYtmPlaylist(
+        playlistId: 'PL_1',
+        playlistName: 'Indie',
+        existingVideoIds: const {},
+        continuation: 'tok_repeat',
+        excludeVideoIds: {'same1'},
+        refreshCount: 1,
+      );
+      expect(allSeen.tracks.map((t) => t.videoId), ['fresh_fallback']);
+      expect(allSeen.continuation, isNull);
+    });
   });
 }

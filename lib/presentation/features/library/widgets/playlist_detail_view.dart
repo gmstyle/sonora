@@ -312,7 +312,7 @@ class _PlaylistDetailContentState
                 sliver: SliverToBoxAdapter(
                   child: PlaylistSuggestionsSection.local(
                     localPlaylistId: widget.playlist.id,
-                    playlistName: widget.playlist.name,
+                    playlistName: freshPlaylist.name,
                     existingVideoIds: existingIds,
                     onAdded: widget.onUpdated,
                   ),

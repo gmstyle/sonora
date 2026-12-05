@@ -656,26 +656,40 @@ class _TvPlaylistSuggestionsSection extends ConsumerStatefulWidget {
 
 class _TvPlaylistSuggestionsSectionState
     extends ConsumerState<_TvPlaylistSuggestionsSection> {
-  late final YtmPlaylistSuggestionsKey _key = YtmPlaylistSuggestionsKey(
-    widget.playlistId,
-  );
+  YtmPlaylistSuggestionsKey get _key =>
+      YtmPlaylistSuggestionsKey(widget.playlistId);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(
-        ref
-            .read(playlistSuggestionsProvider(_key).notifier)
-            .ensureLoaded(
-              playlistName: widget.playlistName,
-              existingVideoIds: widget.existingVideoIds,
-              initialContinuation: widget.initialContinuation,
-              isOffline: false,
-            ),
-      );
+      _ensureLoaded();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant _TvPlaylistSuggestionsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playlistId != widget.playlistId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _ensureLoaded();
+      });
+    }
+  }
+
+  void _ensureLoaded() {
+    unawaited(
+      ref
+          .read(playlistSuggestionsProvider(_key).notifier)
+          .ensureLoaded(
+            playlistName: widget.playlistName,
+            existingVideoIds: widget.existingVideoIds,
+            initialContinuation: widget.initialContinuation,
+            isOffline: false,
+          ),
+    );
   }
 
   Future<void> _refresh() async {
@@ -710,7 +724,9 @@ class _TvPlaylistSuggestionsSectionState
     final visibleTracks = state.tracks
         .where((t) => !widget.existingVideoIds.contains(t.videoId))
         .toList();
-    final busy = state.isLoading || state.isRefreshing;
+    final isInitialLoading =
+        (state.isLoading || !state.initialized) && visibleTracks.isEmpty;
+    final busy = state.isLoading || state.isRefreshing || !state.initialized;
 
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 20),
@@ -779,7 +795,7 @@ class _TvPlaylistSuggestionsSectionState
               ],
             ),
           ),
-          if (state.isLoading && visibleTracks.isEmpty)
+          if (isInitialLoading)
             for (var i = 0; i < 3; i++)
               Container(
                 height: 54,
@@ -820,7 +836,7 @@ class _TvPlaylistSuggestionsSectionState
                   thumbnailUrl: song.thumbnails.isNotEmpty
                       ? song.thumbnails.last.url
                       : null,
-                  isVideo: true,
+                  isVideo: song.type == 'VIDEO',
                   isExplicit: song.isExplicit,
                   isPlayable: song.isPlayable,
                 ),

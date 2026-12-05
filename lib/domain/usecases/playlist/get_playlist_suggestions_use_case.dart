@@ -40,23 +40,41 @@ class GetPlaylistSuggestionsUseCase {
     int refreshCount = 0,
     int limit = 8,
   }) async {
-    try {
-      final native = await _musicRepo.getPlaylistSuggestions(
-        playlistId,
-        continuation: continuation,
-      );
-      final filtered = _dedupeAndFilter(
-        native.tracks,
-        existingVideoIds: existingVideoIds,
-      );
-      if (filtered.isNotEmpty) {
-        return PlaylistSuggestionsBatch(
-          tracks: filtered.take(limit).toList(),
-          continuation: native.continuation,
+    final canTryNative =
+        refreshCount == 0 || (continuation != null && continuation.isNotEmpty);
+    if (canTryNative) {
+      try {
+        final native = await _musicRepo.getPlaylistSuggestions(
+          playlistId,
+          continuation: continuation,
         );
+        final filtered = _dedupeAndFilter(
+          native.tracks,
+          existingVideoIds: existingVideoIds,
+        );
+        if (filtered.isNotEmpty) {
+          final unseen = filtered
+              .where((t) => !excludeVideoIds.contains(t.videoId))
+              .toList();
+          if (unseen.isNotEmpty) {
+            final seen = filtered
+                .where((t) => excludeVideoIds.contains(t.videoId))
+                .toList();
+            final nextContinuation =
+                native.continuation != null &&
+                    native.continuation!.isNotEmpty &&
+                    native.continuation != continuation
+                ? native.continuation
+                : null;
+            return PlaylistSuggestionsBatch(
+              tracks: [...unseen, ...seen].take(limit).toList(),
+              continuation: nextContinuation,
+            );
+          }
+        }
+      } catch (_) {
+        // Fall through to online/local fallback candidates.
       }
-    } catch (_) {
-      // Fall through to online/local fallback candidates.
     }
 
     final fallback = await _buildFallbackSuggestions(

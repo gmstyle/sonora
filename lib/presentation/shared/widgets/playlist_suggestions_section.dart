@@ -58,6 +58,17 @@ class _PlaylistSuggestionsSectionState
     });
   }
 
+  @override
+  void didUpdateWidget(covariant PlaylistSuggestionsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.suggestionsKey != widget.suggestionsKey) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _ensureLoaded();
+      });
+    }
+  }
+
   void _ensureLoaded() {
     final isOffline = ref.read(isOfflineProvider);
     unawaited(
@@ -109,7 +120,9 @@ class _PlaylistSuggestionsSectionState
     final visibleTracks = state.tracks
         .where((t) => !widget.existingVideoIds.contains(t.videoId))
         .toList();
-    final busy = state.isLoading || state.isRefreshing;
+    final isInitialLoading =
+        (state.isLoading || !state.initialized) && visibleTracks.isEmpty;
+    final busy = state.isLoading || state.isRefreshing || !state.initialized;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,7 +158,7 @@ class _PlaylistSuggestionsSectionState
           ],
         ),
         const SizedBox(height: 4),
-        if (state.isLoading && visibleTracks.isEmpty)
+        if (isInitialLoading)
           Column(
             children: List.generate(
               4,

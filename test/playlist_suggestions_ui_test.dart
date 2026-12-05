@@ -19,6 +19,7 @@ import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
 import 'package:sonora/presentation/providers/youtube_account_provider.dart';
 import 'package:sonora/presentation/shared/widgets/playlist_suggestions_section.dart';
+import 'package:sonora/presentation/shared/widgets/shimmer_loading.dart';
 
 class _FakeYoutubeAccount extends YoutubeAccountNotifier {
   _FakeYoutubeAccount(this.initialSignedIn);
@@ -338,6 +339,59 @@ void main() {
 
       expect(find.text('SUGGESTED SONGS'), findsNothing);
       expect(music.calls, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'PlaylistSuggestionsSection shows shimmer on frame 1 instead of flashing empty state',
+    (tester) async {
+      final music = _FakeMusicRepo()
+        ..onSuggestions = (_, _) => const PlaylistSuggestionsResult(tracks: []);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isAndroidTvProvider.overrideWithValue(false),
+            isOfflineProvider.overrideWithValue(false),
+            youtubeAccountProvider.overrideWith(
+              () => _FakeYoutubeAccount(true),
+            ),
+            musicRepositoryProvider.overrideWithValue(music),
+            libraryRepositoryProvider.overrideWithValue(_FakeLibraryRepo()),
+            libraryNotifierProvider.overrideWith(_RecordingLibraryNotifier.new),
+            playerStateProvider.overrideWith(_FakePlayer.new),
+            allDownloadsProvider.overrideWith(
+              (_) => Stream.value(const <DownloadModel>[]),
+            ),
+            likedSongProvider.overrideWith((_, _) => Stream.value(null)),
+            likedPlaylistProvider.overrideWith((_, _) => Stream.value(null)),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: PlaylistSuggestionsSection.ytm(
+                  playlistId: 'PL_FRAME1',
+                  playlistName: 'Frame 1',
+                  existingVideoIds: const {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Frame 1 before post-frame callback runs: must show shimmer, never empty copy.
+      expect(find.byType(ShimmerLoading), findsWidgets);
+      expect(find.text('No suggestions available right now'), findsNothing);
+
+      await tester.pumpAndSettle();
     },
   );
 }
