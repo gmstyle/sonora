@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.3+88] - 2026-12-05
+
+### Features
+
+- **login**: Sign in to YouTube Music directly on Linux
+
+### Bug Fixes
+
+- **ytm**: Guard library feed refresh on provider existence and update dart_ytmusic_api lock
+- **ytm**: Harden playlist CRUD, optimistic creation refresh, and picker layout
+- **login**: Align Linux and Android sign-in flows and add Linux method chooser
+- **tv**: Preserve update dialog focus and cache TV detection on boot
+
 ## [2.1.2+87] - 2026-12-02
 
 ### Bug Fixes
