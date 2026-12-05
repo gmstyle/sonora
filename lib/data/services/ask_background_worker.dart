@@ -38,10 +38,11 @@ void askBackgroundCallbackDispatcher() {
 
     try {
       await runAskProactiveBackgroundCheck();
+      return true;
     } catch (e) {
       debugPrint('Ask background worker failed: $e');
+      return false;
     }
-    return true;
   });
 }
 
