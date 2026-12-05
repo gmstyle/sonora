@@ -793,7 +793,7 @@ To offer a premium, native-feeling user experience on both mobile and wide scree
 - **Device Casting** (`CastDialog`)
 - **Sleep Timer** (`showPlayerTimerDialog` inside `PlayerSharedWidgets`)
 - **Playlist import** (`ImportPlaylistDialog`): short form, so compact (<600dp) is a full-width modal bottom sheet; tablet (600–1199dp) is a centered dialog locked at 480dp; wide (≥1200dp) is locked at 560dp. The card width is fixed up front so pasting a long YouTube/Spotify URL cannot grow the overlay.
-- **YouTube Music Account** (`YoutubeAccountSheet` when signed in: bottom sheet below 1200dp, centered dialog at ≥1200dp, `TvYoutubeAccountDialog` on Android TV; when signed out, opens `YoutubeLoginWebView` on Android phone/tablet, `YoutubeLoginLinuxDialog` (native WebKitGTK window) on Linux with the `DeviceLinkQrPanel` QR as fallback, or the `DeviceLinkQrPanel` dialog on Android TV).
+- **YouTube Music Account** (`YoutubeAccountSheet` when signed in: bottom sheet below 1200dp, centered dialog at ≥1200dp, `TvYoutubeAccountDialog` on Android TV; when signed out, opens `YoutubeLoginWebView` on Android phone/tablet, `YoutubeSignInMethodSheet` (bottom sheet below 1200dp, centered dialog at ≥1200dp) on Linux to choose between `YoutubeLoginLinuxDialog` and `DeviceLinkQrPanel`, or the `DeviceLinkQrPanel` dialog on Android TV).
 
 ---
 

@@ -979,6 +979,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'L’accesso non è disponibile su questo dispositivo';
 
   @override
+  String get accountSignInFailed =>
+      'Impossibile completare l’accesso. Riprova.';
+
+  @override
   String get accountLoginDesktopStarting =>
       'Apertura della finestra di accesso YouTube…';
 
@@ -996,6 +1000,17 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accountLoginUseQr => 'Collega con il telefono';
+
+  @override
+  String get accountLoginMethodWebview => 'Accedi con Google';
+
+  @override
+  String get accountLoginMethodWebviewHint =>
+      'Apri una finestra di accesso YouTube su questo computer';
+
+  @override
+  String get accountLoginMethodQrHint =>
+      'Inquadra un codice QR da un telefono Android già connesso sulla stessa Wi-Fi';
 
   @override
   String get deviceLinkTitle => 'Collega dispositivi';

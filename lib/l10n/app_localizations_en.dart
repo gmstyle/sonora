@@ -974,6 +974,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign-in isn’t available on this device';
 
   @override
+  String get accountSignInFailed =>
+      'Couldn’t finish signing in. Please try again.';
+
+  @override
   String get accountLoginDesktopStarting =>
       'Opening the YouTube sign-in window…';
 
@@ -990,6 +994,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountLoginUseQr => 'Link with my phone';
+
+  @override
+  String get accountLoginMethodWebview => 'Sign in with Google';
+
+  @override
+  String get accountLoginMethodWebviewHint =>
+      'Open a YouTube sign-in window on this computer';
+
+  @override
+  String get accountLoginMethodQrHint =>
+      'Scan a QR code from a signed-in Android phone on the same Wi-Fi';
 
   @override
   String get deviceLinkTitle => 'Link devices';

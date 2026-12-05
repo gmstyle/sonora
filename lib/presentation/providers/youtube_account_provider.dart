@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../data/datasources/remote/stream_datasource.dart';
 import '../../data/datasources/remote/ytmusic_datasource.dart';
 import '../../data/services/youtube_account_service.dart';
+import '../../data/services/youtube_login_rules.dart';
 import '../../data/services/youtube_session_store.dart';
 import 'connectivity_provider.dart';
 import 'settings_provider.dart';
@@ -100,13 +101,7 @@ class YoutubeAccountNotifier extends Notifier<YoutubeAccountState> {
     Map<String, String> cookies, {
     AccountInfo? account,
   }) async {
-    final list = <Cookie>[];
-    for (final e in cookies.entries) {
-      try {
-        list.add(Cookie(e.key, e.value)..domain = '.youtube.com');
-      } catch (_) {}
-    }
-    await applyCookies(list, account: account);
+    await applyCookies(buildYoutubeSessionCookies(cookies), account: account);
   }
 
   Future<void> signOut() async {

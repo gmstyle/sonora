@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:desktop_webview_window/desktop_webview_window.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/utils/platform_utils.dart';
+import '../../../data/services/desktop_web_session.dart';
 import '../../../data/services/youtube_login_rules.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/youtube_account_provider.dart';
@@ -17,16 +18,24 @@ enum _LinuxLoginOutcome { signedIn, cancelled, useDeviceLink }
 /// Google sign-in on Linux through a native WebKitGTK window.
 ///
 /// The page runs in its own window because `webview_flutter` has no Linux
-/// implementation; this dialog only reports progress and offers Cancel. The
-/// flow mirrors the Android WebView: wait for `SAPISID` + `LOGIN_INFO` on
-/// `music.youtube.com`, then hand the cookies to [YoutubeAccountNotifier].
+/// implementation; this dialog only reports progress and offers Cancel / QR
+/// fallback. The flow mirrors the Android WebView: wait for `SAPISID` +
+/// `LOGIN_INFO` on `music.youtube.com` (redirecting to Music if auth lands on
+/// another YouTube page), then hand the cookies to [YoutubeAccountNotifier].
 class YoutubeLoginLinuxDialog extends ConsumerStatefulWidget {
-  const YoutubeLoginLinuxDialog({super.key});
+  const YoutubeLoginLinuxDialog({
+    super.key,
+    @visibleForTesting this.createWebview,
+    @visibleForTesting this.clearWebSession,
+    @visibleForTesting this.pollInterval = const Duration(seconds: 1),
+    @visibleForTesting this.now,
+  });
 
-  /// Google ServiceLogin continuing directly into Music, where `LOGIN_INFO`
-  /// settles.
-  static const loginUrl =
-      'https://accounts.google.com/ServiceLogin?service=youtube&passive=false&continue=https%3A%2F%2Fmusic.youtube.com%2F';
+  final Future<Webview> Function(CreateConfiguration configuration)?
+  createWebview;
+  final Future<void> Function()? clearWebSession;
+  final Duration pollInterval;
+  final DateTime Function()? now;
 
   /// Keeps Google popups and `target=_blank` links in the same window.
   static const keepInViewScript = r'''
@@ -71,16 +80,29 @@ enum _Phase { starting, waiting, finishing, failed }
 
 class _YoutubeLoginLinuxDialogState
     extends ConsumerState<YoutubeLoginLinuxDialog> {
-  /// Give Music a moment after `LOGIN_INFO` so `ytcfg` is populated.
-  static const _musicSettle = Duration(seconds: 2);
-
   final _collector = YoutubeLoginCookieCollector();
   Webview? _webview;
   Timer? _poll;
   _Phase _phase = _Phase.starting;
   DateTime? _musicSince;
+  bool _openedMusic = false;
   bool _polling = false;
   bool _done = false;
+  Future<void>? _cleanupFuture;
+
+  Future<Webview> _createWebview(CreateConfiguration configuration) {
+    final factory = widget.createWebview;
+    if (factory != null) return factory(configuration);
+    return WebviewWindow.create(configuration: configuration);
+  }
+
+  Future<void> _clearSession() {
+    final clear = widget.clearWebSession;
+    if (clear != null) return clear();
+    return clearDesktopWebSession();
+  }
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
 
   @override
   void initState() {
@@ -99,20 +121,23 @@ class _YoutubeLoginLinuxDialogState
 
   Future<void> _start() async {
     _poll?.cancel();
+    _poll = null;
     _collector.clear();
     _musicSince = null;
+    _openedMusic = false;
+    _cleanupFuture = null;
     if (!mounted) return;
     final l10n = AppLocalizations.of(context)!;
     setState(() => _phase = _Phase.starting);
-    if (!Platform.isLinux) {
+    if (widget.createWebview == null && !isLinux) {
       setState(() => _phase = _Phase.failed);
       return;
     }
     try {
       // Never carry a previous session into the login window.
-      await WebviewWindow.clearAll();
-      final webview = await WebviewWindow.create(
-        configuration: CreateConfiguration(
+      await _clearSession();
+      final webview = await _createWebview(
+        CreateConfiguration(
           windowWidth: 520,
           windowHeight: 780,
           title: l10n.accountSignIn,
@@ -128,23 +153,36 @@ class _YoutubeLoginLinuxDialogState
       );
       unawaited(
         webview.onClose.then((_) {
-          if (_done || _phase == _Phase.finishing) return;
+          if (!identical(_webview, webview)) return;
+          if (_done || _phase == _Phase.finishing || _phase == _Phase.failed) {
+            return;
+          }
           _poll?.cancel();
+          _poll = null;
+          _webview = null;
+          unawaited(_cleanup());
           _pop(_LinuxLoginOutcome.cancelled);
         }),
       );
-      await webview.launch(YoutubeLoginLinuxDialog.loginUrl);
-      if (!mounted) return;
+      await webview.launch(kYoutubeLoginUrl);
+      if (!mounted) {
+        await _cleanup();
+        return;
+      }
       setState(() => _phase = _Phase.waiting);
-      _poll = Timer.periodic(
-        const Duration(seconds: 1),
-        (_) => unawaited(_check()),
-      );
+      _poll = Timer.periodic(widget.pollInterval, (_) => unawaited(_check()));
     } catch (e) {
       debugPrint('YT login (linux): start failed: $e');
       await _cleanup();
       if (mounted) setState(() => _phase = _Phase.failed);
     }
+  }
+
+  Future<void> _ensureMusic(Webview webview) async {
+    if (_openedMusic) return;
+    _openedMusic = true;
+    debugPrint('YT login (linux): opening music.youtube.com');
+    await webview.launch(kYoutubeMusicHomeUrl);
   }
 
   Future<void> _check() async {
@@ -169,14 +207,27 @@ class _YoutubeLoginLinuxDialogState
           (name: cookie.name, value: cookie.value, domain: cookie.domain),
       ]);
 
-      if (isMusicUrl(href ?? '') && _collector.hasSapisid) {
-        _musicSince ??= DateTime.now();
-        final settled = DateTime.now().difference(_musicSince!) >= _musicSettle;
-        if (_collector.hasLoginInfo && settled) {
-          await _finish();
-        }
+      final now = _now();
+      if (isMusicHost(host) && _collector.hasAuth && _collector.hasSapisid) {
+        _musicSince ??= now;
       } else {
         _musicSince = null;
+      }
+
+      final step = evaluateYoutubeLoginStep(
+        host: host,
+        hasAuth: _collector.hasAuth,
+        hasSapisid: _collector.hasSapisid,
+        hasLoginInfo: _collector.hasLoginInfo,
+        musicElapsed: _musicSince == null ? null : now.difference(_musicSince!),
+      );
+      switch (step) {
+        case YoutubeLoginStep.waiting:
+          break;
+        case YoutubeLoginStep.openMusic:
+          await _ensureMusic(webview);
+        case YoutubeLoginStep.finish:
+          await _finish();
       }
     } catch (e) {
       debugPrint('YT login (linux): check failed: $e');
@@ -191,13 +242,14 @@ class _YoutubeLoginLinuxDialogState
     _poll = null;
     setState(() => _phase = _Phase.finishing);
 
-    final cookies = buildYoutubeSessionCookies(_collector.values);
     debugPrint(
-      'YT login (linux): finishing cookies=${cookies.length} '
+      'YT login (linux): finishing cookies=${_collector.values.length} '
       'LOGIN_INFO=${_collector.hasLoginInfo}',
     );
     try {
-      await ref.read(youtubeAccountProvider.notifier).applyCookies(cookies);
+      await ref
+          .read(youtubeAccountProvider.notifier)
+          .applyCookieMap(_collector.values);
       await _cleanup();
       _pop(_LinuxLoginOutcome.signedIn);
     } catch (e) {
@@ -207,7 +259,9 @@ class _YoutubeLoginLinuxDialogState
     }
   }
 
-  Future<void> _cleanup() async {
+  Future<void> _cleanup() => _cleanupFuture ??= _performCleanup();
+
+  Future<void> _performCleanup() async {
     _poll?.cancel();
     _poll = null;
     final webview = _webview;
@@ -219,12 +273,7 @@ class _YoutubeLoginLinuxDialogState
         // Already closed by the user.
       }
     }
-    if (!Platform.isLinux) return;
-    try {
-      await WebviewWindow.clearAll();
-    } catch (_) {
-      // WebKitGTK unavailable; nothing was stored.
-    }
+    await _clearSession();
   }
 
   void _cancel() {
@@ -259,10 +308,37 @@ class _YoutubeLoginLinuxDialogState
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final failed = _phase == _Phase.failed;
+    final finishing = _phase == _Phase.finishing;
     final busy = !failed;
+
+    final actions = switch (_phase) {
+      _Phase.failed => <Widget>[
+        TextButton(
+          onPressed: _useDeviceLink,
+          child: Text(l10n.accountLoginUseQr),
+        ),
+        FilledButton(onPressed: _retry, child: Text(l10n.retry)),
+      ],
+      _Phase.waiting => <Widget>[
+        TextButton(
+          onPressed: _useDeviceLink,
+          child: Text(l10n.accountLoginUseQr),
+        ),
+        TextButton(onPressed: _cancel, child: Text(l10n.cancel)),
+      ],
+      _Phase.starting || _Phase.finishing => <Widget>[
+        TextButton(
+          onPressed: finishing ? null : _cancel,
+          child: Text(l10n.cancel),
+        ),
+      ],
+    };
 
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !finishing) _cancel();
+      },
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: ConstrainedBox(
@@ -288,6 +364,11 @@ class _YoutubeLoginLinuxDialogState
                         style: theme.textTheme.titleMedium,
                       ),
                     ),
+                    IconButton(
+                      icon: const Icon(LucideIcons.x),
+                      tooltip: l10n.close,
+                      onPressed: finishing ? null : _cancel,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -295,29 +376,14 @@ class _YoutubeLoginLinuxDialogState
                 const SizedBox(height: 20),
                 if (busy) const LinearProgressIndicator(),
                 if (busy) const SizedBox(height: 20),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: failed
-                      ? [
-                          TextButton(
-                            onPressed: _useDeviceLink,
-                            child: Text(l10n.accountLoginUseQr),
-                          ),
-                          FilledButton(
-                            onPressed: _retry,
-                            child: Text(l10n.retry),
-                          ),
-                        ]
-                      : [
-                          TextButton(
-                            onPressed: _phase == _Phase.finishing
-                                ? null
-                                : _cancel,
-                            child: Text(l10n.cancel),
-                          ),
-                        ],
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: actions,
+                  ),
                 ),
               ],
             ),

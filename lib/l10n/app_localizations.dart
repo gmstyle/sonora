@@ -1660,6 +1660,12 @@ abstract class AppLocalizations {
   /// **'Sign-in isn’t available on this device'**
   String get accountSignInUnavailable;
 
+  /// No description provided for @accountSignInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t finish signing in. Please try again.'**
+  String get accountSignInFailed;
+
   /// No description provided for @accountLoginDesktopStarting.
   ///
   /// In en, this message translates to:
@@ -1689,6 +1695,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link with my phone'**
   String get accountLoginUseQr;
+
+  /// No description provided for @accountLoginMethodWebview.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google'**
+  String get accountLoginMethodWebview;
+
+  /// No description provided for @accountLoginMethodWebviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a YouTube sign-in window on this computer'**
+  String get accountLoginMethodWebviewHint;
+
+  /// No description provided for @accountLoginMethodQrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR code from a signed-in Android phone on the same Wi-Fi'**
+  String get accountLoginMethodQrHint;
 
   /// No description provided for @deviceLinkTitle.
   ///

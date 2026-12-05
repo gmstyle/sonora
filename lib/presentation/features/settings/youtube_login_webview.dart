@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +11,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../../../data/services/webview_cookie_reader.dart';
 import '../../../data/services/youtube_login_rules.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../providers/action_feedback_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 
 /// Google sign-in WebView.
@@ -22,11 +22,6 @@ import '../../providers/youtube_account_provider.dart';
 /// from the page with SAPISIDHASH, then hands cookies + card to Dart.
 class YoutubeLoginWebView extends ConsumerStatefulWidget {
   const YoutubeLoginWebView({super.key});
-
-  /// Google ServiceLogin continuing directly into Music where `account_menu`
-  /// and `LOGIN_INFO` settle.
-  static const loginUrl =
-      'https://accounts.google.com/ServiceLogin?service=youtube&passive=false&continue=https%3A%2F%2Fmusic.youtube.com%2F';
 
   /// Chrome on Android without the WebView `; wv)` token Google flags.
   static const mobileChromeUa =
@@ -49,6 +44,7 @@ class YoutubeLoginWebView extends ConsumerStatefulWidget {
 
 class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
   late final WebViewController _controller;
+  var _checking = false;
   var _finishing = false;
   var _progress = 0;
   var _ready = false;
@@ -57,7 +53,6 @@ class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
   Completer<String>? _accountJs;
   Timer? _poll;
 
-  static const _musicWait = Duration(seconds: 15);
   static const _accountChannel = 'SonoraYtAccount';
 
   @override
@@ -110,7 +105,7 @@ class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
     }
 
     await WebViewCookieReader.clearCookies();
-    await _controller.loadRequest(Uri.parse(YoutubeLoginWebView.loginUrl));
+    await _controller.loadRequest(Uri.parse(kYoutubeLoginUrl));
     if (!mounted) return;
     setState(() => _ready = true);
     _poll = Timer.periodic(
@@ -289,65 +284,72 @@ class _YoutubeLoginWebViewState extends ConsumerState<YoutubeLoginWebView> {
       debugPrint('YT login: account capture error: $e');
     }
 
-    final cookies = <Cookie>[];
-    for (final e in merged.entries) {
-      try {
-        cookies.add(Cookie(e.key, e.value)..domain = '.youtube.com');
-      } catch (_) {}
-    }
     debugPrint(
-      'YT login: finishing cookies=${cookies.length} '
+      'YT login: finishing cookies=${merged.length} '
       'LOGIN_INFO=${jarHasLoginInfo(merged)} account=${account?.email ?? account?.name}',
     );
-    await ref
-        .read(youtubeAccountProvider.notifier)
-        .applyCookies(cookies, account: account);
-    if (mounted) Navigator.of(context).pop(true);
+    try {
+      await ref
+          .read(youtubeAccountProvider.notifier)
+          .applyCookieMap(merged, account: account);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      debugPrint('YT login: apply failed: $e');
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ref
+            .read(actionFeedbackProvider.notifier)
+            .report(l10n.accountSignInFailed);
+        Navigator.of(context).pop(false);
+      }
+    }
   }
 
   Future<void> _ensureMusic() async {
     if (_openedMusic) return;
     _openedMusic = true;
-    _musicSince = DateTime.now();
     debugPrint('YT login: opening music.youtube.com');
-    await _controller.loadRequest(Uri.parse('https://music.youtube.com/'));
+    await _controller.loadRequest(Uri.parse(kYoutubeMusicHomeUrl));
   }
 
   Future<void> _checkCookies() async {
-    if (_finishing || !mounted) return;
+    if (_finishing || _checking || !mounted) return;
+    _checking = true;
     try {
       final byName = await _readCookies();
-      if (!jarHasAuth(byName)) return;
-      final hasSapisid =
-          (byName['SAPISID']?.isNotEmpty ?? false) ||
-          (byName['__Secure-3PAPISID']?.isNotEmpty ?? false) ||
-          (byName['__Secure-1PAPISID']?.isNotEmpty ?? false);
-      if (!hasSapisid) return;
-
+      final hasAuth = jarHasAuth(byName);
+      final hasSapisid = hasSapisidCookie(byName);
       final currentUrl = await _controller.currentUrl() ?? '';
       final host = Uri.tryParse(currentUrl)?.host ?? '';
-      // Never navigate away while Google OAuth or YouTube SetSID is still running.
-      if (isYoutubeAuthFlowHost(host)) return;
 
-      // Always settle on Music before closing — youtube.com alone is not enough
-      // for account_menu / LOGIN_INFO in the Dart jar.
-      if (!isMusicUrl(currentUrl)) {
-        await _ensureMusic();
-        return;
+      final now = DateTime.now();
+      if (isMusicHost(host) && hasAuth && hasSapisid) {
+        _musicSince ??= now;
+      } else {
+        _musicSince = null;
       }
 
-      _musicSince ??= DateTime.now();
-      final waited = DateTime.now().difference(_musicSince!);
-      final hasLoginInfo = jarHasLoginInfo(byName);
-      // Prefer LOGIN_INFO, but do not hang forever on Music.
-      if (!hasLoginInfo && waited < _musicWait) return;
-      // Give ytcfg a moment even when LOGIN_INFO arrived early.
-      if (waited < const Duration(seconds: 2)) return;
-
-      await _finish(byName);
+      final step = evaluateYoutubeLoginStep(
+        host: host,
+        hasAuth: hasAuth,
+        hasSapisid: hasSapisid,
+        hasLoginInfo: jarHasLoginInfo(byName),
+        musicElapsed: _musicSince == null ? null : now.difference(_musicSince!),
+      );
+      switch (step) {
+        case YoutubeLoginStep.waiting:
+          return;
+        case YoutubeLoginStep.openMusic:
+          await _ensureMusic();
+          return;
+        case YoutubeLoginStep.finish:
+          await _finish(byName);
+      }
     } catch (e) {
       debugPrint('YT login: check failed: $e');
       _finishing = false;
+    } finally {
+      _checking = false;
     }
   }
 

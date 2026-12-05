@@ -172,6 +172,34 @@ class YoutubeAccountRailButton extends ConsumerWidget {
   }
 }
 
+/// Sign-in method chosen on Linux before opening WebKitGTK or the QR dialog.
+enum LinuxSignInMethod { webview, deviceLink }
+
+/// Opens the platform-native YouTube sign-in flow (Android WebView or Linux
+/// WebKitGTK) and reports feedback on completion.
+Future<bool> openYoutubeDirectSignIn(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  final bool? ok;
+  if (isLinux) {
+    ok = await YoutubeLoginLinuxDialog.open(context);
+  } else if (isAndroid) {
+    ok = await YoutubeLoginWebView.open(context);
+  } else {
+    ref
+        .read(actionFeedbackProvider.notifier)
+        .report(l10n.accountSignInUnavailable);
+    return false;
+  }
+  if (ok == true && context.mounted) {
+    ref.read(actionFeedbackProvider.notifier).report(l10n.accountSignedIn);
+    return true;
+  }
+  return false;
+}
+
 /// Runs platform sign-in when guest, or opens the account details panel.
 Future<void> handleYoutubeAccountTap(
   BuildContext context,
@@ -196,24 +224,18 @@ Future<void> handleYoutubeAccountTap(
   }
 
   if (isLinux) {
-    final ok = await YoutubeLoginLinuxDialog.open(context);
-    if (ok == true && context.mounted) {
-      ref.read(actionFeedbackProvider.notifier).report(l10n.accountSignedIn);
+    final method = await YoutubeSignInMethodSheet.show(context);
+    if (method == null || !context.mounted) return;
+    switch (method) {
+      case LinuxSignInMethod.webview:
+        await openYoutubeDirectSignIn(context, ref);
+      case LinuxSignInMethod.deviceLink:
+        await DeviceLinkQrPanel.showAsDialog(context);
     }
     return;
   }
 
-  if (isAndroid) {
-    final ok = await YoutubeLoginWebView.open(context);
-    if (ok == true && context.mounted) {
-      ref.read(actionFeedbackProvider.notifier).report(l10n.accountSignedIn);
-    }
-    return;
-  }
-
-  ref
-      .read(actionFeedbackProvider.notifier)
-      .report(l10n.accountSignInUnavailable);
+  await openYoutubeDirectSignIn(context, ref);
 }
 
 /// Prompts for sign-out confirmation and signs out when confirmed.
@@ -239,6 +261,126 @@ Future<bool> confirmYoutubeSignOut(BuildContext context, WidgetRef ref) async {
   if (confirm != true) return false;
   await ref.read(youtubeAccountProvider.notifier).signOut();
   return true;
+}
+
+/// Linux sign-in method chooser: bottom sheet below 1200px, dialog on wide.
+class YoutubeSignInMethodSheet extends StatelessWidget {
+  const YoutubeSignInMethodSheet({super.key, required this.isDialog});
+
+  final bool isDialog;
+
+  static Future<LinuxSignInMethod?> show(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width >= kExpandedBreakpoint) {
+      return showDialog<LinuxSignInMethod>(
+        context: context,
+        useRootNavigator: true,
+        builder: (_) => Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: const YoutubeSignInMethodSheet(isDialog: true),
+          ),
+        ),
+      );
+    }
+
+    return showModalBottomSheet<LinuxSignInMethod>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => const YoutubeSignInMethodSheet(isDialog: false),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, isDialog ? 16 : 12, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isDialog)
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: colorScheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.accountSignIn,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(LucideIcons.x),
+                tooltip: l10n.close,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.accountSignInHint,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            tileColor: colorScheme.surfaceContainerHigh,
+            leading: Icon(LucideIcons.logIn, color: colorScheme.primary),
+            title: Text(l10n.accountLoginMethodWebview),
+            subtitle: Text(l10n.accountLoginMethodWebviewHint),
+            trailing: Icon(
+              LucideIcons.chevronRight,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            onTap: () => Navigator.of(context).pop(LinuxSignInMethod.webview),
+          ),
+          const SizedBox(height: 10),
+          ListTile(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            tileColor: colorScheme.surfaceContainerHigh,
+            leading: Icon(LucideIcons.qrCode, color: colorScheme.primary),
+            title: Text(l10n.accountLoginUseQr),
+            subtitle: Text(l10n.accountLoginMethodQrHint),
+            trailing: Icon(
+              LucideIcons.chevronRight,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            onTap: () =>
+                Navigator.of(context).pop(LinuxSignInMethod.deviceLink),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Account details overlay: bottom sheet below 1200px, dialog on wide / TV.
