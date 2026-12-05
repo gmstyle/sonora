@@ -8,7 +8,6 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../features/ytm_library/widgets/create_ytm_playlist_dialog.dart';
 import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/connectivity_provider.dart';
-import '../../../providers/music_repository_provider.dart';
 import '../../../providers/ytm_library_notifier.dart';
 import '../empty_state_widget.dart';
 import '../error_retry_widget.dart';
@@ -24,17 +23,27 @@ Future<void> showYtmPlaylistPicker(
   return presentContextMenu(context, YtmPlaylistPickerSheet(videoId: videoId));
 }
 
-class YtmPlaylistPickerSheet extends ConsumerWidget {
+class YtmPlaylistPickerSheet extends ConsumerStatefulWidget {
   final String videoId;
 
   const YtmPlaylistPickerSheet({super.key, required this.videoId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<YtmPlaylistPickerSheet> createState() =>
+      _YtmPlaylistPickerSheetState();
+}
+
+class _YtmPlaylistPickerSheetState
+    extends ConsumerState<YtmPlaylistPickerSheet> {
+  String? _busyPlaylistId;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isOffline = ref.watch(isOfflineProvider);
-    final targetsAsync = ref.watch(ytmPlaylistTargetsProvider(videoId));
+    final targetsAsync = ref.watch(ytmPlaylistTargetsProvider(widget.videoId));
+    final isBusy = _busyPlaylistId != null;
 
     return SafeArea(
       child: Column(
@@ -60,13 +69,13 @@ class YtmPlaylistPickerSheet extends ConsumerWidget {
           ActionTile(
             icon: LucideIcons.plus,
             label: l10n.ytmNewPlaylist,
-            enabled: !isOffline,
+            enabled: !isOffline && !isBusy,
             onTap: () {
               Navigator.pop(context);
               unawaited(
                 CreateYtmPlaylistDialog.showCreate(
                   context,
-                  initialVideoIds: [videoId],
+                  initialVideoIds: [widget.videoId],
                 ),
               );
             },
@@ -75,18 +84,23 @@ class YtmPlaylistPickerSheet extends ConsumerWidget {
             child: targetsAsync.when(
               loading: () => const Padding(
                 padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  heightFactor: 1,
+                  child: CircularProgressIndicator(),
+                ),
               ),
               error: (_, _) => ErrorRetryWidget(
                 message: l10n.ytmActionFailed,
+                shrinkWrap: true,
                 onRetry: () =>
-                    ref.invalidate(ytmPlaylistTargetsProvider(videoId)),
+                    ref.invalidate(ytmPlaylistTargetsProvider(widget.videoId)),
               ),
               data: (targets) {
                 if (targets.isEmpty) {
                   return EmptyStateWidget(
                     icon: LucideIcons.listMusic,
                     title: l10n.ytmEmptyTitle,
+                    shrinkWrap: true,
                   );
                 }
                 return ListView.builder(
@@ -94,13 +108,24 @@ class YtmPlaylistPickerSheet extends ConsumerWidget {
                   itemCount: targets.length,
                   itemBuilder: (context, index) {
                     final target = targets[index];
+                    final isRowBusy = _busyPlaylistId == target.playlistId;
                     return ActionTile(
                       icon: target.containsVideo
                           ? LucideIcons.check
                           : LucideIcons.listPlus,
+                      leading: isRowBusy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : null,
                       label: target.title,
-                      enabled: !isOffline,
+                      enabled: !isOffline && !isBusy,
                       onTap: () async {
+                        if (_busyPlaylistId != null) return;
+                        setState(() => _busyPlaylistId = target.playlistId);
+
                         final notifier = ref.read(
                           ytmLibraryActionsProvider.notifier,
                         );
@@ -110,37 +135,24 @@ class YtmPlaylistPickerSheet extends ConsumerWidget {
                         var ok = false;
                         var msg = l10n.ytmActionFailed;
 
-                        if (target.containsVideo) {
-                          try {
-                            final videos = await ref
-                                .read(musicRepositoryProvider)
-                                .getPlaylistVideos(target.playlistId);
-                            String? setVideoId;
-                            for (final v in videos) {
-                              if (v.videoId == videoId &&
-                                  v.setVideoId != null &&
-                                  v.setVideoId!.isNotEmpty) {
-                                setVideoId = v.setVideoId;
-                                break;
-                              }
-                            }
-                            if (setVideoId != null) {
-                              ok = await notifier.removeVideoFromPlaylist(
-                                target.playlistId,
-                                setVideoId: setVideoId,
-                                videoId: videoId,
-                              );
-                              if (ok) msg = l10n.ytmRemovedFromPlaylist;
-                            }
-                          } catch (_) {
-                            ok = false;
+                        try {
+                          if (target.containsVideo) {
+                            ok = await notifier.removeVideoByIdFromPlaylist(
+                              target.playlistId,
+                              widget.videoId,
+                            );
+                            if (ok) msg = l10n.ytmRemovedFromPlaylist;
+                          } else {
+                            ok = await notifier.addVideosToPlaylist(
+                              target.playlistId,
+                              [widget.videoId],
+                            );
+                            if (ok) msg = l10n.ytmAddedToPlaylist;
                           }
-                        } else {
-                          ok = await notifier.addVideosToPlaylist(
-                            target.playlistId,
-                            [videoId],
-                          );
-                          if (ok) msg = l10n.ytmAddedToPlaylist;
+                        } finally {
+                          if (mounted) {
+                            setState(() => _busyPlaylistId = null);
+                          }
                         }
                         if (!context.mounted) return;
                         feedback.report(

@@ -2,6 +2,7 @@ import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
+import 'package:sonora/presentation/features/ytm_library/providers/ytm_library_provider.dart';
 import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/youtube_account_provider.dart';
@@ -9,9 +10,11 @@ import 'package:sonora/presentation/providers/ytm_library_notifier.dart';
 
 class _FakeMusicRepository extends Fake implements MusicRepository {
   bool shouldFail = false;
+  Object? addError;
   final List<String> calls = [];
   String createResultId = 'PL_new_123';
   List<PlaylistAddTarget> targets = const [];
+  List<VideoDetailed> playlistVideos = const [];
 
   @override
   Future<LibraryPageResult> getLibraryPage({
@@ -65,11 +68,18 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
   }
 
   @override
+  Future<List<VideoDetailed>> getPlaylistVideos(String playlistId) async {
+    calls.add('videos:$playlistId');
+    return playlistVideos;
+  }
+
+  @override
   Future<void> addVideosToYtmPlaylist(
     String playlistId,
     List<String> videoIds,
   ) async {
     calls.add('add:$playlistId:${videoIds.join(',')}');
+    if (addError != null) throw addError!;
     if (shouldFail) throw StateError('add failed');
   }
 
@@ -242,5 +252,150 @@ void main() {
     expect(await notifier.rateSong('dQw4w9WgXcQ', LikeStatus.like), isFalse);
     expect(await notifier.createPlaylist('Blocked'), isNull);
     expect(repo.calls, isEmpty);
+  });
+
+  test(
+    'filters system playlists from targets and blocks editing LM/SE/WL',
+    () async {
+      final repo = _FakeMusicRepository()
+        ..targets = const [
+          PlaylistAddTarget(playlistId: 'LM', title: 'Liked Music'),
+          PlaylistAddTarget(playlistId: 'VLSE', title: 'Episodes for Later'),
+          PlaylistAddTarget(playlistId: 'WL', title: 'Watch Later'),
+          PlaylistAddTarget(playlistId: 'PL_real', title: 'My Mix'),
+        ];
+      final account = _FakeYoutubeAccount(true);
+      final container = ProviderContainer(
+        overrides: [
+          musicRepositoryProvider.overrideWithValue(repo),
+          youtubeAccountProvider.overrideWith(() => account),
+          isOfflineProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final targets = await container.read(
+        ytmPlaylistTargetsProvider('dQw4w9WgXcQ').future,
+      );
+      expect(targets.map((t) => t.playlistId), ['PL_real']);
+
+      final notifier = container.read(ytmLibraryActionsProvider.notifier);
+      expect(
+        await notifier.addVideosToPlaylist('LM', ['abc12345678']),
+        isFalse,
+      );
+      expect(await notifier.deletePlaylist('VLLM'), isFalse);
+      expect(await notifier.renamePlaylist('SE', 'Nope'), isFalse);
+      expect(
+        await notifier.removeVideoByIdFromPlaylist('WL', 'abc12345678'),
+        isFalse,
+      );
+      expect(repo.calls, ['targets:dQw4w9WgXcQ']);
+    },
+  );
+
+  test('addVideosToPlaylist recovers when STATUS_FAILED occurs for a video already in the playlist', () async {
+    final repo = _FakeMusicRepository()
+      ..addError = Exception('browse/edit_playlist failed: STATUS_FAILED')
+      ..playlistVideos = [
+        VideoDetailed(
+          type: 'VIDEO',
+          videoId: 'abc12345678',
+          name: 'Already There',
+          artists: const [],
+          thumbnails: const [],
+          setVideoId: 'SET_1',
+        ),
+      ];
+    final account = _FakeYoutubeAccount(true);
+    final container = ProviderContainer(
+      overrides: [
+        musicRepositoryProvider.overrideWithValue(repo),
+        youtubeAccountProvider.overrideWith(() => account),
+        isOfflineProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(ytmLibraryActionsProvider.notifier);
+    expect(await notifier.addVideosToPlaylist('PL_1', ['abc12345678']), isTrue);
+
+    // Genuine STATUS_FAILED when track is NOT in playlist still returns false.
+    expect(
+      await notifier.addVideosToPlaylist('PL_1', ['other999999']),
+      isFalse,
+    );
+  });
+
+  test(
+    'removeVideoByIdFromPlaylist looks up setVideoId and removes track',
+    () async {
+      final repo = _FakeMusicRepository()
+        ..playlistVideos = [
+          VideoDetailed(
+            type: 'VIDEO',
+            videoId: 'abc12345678',
+            name: 'Song',
+            artists: const [],
+            thumbnails: const [],
+            setVideoId: 'SET_42',
+          ),
+        ];
+      final account = _FakeYoutubeAccount(true);
+      final container = ProviderContainer(
+        overrides: [
+          musicRepositoryProvider.overrideWithValue(repo),
+          youtubeAccountProvider.overrideWith(() => account),
+          isOfflineProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(ytmLibraryActionsProvider.notifier);
+      expect(
+        await notifier.removeVideoByIdFromPlaylist('VLPL_1', 'abc12345678'),
+        isTrue,
+      );
+      expect(repo.calls, ['videos:PL_1', 'remove:PL_1:SET_42:abc12345678']);
+    },
+  );
+
+  test('createPlaylist keeps Playlists filter active and inserts created playlist immediately', () async {
+    final repo = _FakeMusicRepository();
+    final account = _FakeYoutubeAccount(true);
+    final container = ProviderContainer(
+      overrides: [
+        musicRepositoryProvider.overrideWithValue(repo),
+        youtubeAccountProvider.overrideWith(() => account),
+        isOfflineProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Mount feed and switch to Playlists chip.
+    container.read(ytmLibraryFeedProvider);
+    await Future<void>.delayed(Duration.zero);
+    await container
+        .read(ytmLibraryFeedProvider.notifier)
+        .selectChip(
+          LibraryFilterChip(
+            title: 'Playlists',
+            browseId: feMusicLikedPlaylists,
+            isSelected: false,
+          ),
+        );
+
+    final createdId = await container
+        .read(ytmLibraryActionsProvider.notifier)
+        .createPlaylist('New Roadtrip');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(createdId, 'PL_new_123');
+    final feed = container.read(ytmLibraryFeedProvider);
+    expect(feed.selectedBrowseId, feMusicLikedPlaylists);
+    expect(
+      feed.items.whereType<PlaylistDetailed>().map((p) => p.playlistId),
+      contains('PL_new_123'),
+    );
   });
 }

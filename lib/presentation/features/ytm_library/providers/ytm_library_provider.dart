@@ -4,8 +4,20 @@ import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/ytm_ids.dart';
 import '../../../providers/music_repository_provider.dart';
 import '../../../providers/youtube_account_provider.dart';
+
+/// Action represented by one of YouTube Music's own "create" tiles.
+enum YtmLibraryQuickAction { createPlaylist }
+
+/// Local stand-in for a library grid tile that opens a UI action instead of
+/// navigating to an entity (for example "New playlist").
+class YtmLibraryQuickActionItem {
+  final YtmLibraryQuickAction action;
+
+  const YtmLibraryQuickActionItem(this.action);
+}
 
 /// Immutable view state for the remote YouTube Music library section.
 class YtmLibraryFeedState {
@@ -100,9 +112,35 @@ bool _matchesQuery(Object item, String query) {
   };
 }
 
+/// Replaces YouTube Music's action tiles (empty playlist ids) with local
+/// quick actions, and drops the ones Sonora cannot run yet.
+List<Object> _withQuickActions(List<Object> items, String browseId) {
+  final mapped = <Object>[];
+  var addedCreatePlaylist = false;
+  for (final item in items) {
+    if (item is PlaylistDetailed && item.playlistId.isEmpty) {
+      if (browseId == feMusicLikedPlaylists && !addedCreatePlaylist) {
+        mapped.add(
+          const YtmLibraryQuickActionItem(YtmLibraryQuickAction.createPlaylist),
+        );
+        addedCreatePlaylist = true;
+      }
+      // The podcasts grid carries an "add podcast by URL" tile. Sonora has no
+      // add-by-URL flow, so skip it rather than render a dead row.
+      continue;
+    }
+    mapped.add(item);
+  }
+  return mapped;
+}
+
 class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
+  static const _recentCreateTtl = Duration(seconds: 60);
+
   int _loadVersion = 0;
   int? _lastSessionGeneration;
+  final Map<String, ({PlaylistDetailed playlist, DateTime createdAt})>
+  _recentlyCreated = {};
 
   @override
   YtmLibraryFeedState build() {
@@ -111,8 +149,12 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
     );
     _loadVersion++;
     if (!account.$1) {
+      _recentlyCreated.clear();
       _lastSessionGeneration = account.$2;
       return const YtmLibraryFeedState();
+    }
+    if (_lastSessionGeneration != account.$2) {
+      _recentlyCreated.clear();
     }
     final previous = _lastSessionGeneration == account.$2 ? stateOrNull : null;
     _lastSessionGeneration = account.$2;
@@ -178,7 +220,10 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
         sortOptions: preserveHeader && res.sortOptions.isEmpty
             ? state.sortOptions
             : res.sortOptions,
-        items: res.items,
+        items: _mergeRecentlyCreated(
+          _withQuickActions(res.items, browseId),
+          browseId,
+        ),
         continuation: res.continuation,
         isLoading: false,
         error: null,
@@ -312,7 +357,10 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
         sortOptions: res.sortOptions.isNotEmpty
             ? res.sortOptions
             : updatedOptions,
-        items: res.items,
+        items: _mergeRecentlyCreated(
+          _withQuickActions(res.items, state.selectedBrowseId),
+          state.selectedBrowseId,
+        ),
         continuation: res.continuation,
         isLoading: false,
         error: null,
@@ -345,8 +393,28 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
             continuation: token,
           );
       if (version != _loadVersion) return;
+      final mapped = _withQuickActions(res.items, state.selectedBrowseId);
+      final existingPlaylistIds = <String>{
+        for (final item in state.items)
+          if (item is PlaylistDetailed) normalizeYtmPlaylistId(item.playlistId),
+      };
+      final alreadyHasQuickAction = state.items.any(
+        (item) => item is YtmLibraryQuickActionItem,
+      );
+      final appended = <Object>[];
+      for (final item in mapped) {
+        if (alreadyHasQuickAction && item is YtmLibraryQuickActionItem) {
+          continue;
+        }
+        if (item is PlaylistDetailed) {
+          final cleanId = normalizeYtmPlaylistId(item.playlistId);
+          _recentlyCreated.remove(cleanId);
+          if (existingPlaylistIds.contains(cleanId)) continue;
+        }
+        appended.add(item);
+      }
       state = state.copyWith(
-        items: [...state.items, ...res.items],
+        items: [...state.items, ...appended],
         continuation: res.continuation,
         isLoadingMore: false,
       );
@@ -360,6 +428,135 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
   void setSearchQuery(String query) {
     if (state.searchQuery == query) return;
     state = state.copyWith(searchQuery: query);
+  }
+
+  /// Optimistically inserts a newly created playlist so it is immediately
+  /// visible while YouTube Music's browse index catches up.
+  void insertCreatedPlaylist({
+    required String playlistId,
+    required String title,
+    String? authorName,
+  }) {
+    final cleanId = normalizeYtmPlaylistId(playlistId);
+    final trimmed = title.trim();
+    if (cleanId.isEmpty || trimmed.isEmpty) return;
+
+    final author = authorName?.trim() ?? '';
+    final created = PlaylistDetailed(
+      type: 'PLAYLIST',
+      playlistId: cleanId,
+      name: trimmed,
+      artists: author.isNotEmpty ? [ArtistBasic(name: author)] : const [],
+      thumbnails: const [],
+    );
+    _recentlyCreated[cleanId] = (playlist: created, createdAt: DateTime.now());
+    state = state.copyWith(
+      items: _mergeRecentlyCreated(state.items, state.selectedBrowseId),
+    );
+  }
+
+  /// Optimistically updates a renamed playlist in the current feed.
+  void applyPlaylistRenamed(String playlistId, String title) {
+    final cleanId = normalizeYtmPlaylistId(playlistId);
+    final trimmed = title.trim();
+    if (cleanId.isEmpty || trimmed.isEmpty) return;
+
+    final recent = _recentlyCreated[cleanId];
+    if (recent != null) {
+      final p = recent.playlist;
+      _recentlyCreated[cleanId] = (
+        playlist: PlaylistDetailed(
+          type: p.type,
+          playlistId: p.playlistId,
+          name: trimmed,
+          artists: p.artists,
+          thumbnails: p.thumbnails,
+          isExplicit: p.isExplicit,
+        ),
+        createdAt: recent.createdAt,
+      );
+    }
+
+    var changed = false;
+    final updated = [
+      for (final item in state.items)
+        if (item is PlaylistDetailed &&
+            normalizeYtmPlaylistId(item.playlistId) == cleanId) ...[
+          () {
+            changed = true;
+            return PlaylistDetailed(
+              type: item.type,
+              playlistId: item.playlistId,
+              name: trimmed,
+              artists: item.artists,
+              thumbnails: item.thumbnails,
+              isExplicit: item.isExplicit,
+            );
+          }(),
+        ] else
+          item,
+    ];
+    if (changed) {
+      state = state.copyWith(items: updated);
+    }
+  }
+
+  /// Optimistically removes a deleted playlist from the current feed.
+  void applyPlaylistDeleted(String playlistId) {
+    final cleanId = normalizeYtmPlaylistId(playlistId);
+    if (cleanId.isEmpty) return;
+    _recentlyCreated.remove(cleanId);
+    final filtered = state.items
+        .where(
+          (item) =>
+              item is! PlaylistDetailed ||
+              normalizeYtmPlaylistId(item.playlistId) != cleanId,
+        )
+        .toList(growable: false);
+    if (filtered.length != state.items.length) {
+      state = state.copyWith(items: filtered);
+    }
+  }
+
+  List<Object> _mergeRecentlyCreated(List<Object> items, String browseId) {
+    final now = DateTime.now();
+    _recentlyCreated.removeWhere(
+      (_, entry) => now.difference(entry.createdAt) > _recentCreateTtl,
+    );
+
+    final presentIds = <String>{};
+    for (final item in items) {
+      if (item is PlaylistDetailed) {
+        final cleanId = normalizeYtmPlaylistId(item.playlistId);
+        presentIds.add(cleanId);
+        _recentlyCreated.remove(cleanId);
+      }
+    }
+
+    if ((browseId != feMusicLikedPlaylists &&
+            browseId != feMusicLibraryLanding) ||
+        _recentlyCreated.isEmpty) {
+      return items;
+    }
+
+    final pending =
+        _recentlyCreated.entries
+            .where((e) => !presentIds.contains(e.key))
+            .toList()
+          ..sort((a, b) => b.value.createdAt.compareTo(a.value.createdAt));
+    if (pending.isEmpty) return items;
+
+    var insertAt = 0;
+    while (insertAt < items.length &&
+        items[insertAt] is YtmLibraryQuickActionItem) {
+      insertAt++;
+    }
+
+    return <Object>[
+      ...items.sublist(0, insertAt),
+      for (final entry in pending) entry.value.playlist,
+      ...items.sublist(insertAt),
+    ];
   }
 }
 

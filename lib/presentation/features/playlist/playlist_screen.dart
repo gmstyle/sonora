@@ -33,6 +33,7 @@ import '../../shared/widgets/detail_affinity_button.dart';
 import 'providers/playlist_provider.dart';
 import '../../../core/utils/artists_utils.dart';
 import '../../../core/utils/playable_tracks.dart';
+import '../../../core/utils/ytm_ids.dart';
 
 class PlaylistScreen extends ConsumerWidget {
   final String playlistId;
@@ -314,7 +315,9 @@ class _PlaylistContentState extends ConsumerState<_PlaylistContent> {
                       data: (videos) => _VideoTracklist(
                         videos: videos,
                         playlistId: widget.playlist.playlistId,
-                        isEditable: widget.playlist.isEditable,
+                        isEditable:
+                            widget.playlist.isEditable &&
+                            !isYtmSystemPlaylistId(widget.playlist.playlistId),
                       ),
                     ),
                   ),
@@ -417,6 +420,9 @@ class _PlaylistActions extends ConsumerWidget {
       ),
     ]);
 
+    final isEditable =
+        playlist.isEditable && !isYtmSystemPlaylistId(playlist.playlistId);
+
     return DetailActionsBar(
       secondary: secondary,
       onPlay: hasVideos ? () => _playSequential(context, ref, videos) : null,
@@ -428,7 +434,7 @@ class _PlaylistActions extends ConsumerWidget {
               playlistId: playlist.playlistId,
               name: playlist.name,
               initialSaved: playlist.isSaved,
-              isEditable: playlist.isEditable,
+              isEditable: isEditable,
             )
           : null,
       alwaysShowOverflow: true,
@@ -448,7 +454,7 @@ class _PlaylistActions extends ConsumerWidget {
             DetailActionId.save,
           },
           initialYtmSaved: playlist.isSaved,
-          isYtmEditable: playlist.isEditable,
+          isYtmEditable: isEditable,
         );
       },
     );

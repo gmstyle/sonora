@@ -145,7 +145,13 @@ class PlaylistPickerSheetState extends ConsumerState<PlaylistPickerSheet> {
           future: _playlistsFuture,
           builder: (context, AsyncSnapshot<List<LocalPlaylistModel>> snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  heightFactor: 1,
+                  child: CircularProgressIndicator(),
+                ),
+              );
             }
             final playlists = snapshot.data ?? [];
             if (playlists.isEmpty) {

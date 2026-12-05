@@ -11,3 +11,10 @@ String normalizeYtmChannelId(String channelId) {
 }
 
 bool isYtmLikedSongsPlaylistId(String id) => normalizeYtmPlaylistId(id) == 'LM';
+
+/// True for YouTube Music system playlists that cannot be edited via
+/// `browse/edit_playlist` or deleted via `playlist/delete`.
+bool isYtmSystemPlaylistId(String id) {
+  final clean = normalizeYtmPlaylistId(id);
+  return clean == 'LM' || clean == 'SE' || clean == 'WL';
+}

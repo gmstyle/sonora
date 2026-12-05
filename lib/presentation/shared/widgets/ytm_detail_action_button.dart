@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +44,8 @@ Future<void> confirmAndDeleteYtmPlaylist(
   bool popOnDelete = false,
 }) async {
   final l10n = AppLocalizations.of(context)!;
+  final router = GoRouter.maybeOf(context);
+  final nav = Navigator.of(context);
   final rootNav = Navigator.of(context, rootNavigator: true);
   final notifier = ref.read(ytmLibraryActionsProvider.notifier);
   final feedback = ref.read(actionFeedbackProvider.notifier);
@@ -71,8 +74,14 @@ Future<void> confirmAndDeleteYtmPlaylist(
     ok ? l10n.ytmPlaylistDeleted : l10n.ytmActionFailed,
     kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
   );
-  if (ok && popOnDelete && rootNav.canPop()) {
-    rootNav.pop();
+  if (ok && popOnDelete) {
+    if (router != null && router.canPop()) {
+      router.pop();
+    } else if (nav.mounted && nav.canPop()) {
+      nav.pop();
+    } else if (rootNav.canPop()) {
+      rootNav.pop();
+    }
   }
 }
 
@@ -132,6 +141,9 @@ class YtmDetailActionButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(youtubeAccountProvider).signedIn) {
+      return const SizedBox.shrink();
+    }
+    if (_kind == _YtmEntityKind.playlist && isYtmSystemPlaylistId(entityId)) {
       return const SizedBox.shrink();
     }
 

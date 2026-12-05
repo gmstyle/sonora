@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../../core/utils/artists_utils.dart';
 import '../../../../../core/utils/playable_tracks.dart';
+import '../../../../../core/utils/ytm_ids.dart';
 import '../../../../../domain/models/library_models.dart';
 import '../../../../../l10n/app_localizations.dart';
 import '../../../../providers/action_feedback_provider.dart';
@@ -96,6 +97,8 @@ class _TvPlaylistBodyState extends ConsumerState<_TvPlaylistBody> {
       playerStateProvider.select((s) => s.currentSong?.id),
     );
     final playable = playableVideos(videos);
+    final isEditable =
+        playlist.isEditable && !isYtmSystemPlaylistId(playlist.playlistId);
     final art = playlist.thumbnails.isNotEmpty
         ? playlist.thumbnails.last.url
         : null;
@@ -421,6 +424,8 @@ class _TvPlaylistBodyState extends ConsumerState<_TvPlaylistBody> {
                                 playlistId: playlist.playlistId,
                                 name: playlist.name,
                                 thumbnailUrl: art,
+                                initialYtmSaved: playlist.isSaved,
+                                isYtmEditable: isEditable,
                                 omitActionIds: {
                                   DetailActionId.play,
                                   DetailActionId.shuffle,
@@ -529,6 +534,12 @@ class _TvPlaylistBodyState extends ConsumerState<_TvPlaylistBody> {
                               isVideo: true,
                               isExplicit: song.isExplicit,
                               isPlayable: song.isPlayable,
+                              ytmPlaylistId: isEditable
+                                  ? playlist.playlistId
+                                  : null,
+                              ytmSetVideoId: isEditable
+                                  ? song.setVideoId
+                                  : null,
                             ),
                           );
                         },

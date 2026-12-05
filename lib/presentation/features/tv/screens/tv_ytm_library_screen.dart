@@ -305,6 +305,7 @@ class _TvYtmLibraryScreenState extends ConsumerState<TvYtmLibraryScreen> {
           context,
           item,
           focusNode: isFirst ? _firstContentFocus : null,
+          isOffline: isOffline,
           onLeftAtEdge: isFirst
               ? () => TvShellFocus.requestSidebar(context)
               : null,
@@ -317,9 +318,25 @@ class _TvYtmLibraryScreenState extends ConsumerState<TvYtmLibraryScreen> {
     BuildContext context,
     Object item, {
     FocusNode? focusNode,
+    required bool isOffline,
     VoidCallback? onLeftAtEdge,
   }) {
     return switch (item) {
+      YtmLibraryQuickActionItem() => TvPosterCard(
+        title: AppLocalizations.of(context)!.ytmNewPlaylist,
+        focusNode: focusNode,
+        onLeftAtEdge: onLeftAtEdge,
+        onSelect: isOffline
+            ? null
+            : () => CreateYtmPlaylistDialog.showCreate(context),
+        placeholderOverride: const Center(
+          child: Icon(
+            LucideIcons.plus,
+            size: 32,
+            color: TvColors.textSecondary,
+          ),
+        ),
+      ),
       PlaylistDetailed p => TvPosterCard(
         title: p.name,
         subtitle: ArtistBasic.formatNames(p.artists),

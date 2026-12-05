@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,7 +15,7 @@ import 'player_provider.dart';
 import 'youtube_account_provider.dart';
 
 export '../../core/utils/ytm_ids.dart'
-    show normalizeYtmPlaylistId, normalizeYtmChannelId;
+    show normalizeYtmPlaylistId, normalizeYtmChannelId, isYtmSystemPlaylistId;
 
 /// Session-scoped optimistic state and in-flight keys for YTM mutations.
 class YtmLibraryActionsState {
@@ -268,10 +270,22 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
             videoIds: videoIds,
             description: description,
           );
-      _refreshLibraryFeed();
-      for (final vid in videoIds) {
-        ref.invalidate(ytmPlaylistTargetsProvider(vid));
+      if (createdId.isNotEmpty) {
+        final authorName = ref
+            .read(youtubeAccountInfoProvider)
+            .asData
+            ?.value
+            ?.name;
+        ref
+            .read(ytmLibraryFeedProvider.notifier)
+            .insertCreatedPlaylist(
+              playlistId: createdId,
+              title: trimmed,
+              authorName: authorName,
+            );
       }
+      _refreshLibraryFeed();
+      ref.invalidate(ytmPlaylistTargetsProvider);
       _tryReadAudioHandler()?.notifyYtmCollectionChanged(
         browseIds: const [feMusicLikedPlaylists],
         playlistId: createdId.isNotEmpty ? createdId : null,
@@ -286,7 +300,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   }
 
   void _refreshLibraryFeed() {
-    ref.invalidate(ytmLibraryFeedProvider);
+    unawaited(ref.read(ytmLibraryFeedProvider.notifier).refresh());
   }
 
   void _invalidatePlaylist(String cleanId, {bool includeVideos = true}) {
@@ -304,7 +318,12 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     List<String> videoIds,
   ) async {
     final cleanId = normalizeYtmPlaylistId(playlistId);
-    if (!_canMutate || cleanId.isEmpty || videoIds.isEmpty) return false;
+    if (!_canMutate ||
+        cleanId.isEmpty ||
+        isYtmSystemPlaylistId(cleanId) ||
+        videoIds.isEmpty) {
+      return false;
+    }
     final key = 'add:$cleanId:${videoIds.join(',')}';
     if (state.isPending(key)) return false;
 
@@ -313,21 +332,89 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref
           .read(musicRepositoryProvider)
           .addVideosToYtmPlaylist(cleanId, videoIds);
-      _refreshLibraryFeed();
-      _invalidatePlaylist(cleanId);
-      for (final vid in videoIds) {
-        ref.invalidate(ytmPlaylistTargetsProvider(vid));
-      }
-      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
-        browseIds: const [feMusicLikedPlaylists],
-        playlistId: cleanId,
-      );
+      _afterPlaylistVideosMutated(cleanId);
       return true;
     } catch (e, st) {
+      if (e.toString().contains('STATUS_FAILED') &&
+          await _playlistAlreadyContainsAll(cleanId, videoIds)) {
+        _afterPlaylistVideosMutated(cleanId);
+        return true;
+      }
       debugPrint('YtmLibraryNotifier.addVideosToPlaylist failed: $e\n$st');
       return false;
     } finally {
       _removePending(key);
+    }
+  }
+
+  void _afterPlaylistVideosMutated(String cleanId) {
+    _refreshLibraryFeed();
+    _invalidatePlaylist(cleanId);
+    ref.invalidate(ytmPlaylistTargetsProvider);
+    _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+      browseIds: const [feMusicLikedPlaylists],
+      playlistId: cleanId,
+    );
+  }
+
+  Future<bool> _playlistAlreadyContainsAll(
+    String cleanId,
+    List<String> videoIds,
+  ) async {
+    try {
+      final videos = await ref
+          .read(musicRepositoryProvider)
+          .getPlaylistVideos(cleanId);
+      final existing = {for (final v in videos) v.videoId};
+      return videoIds.every(existing.contains);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Removes a video from an editable YTM playlist by looking up its
+  /// `setVideoId` first.
+  Future<bool> removeVideoByIdFromPlaylist(
+    String playlistId,
+    String videoId,
+  ) async {
+    final cleanId = normalizeYtmPlaylistId(playlistId);
+    if (!_canMutate ||
+        cleanId.isEmpty ||
+        isYtmSystemPlaylistId(cleanId) ||
+        videoId.isEmpty) {
+      return false;
+    }
+    final lookupKey = 'removeById:$cleanId:$videoId';
+    if (state.isPending(lookupKey)) return false;
+
+    _addPending(lookupKey);
+    try {
+      final videos = await ref
+          .read(musicRepositoryProvider)
+          .getPlaylistVideos(cleanId);
+      String? setVideoId;
+      for (final v in videos) {
+        if (v.videoId == videoId &&
+            v.setVideoId != null &&
+            v.setVideoId!.isNotEmpty) {
+          setVideoId = v.setVideoId;
+          break;
+        }
+      }
+      if (setVideoId == null) return false;
+      return await removeVideoFromPlaylist(
+        cleanId,
+        setVideoId: setVideoId,
+        videoId: videoId,
+      );
+    } catch (e, st) {
+      debugPrint(
+        'YtmLibraryNotifier.removeVideoByIdFromPlaylist failed: $e\n$st',
+      );
+      return false;
+    } finally {
+      _removePending(lookupKey);
     }
   }
 
@@ -338,7 +425,12 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     String? videoId,
   }) async {
     final cleanId = normalizeYtmPlaylistId(playlistId);
-    if (!_canMutate || cleanId.isEmpty || setVideoId.isEmpty) return false;
+    if (!_canMutate ||
+        cleanId.isEmpty ||
+        isYtmSystemPlaylistId(cleanId) ||
+        setVideoId.isEmpty) {
+      return false;
+    }
     final key = 'remove:$cleanId:$setVideoId';
     if (state.isPending(key)) return false;
 
@@ -351,15 +443,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
             setVideoId: setVideoId,
             videoId: videoId,
           );
-      _refreshLibraryFeed();
-      _invalidatePlaylist(cleanId);
-      if (videoId != null && videoId.isNotEmpty) {
-        ref.invalidate(ytmPlaylistTargetsProvider(videoId));
-      }
-      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
-        browseIds: const [feMusicLikedPlaylists],
-        playlistId: cleanId,
-      );
+      _afterPlaylistVideosMutated(cleanId);
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.removeVideoFromPlaylist failed: $e\n$st');
@@ -373,7 +457,12 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   Future<bool> renamePlaylist(String playlistId, String title) async {
     final cleanId = normalizeYtmPlaylistId(playlistId);
     final trimmed = title.trim();
-    if (!_canMutate || cleanId.isEmpty || trimmed.isEmpty) return false;
+    if (!_canMutate ||
+        cleanId.isEmpty ||
+        isYtmSystemPlaylistId(cleanId) ||
+        trimmed.isEmpty) {
+      return false;
+    }
     final key = 'rename:$cleanId';
     if (state.isPending(key)) return false;
 
@@ -382,8 +471,12 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       await ref
           .read(musicRepositoryProvider)
           .renameYtmPlaylist(cleanId, trimmed);
+      ref
+          .read(ytmLibraryFeedProvider.notifier)
+          .applyPlaylistRenamed(cleanId, trimmed);
       _refreshLibraryFeed();
       _invalidatePlaylist(cleanId, includeVideos: false);
+      ref.invalidate(ytmPlaylistTargetsProvider);
       _tryReadAudioHandler()?.notifyYtmCollectionChanged(
         browseIds: const [feMusicLikedPlaylists],
         playlistId: cleanId,
@@ -400,15 +493,19 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   /// Deletes an owned YouTube Music playlist.
   Future<bool> deletePlaylist(String playlistId) async {
     final cleanId = normalizeYtmPlaylistId(playlistId);
-    if (!_canMutate || cleanId.isEmpty) return false;
+    if (!_canMutate || cleanId.isEmpty || isYtmSystemPlaylistId(cleanId)) {
+      return false;
+    }
     final key = 'delete:$cleanId';
     if (state.isPending(key)) return false;
 
     _addPending(key);
     try {
       await ref.read(musicRepositoryProvider).deleteYtmPlaylist(cleanId);
+      ref.read(ytmLibraryFeedProvider.notifier).applyPlaylistDeleted(cleanId);
       _refreshLibraryFeed();
-      ref.invalidate(playlistProvider(cleanId));
+      _invalidatePlaylist(cleanId);
+      ref.invalidate(ytmPlaylistTargetsProvider);
       _tryReadAudioHandler()?.notifyYtmCollectionChanged(
         browseIds: const [feMusicLikedPlaylists],
       );
@@ -428,14 +525,16 @@ final ytmLibraryActionsProvider =
     );
 
 /// Fetches the user's editable YouTube Music playlists for a candidate song.
-final ytmPlaylistTargetsProvider =
-    FutureProvider.family<List<PlaylistAddTarget>, String>((
-      ref,
-      videoId,
-    ) async {
+final ytmPlaylistTargetsProvider = FutureProvider.autoDispose
+    .family<List<PlaylistAddTarget>, String>((ref, videoId) async {
       final account = ref.watch(
         youtubeAccountProvider.select((s) => (s.signedIn, s.sessionGeneration)),
       );
       if (!account.$1) return const [];
-      return ref.read(musicRepositoryProvider).getAddToPlaylistTargets(videoId);
+      final raw = await ref
+          .read(musicRepositoryProvider)
+          .getAddToPlaylistTargets(videoId);
+      return raw
+          .where((target) => !isYtmSystemPlaylistId(target.playlistId))
+          .toList(growable: false);
     });

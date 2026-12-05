@@ -330,12 +330,31 @@ class YtmPlaylistContextActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(youtubeAccountProvider).signedIn) {
+    if (!ref.watch(youtubeAccountProvider).signedIn ||
+        isYtmSystemPlaylistId(playlistId)) {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context)!;
     final isOffline = ref.watch(isOfflineProvider);
-    final cached = ref.watch(playlistProvider(playlistId)).asData?.value;
+    final playlistAsync = ref.watch(playlistProvider(playlistId));
+    if (isEditable == null && playlistAsync.isLoading && !isOffline) {
+      return const _YtmContextBlock(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              heightFactor: 1,
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final cached = playlistAsync.asData?.value;
     final editable = isEditable ?? cached?.isEditable ?? false;
 
     if (editable) {

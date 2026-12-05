@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,6 +74,9 @@ class _FakeRepo extends Fake implements MusicRepository {
   LikeStatus? initialSongLikeStatus;
   List<PlaylistAddTarget> addTargets = const [];
   List<VideoDetailed> playlistVideos = const [];
+  Completer<List<PlaylistAddTarget>>? targetsCompleter;
+  Completer<void>? addCompleter;
+  Completer<PlaylistFull>? playlistCompleter;
 
   @override
   Future<void> setArtistSubscription(
@@ -126,7 +131,13 @@ class _FakeRepo extends Fake implements MusicRepository {
   @override
   Future<List<PlaylistAddTarget>> getAddToPlaylistTargets(
     String videoId,
-  ) async => addTargets;
+  ) async {
+    final pending = targetsCompleter;
+    if (pending != null) {
+      return pending.future;
+    }
+    return addTargets;
+  }
 
   @override
   Future<List<VideoDetailed>> getPlaylistVideos(String playlistId) async =>
@@ -138,6 +149,10 @@ class _FakeRepo extends Fake implements MusicRepository {
     List<String> videoIds,
   ) async {
     mutationCalls.add('add:$playlistId:${videoIds.join(',')}');
+    final pending = addCompleter;
+    if (pending != null) {
+      await pending.future;
+    }
   }
 
   @override
@@ -150,18 +165,21 @@ class _FakeRepo extends Fake implements MusicRepository {
   }
 
   @override
-  Future<PlaylistFull> getPlaylist(
-    String playlistId, {
-    int limit = 100,
-  }) async => PlaylistFull(
-    type: 'PLAYLIST',
-    playlistId: playlistId,
-    name: 'My Playlist',
-    artists: [ArtistBasic(name: 'Me')],
-    videoCount: 0,
-    thumbnails: const [],
-    isEditable: true,
-  );
+  Future<PlaylistFull> getPlaylist(String playlistId, {int limit = 100}) async {
+    final pending = playlistCompleter;
+    if (pending != null) {
+      return pending.future;
+    }
+    return PlaylistFull(
+      type: 'PLAYLIST',
+      playlistId: playlistId,
+      name: 'My Playlist',
+      artists: [ArtistBasic(name: 'Me')],
+      videoCount: 0,
+      thumbnails: const [],
+      isEditable: true,
+    );
+  }
 }
 
 Future<void> _pumpWithApp(
@@ -169,6 +187,7 @@ Future<void> _pumpWithApp(
   required Widget home,
   required bool signedIn,
   bool isOffline = false,
+  bool settle = true,
   _FakeRepo? repo,
   Size size = const Size(390, 844),
 }) async {
@@ -214,7 +233,11 @@ Future<void> _pumpWithApp(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
 }
 
 void main() {
@@ -324,6 +347,64 @@ void main() {
       expect(find.text('Daft Punk'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Playlists'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Artists'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'YT Music library create tile opens the playlist creation dialog',
+    (tester) async {
+      final repo = _FakeRepo()
+        ..onLibrary = (browseId) {
+          if (browseId == feMusicLikedPlaylists) {
+            return LibraryPageResult(
+              items: [
+                PlaylistDetailed(
+                  type: 'PLAYLIST',
+                  playlistId: '',
+                  name: 'New playlist',
+                  artists: const [],
+                  thumbnails: const [],
+                ),
+                PlaylistDetailed(
+                  type: 'PLAYLIST',
+                  playlistId: 'PL_1',
+                  name: 'Liked Mix',
+                  artists: const [],
+                  thumbnails: const [],
+                ),
+              ],
+            );
+          }
+          return LibraryPageResult(
+            chips: [
+              LibraryFilterChip(
+                title: 'Playlists',
+                browseId: feMusicLikedPlaylists,
+                isSelected: false,
+              ),
+            ],
+            items: const [],
+          );
+        };
+
+      await _pumpWithApp(
+        tester,
+        home: const YtmLibraryScreen(),
+        signedIn: true,
+        repo: repo,
+        size: const Size(500, 900),
+      );
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Playlists'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Liked Mix'), findsOneWidget);
+      expect(find.text('New playlist'), findsOneWidget);
+
+      await tester.tap(find.text('New playlist'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New YouTube Music playlist'), findsOneWidget);
     },
   );
 
@@ -729,6 +810,147 @@ void main() {
       expect(rowTile, findsOneWidget);
       final menuTheme = ListTileTheme.of(tester.element(rowTile));
       expect(menuTheme.contentPadding, isNull);
+    },
+  );
+
+  testWidgets(
+    'YtmPlaylistPickerSheet filters system playlists and blocks double-taps while submitting',
+    (tester) async {
+      final addCompleter = Completer<void>();
+      final repo = _FakeRepo()
+        ..addCompleter = addCompleter
+        ..addTargets = const [
+          PlaylistAddTarget(playlistId: 'LM', title: 'Liked Music'),
+          PlaylistAddTarget(
+            playlistId: 'PL_mix',
+            title: 'Chill Mix',
+            containsVideo: false,
+          ),
+        ];
+
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () =>
+                  showYtmPlaylistPicker(ctx, videoId: 'dQw4w9WgXcQ'),
+              child: const Text('Pick'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Pick'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Liked Music'), findsNothing);
+      expect(find.text('Chill Mix'), findsOneWidget);
+
+      await tester.tap(find.text('Chill Mix'));
+      await tester.pump();
+      await tester.tap(find.text('Chill Mix'));
+      await tester.pump();
+
+      expect(repo.mutationCalls, ['add:PL_mix:dQw4w9WgXcQ']);
+
+      addCompleter.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(YtmPlaylistPickerSheet), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'PlaylistContextMenuSheet hides YTM actions on LM and waits for editability before showing Rename/Delete',
+    (tester) async {
+      await _pumpWithApp(
+        tester,
+        signedIn: true,
+        home: const Scaffold(
+          body: PlaylistContextMenuSheet(playlistId: 'LM', name: 'Liked Music'),
+        ),
+      );
+      expect(find.text('Save playlist to YT Music'), findsNothing);
+      expect(find.text('Delete YT Music playlist'), findsNothing);
+
+      final playlistCompleter = Completer<PlaylistFull>();
+      final repo = _FakeRepo()..playlistCompleter = playlistCompleter;
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        settle: false,
+        home: const Scaffold(
+          body: PlaylistContextMenuSheet(
+            playlistId: 'PL_owned',
+            name: 'Owned Playlist',
+          ),
+        ),
+      );
+
+      // While playlistProvider is loading, never flash "Save playlist".
+      expect(find.text('Save playlist to YT Music'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      playlistCompleter.complete(
+        PlaylistFull(
+          type: 'PLAYLIST',
+          playlistId: 'PL_owned',
+          name: 'Owned Playlist',
+          artists: [ArtistBasic(name: 'Me')],
+          videoCount: 0,
+          thumbnails: const [],
+          isEditable: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rename YT Music playlist'), findsOneWidget);
+      expect(find.text('Delete YT Music playlist'), findsOneWidget);
+      expect(find.text('Save playlist to YT Music'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'YtmPlaylistPickerSheet stays compact while loading and when empty on wide screens',
+    (tester) async {
+      final targetsCompleter = Completer<List<PlaylistAddTarget>>();
+      final repo = _FakeRepo()..targetsCompleter = targetsCompleter;
+
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        size: const Size(1280, 900),
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () =>
+                  showYtmPlaylistPicker(ctx, videoId: 'dQw4w9WgXcQ'),
+              child: const Text('Pick'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Pick'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final loadingHeight = tester
+          .getSize(find.byType(YtmPlaylistPickerSheet))
+          .height;
+      expect(loadingHeight, lessThan(300));
+
+      targetsCompleter.complete(const []);
+      await tester.pumpAndSettle();
+
+      final emptyHeight = tester
+          .getSize(find.byType(YtmPlaylistPickerSheet))
+          .height;
+      expect(emptyHeight, lessThan(420));
     },
   );
 }

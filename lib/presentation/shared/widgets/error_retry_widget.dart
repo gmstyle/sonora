@@ -6,11 +6,13 @@ import '../../../l10n/app_localizations.dart';
 class ErrorRetryWidget extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
+  final bool shrinkWrap;
 
   const ErrorRetryWidget({
     super.key,
     required this.message,
     required this.onRetry,
+    this.shrinkWrap = false,
   });
 
   @override
@@ -33,9 +35,11 @@ class ErrorRetryWidget extends StatelessWidget {
     }
 
     return Center(
+      heightFactor: shrinkWrap ? 1 : null,
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
+          mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(

@@ -7,6 +7,7 @@ class EmptyStateWidget extends StatelessWidget {
   final String? body;
   final String? buttonLabel;
   final VoidCallback? onButtonPressed;
+  final bool shrinkWrap;
 
   const EmptyStateWidget({
     super.key,
@@ -15,14 +16,17 @@ class EmptyStateWidget extends StatelessWidget {
     this.body,
     this.buttonLabel,
     this.onButtonPressed,
+    this.shrinkWrap = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Center(
+      heightFactor: shrinkWrap ? 1 : null,
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
+          mainAxisSize: shrinkWrap ? MainAxisSize.min : MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(

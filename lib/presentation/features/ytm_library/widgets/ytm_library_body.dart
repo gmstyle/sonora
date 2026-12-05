@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,11 +21,14 @@ import '../../../shared/widgets/playlist_card.dart';
 import '../../../shared/widgets/playlist_tile.dart';
 import '../../../shared/widgets/podcast_card.dart';
 import '../../../shared/widgets/podcast_tile.dart';
+import '../../../shared/widgets/scale_button.dart';
+import '../../../shared/widgets/shelf_card_layout.dart';
 import '../../../shared/widgets/song_tile.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../providers/ytm_library_provider.dart';
+import 'create_ytm_playlist_dialog.dart';
 
 /// Shared responsive list/grid body for YouTube Music personal library items.
 class YtmLibraryBody extends ConsumerWidget {
@@ -94,7 +99,12 @@ class YtmLibraryBody extends ConsumerWidget {
                       sliver: SliverGrid(
                         gridDelegate: gridDelegate,
                         delegate: SliverChildBuilderDelegate(
-                          (context, index) => _buildGridCard(run.items[index]),
+                          (context, index) => _buildGridCard(
+                            context,
+                            run.items[index],
+                            l10n: l10n,
+                            isOffline: isOffline,
+                          ),
                           childCount: run.items.length,
                         ),
                       ),
@@ -102,7 +112,12 @@ class YtmLibraryBody extends ConsumerWidget {
                   else
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) => _buildRowTile(run.items[index]),
+                        (context, index) => _buildRowTile(
+                          context,
+                          run.items[index],
+                          l10n: l10n,
+                          isOffline: isOffline,
+                        ),
                         childCount: run.items.length,
                       ),
                     ),
@@ -133,8 +148,19 @@ class YtmLibraryBody extends ConsumerWidget {
     );
   }
 
-  Widget _buildGridCard(Object item) {
+  Widget _buildGridCard(
+    BuildContext context,
+    Object item, {
+    required AppLocalizations l10n,
+    required bool isOffline,
+  }) {
     return switch (item) {
+      YtmLibraryQuickActionItem action => _YtmQuickActionCard(
+        label: _quickActionLabel(l10n, action),
+        icon: _quickActionIcon(action),
+        enabled: !isOffline,
+        onTap: () => _runQuickAction(context, action),
+      ),
       PlaylistDetailed p => PlaylistCard(
         playlistId: p.playlistId,
         name: p.name,
@@ -168,8 +194,19 @@ class YtmLibraryBody extends ConsumerWidget {
     };
   }
 
-  Widget _buildRowTile(Object item) {
+  Widget _buildRowTile(
+    BuildContext context,
+    Object item, {
+    required AppLocalizations l10n,
+    required bool isOffline,
+  }) {
     return switch (item) {
+      YtmLibraryQuickActionItem action => _YtmQuickActionTile(
+        label: _quickActionLabel(l10n, action),
+        icon: _quickActionIcon(action),
+        enabled: !isOffline,
+        onTap: () => _runQuickAction(context, action),
+      ),
       SongDetailed s => SongTile(
         videoId: s.videoId,
         title: s.name,
@@ -233,6 +270,124 @@ class YtmLibraryBody extends ConsumerWidget {
       _ => const SizedBox.shrink(),
     };
   }
+
+  void _runQuickAction(BuildContext context, YtmLibraryQuickActionItem item) {
+    switch (item.action) {
+      case YtmLibraryQuickAction.createPlaylist:
+        unawaited(CreateYtmPlaylistDialog.showCreate(context));
+    }
+  }
+
+  String _quickActionLabel(
+    AppLocalizations l10n,
+    YtmLibraryQuickActionItem item,
+  ) {
+    return switch (item.action) {
+      YtmLibraryQuickAction.createPlaylist => l10n.ytmNewPlaylist,
+    };
+  }
+
+  IconData _quickActionIcon(YtmLibraryQuickActionItem item) {
+    return switch (item.action) {
+      YtmLibraryQuickAction.createPlaylist => LucideIcons.plus,
+    };
+  }
+}
+
+class _YtmQuickActionCard extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _YtmQuickActionCard({
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: ScaleButton(
+        onTap: enabled ? onTap : null,
+        child: ShelfCardLayout(
+          cardWidth: 150,
+          coverBuilder: (size) => Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: cs.surfaceContainer,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Icon(icon, size: size * 0.32, color: cs.primary),
+          ),
+          textBlock: [
+            const SizedBox(height: 8),
+            Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _YtmQuickActionTile extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _YtmQuickActionTile({
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: ListTile(
+        leading: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: cs.surfaceContainer,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: cs.outlineVariant),
+          ),
+          child: Icon(icon, size: 22, color: cs.primary),
+        ),
+        title: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        onTap: enabled ? onTap : null,
+      ),
+    );
+  }
 }
 
 class _YtmItemRun {
@@ -269,4 +424,5 @@ bool _isCardItem(Object item) =>
     item is PlaylistDetailed ||
     item is AlbumDetailed ||
     item is ArtistDetailed ||
-    item is PodcastDetailed;
+    item is PodcastDetailed ||
+    item is YtmLibraryQuickActionItem;

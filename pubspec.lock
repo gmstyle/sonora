@@ -364,11 +364,9 @@ packages:
   dart_ytmusic_api:
     dependency: "direct main"
     description:
-      path: "."
-      ref: HEAD
-      resolved-ref: "255def0b4e2ee4f09369d8924467ac5b16d43f4b"
-      url: "https://github.com/gmstyle/dart_ytmusic_api.git"
-    source: git
+      path: "../dart_ytmusic_api"
+      relative: true
+    source: path
     version: "1.9.7"
   dbus:
     dependency: transitive
