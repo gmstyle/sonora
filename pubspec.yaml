@@ -21,19 +21,15 @@ dependencies:
   wakelock_plus: ^1.8.0
 
   # ── YTMusic Data Layer ────────────────────────────────────────
-  #dart_ytmusic_api:
-  #  path: ../dart_ytmusic_api
   dart_ytmusic_api:
     git:
       url: https://github.com/gmstyle/dart_ytmusic_api.git
 
   youtube_explode_dart:
-    #path: ../youtube_explode_dart
     git:
       url: https://github.com/gmstyle/youtube_explode_dart.git
 
   youtube_explode_webview:
-    #path: ../youtube_explode_dart/packages/youtube_explode_webview
     git:
       url: https://github.com/gmstyle/youtube_explode_dart.git
       path: packages/youtube_explode_webview
