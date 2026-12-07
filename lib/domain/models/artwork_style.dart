@@ -2,7 +2,7 @@
 ///
 /// Episodes ignore this and stay on [plain]: show art is a square cover.
 enum ArtworkStyle {
-  /// Rotating record with a fixed tonearm.
+  /// Rotating record with a tonearm.
   vinyl,
 
   /// Cover with an accent arc orbiting the rim.

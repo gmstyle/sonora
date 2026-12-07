@@ -27,8 +27,10 @@ double vinylSpindleDiameter(double discSize) {
 
 /// Pivot and stylus of the tonearm, in the widget's square.
 ///
-/// The pivot sits in the top-right corner, off the platter. The stylus
-/// rests on the groove band, outside the paper label.
+/// The pivot sits in the top-right corner, off the platter. When engaged
+/// (`engagement == 1.0`), the stylus rests on the lower-right groove band,
+/// outside the paper label. When parked (`engagement == 0.0`), the arm swings
+/// outward off the platter rim as a single rigid body.
 @visibleForTesting
 class VinylTonearmAnchors {
   final Offset pivot;
@@ -38,17 +40,117 @@ class VinylTonearmAnchors {
 }
 
 @visibleForTesting
-VinylTonearmAnchors vinylTonearmAnchors(double size, double labelFraction) {
-  final center = Offset(size / 2, size / 2);
-  final radius = size / 2;
-  final labelRadius = radius * labelFraction;
-  final grooveMid = (labelRadius + radius * 0.055 + radius * 0.955) / 2;
-  // Upper-right of the groove field, so the arm crosses the rim on a diagonal.
-  const angle = -0.78;
-  return VinylTonearmAnchors(
-    pivot: Offset(size * 0.90, size * 0.11),
-    stylus: center + Offset(math.cos(angle), math.sin(angle)) * grooveMid,
+VinylTonearmAnchors vinylTonearmAnchors(
+  double size,
+  double labelFraction, {
+  double engagement = 1.0,
+}) {
+  final layout = _TonearmLayout.compute(size, labelFraction, engagement);
+  return VinylTonearmAnchors(pivot: layout.pivot, stylus: layout.stylus);
+}
+
+class _TonearmLayout {
+  const _TonearmLayout({
+    required this.side,
+    required this.pivot,
+    required this.shaftAngle,
+    required this.u,
+    required this.v,
+    required this.headDir,
+    required this.headInward,
+    required this.headOuter,
+    required this.headBack,
+    required this.headFront,
+    required this.stylus,
+  });
+
+  static const double kPivotX = 0.915;
+  static const double kPivotY = 0.150;
+  static const double kBendStart = 0.43;
+  static const double kBendControl = 0.515;
+  static const double kBendEndA = 0.560;
+  static const double kBendEndB = 0.025;
+  static const double kHeadLength = 0.082;
+  static const double kOverhang = 0.012;
+  static const double kParkedShaftAngle = 83.5 * math.pi / 180;
+
+  static final double _headOffsetAngle = math.atan2(
+    kBendEndB,
+    kBendEndA - kBendControl,
   );
+  static final double _stylusLocalA =
+      kBendEndA + (kHeadLength + kOverhang) * math.cos(_headOffsetAngle);
+  static final double _stylusLocalB =
+      kBendEndB + (kHeadLength + kOverhang) * math.sin(_headOffsetAngle);
+  static final double _effectiveLengthFactor = math.sqrt(
+    _stylusLocalA * _stylusLocalA + _stylusLocalB * _stylusLocalB,
+  );
+  static final double _chordAngle = math.atan2(_stylusLocalB, _stylusLocalA);
+
+  final double side;
+  final Offset pivot;
+  final double shaftAngle;
+  final Offset u;
+  final Offset v;
+  final Offset headDir;
+  final Offset headInward;
+  final Offset headOuter;
+  final Offset headBack;
+  final Offset headFront;
+  final Offset stylus;
+
+  Offset point(double a, double b) => pivot + u * (a * side) + v * (b * side);
+
+  factory _TonearmLayout.compute(
+    double side,
+    double labelFraction,
+    double engagement,
+  ) {
+    final center = Offset(side / 2, side / 2);
+    final radius = side / 2;
+    final labelRadius = radius * labelFraction;
+    final grooveMid = (labelRadius + radius * 0.055 + radius * 0.955) / 2;
+    final pivot = Offset(side * kPivotX, side * kPivotY);
+
+    final toCenter = center - pivot;
+    final d = toCenter.distance;
+    final alphaPC = math.atan2(toCenter.dy, toCenter.dx);
+    final effectiveLength = _effectiveLengthFactor * side;
+    final cosGamma =
+        ((d * d + effectiveLength * effectiveLength - grooveMid * grooveMid) /
+                (2 * d * effectiveLength))
+            .clamp(-1.0, 1.0);
+    final engagedShaftAngle = alphaPC - math.acos(cosGamma) - _chordAngle;
+
+    final t = engagement.clamp(0.0, 1.0);
+    final shaftAngle =
+        kParkedShaftAngle + (engagedShaftAngle - kParkedShaftAngle) * t;
+    final u = Offset(math.cos(shaftAngle), math.sin(shaftAngle));
+    final v = Offset(-math.sin(shaftAngle), math.cos(shaftAngle));
+
+    final headAngle = shaftAngle + _headOffsetAngle;
+    final headDir = Offset(math.cos(headAngle), math.sin(headAngle));
+    final headInward = Offset(-headDir.dy, headDir.dx);
+    final headOuter = Offset(headDir.dy, -headDir.dx);
+
+    final headBack = pivot + u * (kBendEndA * side) + v * (kBendEndB * side);
+    final headFront = headBack + headDir * (kHeadLength * side);
+    final stylus = headFront + headDir * (kOverhang * side);
+
+    return _TonearmLayout(
+      side: side,
+      pivot: pivot,
+      shaftAngle: shaftAngle,
+      u: u,
+      v: v,
+      headDir: headDir,
+      headInward: headInward,
+      headOuter: headOuter,
+      headBack: headBack,
+      headFront: headFront,
+      stylus: stylus,
+    );
+  }
 }
 
 class VinylArtwork extends ConsumerStatefulWidget {
@@ -74,8 +176,10 @@ class VinylArtwork extends ConsumerStatefulWidget {
 }
 
 class _VinylArtworkState extends ConsumerState<VinylArtwork>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _rotationController;
+  late final AnimationController _armController;
+  late final CurvedAnimation _armAnimation;
 
   @override
   void initState() {
@@ -84,47 +188,74 @@ class _VinylArtworkState extends ConsumerState<VinylArtwork>
       vsync: this,
       duration: const Duration(seconds: 15),
     );
-    if (widget.isPlaying && !ref.read(settingsProvider).reduceEffects) {
-      _rotationController.repeat();
-    }
+    _armController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+      value: widget.isPlaying ? 1.0 : 0.0,
+    );
+    _armAnimation = CurvedAnimation(
+      parent: _armController,
+      curve: Curves.easeInOutCubic,
+    );
+    _syncAnimations(
+      reduceEffects: ref.read(settingsProvider).reduceEffects,
+      isPlaying: widget.isPlaying,
+    );
   }
 
   @override
   void didUpdateWidget(covariant VinylArtwork oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final reduceEffects = ref.read(settingsProvider).reduceEffects;
-    if (reduceEffects) {
-      _rotationController.stop();
-      return;
-    }
-    if (widget.isPlaying != oldWidget.isPlaying) {
-      if (widget.isPlaying) {
-        _rotationController.repeat();
-      } else {
+    _syncAnimations(
+      reduceEffects: ref.read(settingsProvider).reduceEffects,
+      isPlaying: widget.isPlaying,
+    );
+  }
+
+  void _syncAnimations({required bool reduceEffects, required bool isPlaying}) {
+    if (reduceEffects || !isPlaying) {
+      if (_rotationController.isAnimating) {
         _rotationController.stop();
       }
+    } else if (!_rotationController.isAnimating) {
+      _rotationController.repeat();
+    }
+
+    if (reduceEffects) {
+      _armController.stop();
+      final target = isPlaying ? 1.0 : 0.0;
+      if (_armController.value != target) {
+        _armController.value = target;
+      }
+    } else if (isPlaying) {
+      _armController.forward();
+    } else {
+      _armController.reverse();
     }
   }
 
   @override
   void dispose() {
+    _armAnimation.dispose();
+    _armController.dispose();
     _rotationController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(settingsProvider.select((s) => s.reduceEffects), (
+      _,
+      reduceEffects,
+    ) {
+      _syncAnimations(
+        reduceEffects: reduceEffects,
+        isPlaying: widget.isPlaying,
+      );
+    });
     final reduceEffects = ref.watch(
       settingsProvider.select((s) => s.reduceEffects),
     );
-
-    if (reduceEffects && _rotationController.isAnimating) {
-      _rotationController.stop();
-    } else if (!reduceEffects &&
-        widget.isPlaying &&
-        !_rotationController.isAnimating) {
-      _rotationController.repeat();
-    }
 
     final fraction = vinylLabelFraction(widget.size);
     final labelSize = widget.size * fraction;
@@ -180,9 +311,17 @@ class _VinylArtworkState extends ConsumerState<VinylArtwork>
           ),
           // Outside the disc clip: the pivot lives in the corner, off the platter.
           IgnorePointer(
-            child: CustomPaint(
-              painter: _TonearmPainter(labelFraction: fraction),
-              child: const SizedBox.expand(),
+            child: AnimatedBuilder(
+              animation: _armAnimation,
+              builder: (context, _) {
+                return CustomPaint(
+                  painter: _TonearmPainter(
+                    labelFraction: fraction,
+                    engagement: _armAnimation.value,
+                  ),
+                  child: const SizedBox.expand(),
+                );
+              },
             ),
           ),
         ],
@@ -387,165 +526,330 @@ class _VinylSheenPainter extends CustomPainter {
   }
 }
 
-/// Tonearm parked over the groove field. It does not spin with the disc.
+const _kArmShadow = Color(0x59000000);
+const _kArmTubeEdge = Color(0xFF2C2C30);
+const _kArmTubeFill = Color(0xFFD5D5DA);
+const _kArmTubeHighlight = Color(0x80FFFFFF);
+const _kArmDarkMetal = Color(0xFF242428);
+const _kArmCounterweight = Color(0xFF3A3A3E);
+const _kArmMidMetal = Color(0xFF4C4C52);
+const _kArmCounterweightDial = Color(0xFF6E6E74);
+const _kArmCollar = Color(0xFF8A8A92);
+const _kArmGimbalRing = Color(0xFFB0B0B6);
+const _kArmCap = Color(0xFFD0D0D6);
+const _kArmHeadshellFill = Color(0xFF161618);
+const _kArmHeadshellRim = Color(0xFF3E3E44);
+const _kArmHeadshellAccent = Color(0xFFC6C6CB);
+const _kArmCantilever = Color(0xFFE8E8EC);
+const _kArmStylusDot = Color(0xFF0E0E10);
+
+/// J-shaped turntable tonearm pivoting between the outer rest and the grooves.
 class _TonearmPainter extends CustomPainter {
-  const _TonearmPainter({required this.labelFraction});
+  const _TonearmPainter({
+    required this.labelFraction,
+    required this.engagement,
+  });
 
   final double labelFraction;
+  final double engagement;
 
   @override
   void paint(Canvas canvas, Size size) {
     final side = math.min(size.width, size.height);
-    final anchors = vinylTonearmAnchors(side, labelFraction);
-    final pivot = anchors.pivot;
-    final stylus = anchors.stylus;
-    final delta = stylus - pivot;
-    final length = delta.distance;
-    if (length < 1) return;
-    final along = delta / length;
+    if (side < 1) return;
 
-    final pivotRadius = (side * 0.034).clamp(1.7, 15.0);
-    final tube = (side * 0.015).clamp(1.05, 6.5);
-    final headLength = (side * 0.058).clamp(2.8, 24.0);
-    final overhang = (side * 0.016).clamp(1.1, 6.5);
+    final layout = _TonearmLayout.compute(side, labelFraction, engagement);
+    final pivot = layout.pivot;
+    final pivotRadius = (side * 0.046).clamp(2.2, 18.0);
+    final tube = (side * 0.017).clamp(1.15, 7.5);
 
-    final toSpindle = Offset(side / 2, side / 2) - stylus;
-    final inward = toSpindle / toSpindle.distance;
-    var headDir = along * 0.62 + inward * 0.38;
-    final headLen = headDir.distance;
-    if (headLen < 0.001) return;
-    headDir = headDir / headLen;
-    final headNormal = Offset(-headDir.dy, headDir.dx);
+    final tubeStartA = (pivotRadius / side) * 0.55;
+    final tubeStart = layout.point(tubeStartA, 0);
+    final bendStart = layout.point(_TonearmLayout.kBendStart, 0);
+    final bendControl = layout.point(_TonearmLayout.kBendControl, 0);
+    final headBack = layout.headBack;
+    final headFront = layout.headFront;
+    final stylus = layout.stylus;
 
-    final headFront = stylus - headDir * overhang;
-    final headBack = headFront - headDir * headLength;
-    final tubeStart = pivot + along * (pivotRadius * 0.42);
-    final tubeEnd = headBack + headDir * (headLength * 0.22);
+    final tubePath = Path()
+      ..moveTo(tubeStart.dx, tubeStart.dy)
+      ..lineTo(bendStart.dx, bendStart.dy)
+      ..quadraticBezierTo(
+        bendControl.dx,
+        bendControl.dy,
+        headBack.dx,
+        headBack.dy,
+      );
+
+    final highlightShift = Offset(-layout.u.dy, layout.u.dx) * (tube * 0.22);
+    final highlightPath = tubePath.shift(highlightShift);
+
+    final drop = Offset(side * 0.007, side * 0.013);
 
     canvas.save();
     canvas.clipRect(Offset.zero & size);
 
-    final drop = Offset(side * 0.005, side * 0.011);
-    canvas.drawLine(
-      tubeStart + drop,
-      tubeEnd + drop,
+    // 1. Soft drop shadows beneath the floating arm, headshell, and pivot base.
+    canvas.drawPath(
+      tubePath.shift(drop),
       Paint()
-        ..color = const Color(0x59000000)
-        ..strokeWidth = tube * 1.5
+        ..style = PaintingStyle.stroke
+        ..color = _kArmShadow
+        ..strokeWidth = tube * 1.45
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    _drawRod(
+      canvas,
+      headBack + drop,
+      headFront + drop,
+      tube * 2.4,
+      Paint()..color = _kArmShadow,
+      radiusFactor: 0.28,
+    );
+    canvas.drawCircle(
+      pivot + drop * 0.65,
+      pivotRadius * 1.04,
+      Paint()..color = _kArmShadow,
+    );
+
+    // 2. Rear stub and two-tone counterweight behind the pivot.
+    final stubStart = layout.point(-(pivotRadius / side) * 0.75, 0);
+    final stubEnd = layout.point(-0.106, 0);
+    canvas.drawLine(
+      stubStart,
+      stubEnd,
+      Paint()
+        ..color = _kArmTubeEdge
+        ..strokeWidth = tube * 1.25
         ..strokeCap = StrokeCap.round,
     );
-
-    final counterLength = (side * 0.058).clamp(2.4, 22.0);
-    _drawRod(
-      canvas,
-      pivot - along * (pivotRadius + counterLength),
-      pivot - along * (pivotRadius * 0.82),
-      tube * 2.45,
-      Paint()..color = const Color(0xFF3A3A3E),
-      radiusFactor: 0.45,
-    );
-    _drawRod(
-      canvas,
-      pivot - along * (pivotRadius + counterLength * 0.78),
-      pivot - along * (pivotRadius + counterLength * 0.42),
-      tube * 2.45,
-      Paint()..color = const Color(0xFF6E6E74),
-      radiusFactor: 0.2,
-    );
-
-    // Dark edge so the tube stays visible on a light player, silver on the vinyl.
     canvas.drawLine(
-      tubeStart,
-      tubeEnd,
+      stubStart,
+      stubEnd,
       Paint()
-        ..color = const Color(0xFF2C2C30)
+        ..color = _kArmMidMetal
+        ..strokeWidth = tube * 0.85
+        ..strokeCap = StrokeCap.round,
+    );
+    _drawRod(
+      canvas,
+      layout.point(-0.106, 0),
+      layout.point(-0.056, 0),
+      tube * 2.45,
+      Paint()..color = _kArmCounterweight,
+      radiusFactor: 0.35,
+    );
+    _drawRod(
+      canvas,
+      layout.point(-0.080, 0),
+      layout.point(-0.066, 0),
+      tube * 2.45,
+      Paint()..color = _kArmCounterweightDial,
+      radiusFactor: 0.15,
+    );
+
+    // 3. J-tube: dark edge for legibility, brushed silver body, specular highlight.
+    canvas.drawPath(
+      tubePath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = _kArmTubeEdge
         ..strokeWidth = tube + math.max(0.8, tube * 0.35)
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawLine(
-      tubeStart,
-      tubeEnd,
+    canvas.drawPath(
+      tubePath,
       Paint()
-        ..color = const Color(0xFFD5D5DA)
+        ..style = PaintingStyle.stroke
+        ..color = _kArmTubeFill
         ..strokeWidth = tube
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
-    final highlight = Offset(-along.dy, along.dx) * (tube * 0.22);
-    canvas.drawLine(
-      tubeStart + highlight,
-      tubeEnd + highlight,
+    canvas.drawPath(
+      highlightPath,
       Paint()
-        ..color = const Color(0x80FFFFFF)
+        ..style = PaintingStyle.stroke
+        ..color = _kArmTubeHighlight
         ..strokeWidth = math.max(0.4, tube * 0.28)
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
 
+    // 4. Bayonet collar connecting tube to headshell.
+    final collarLength = math.max(1.2, tube * 1.05);
+    _drawRod(
+      canvas,
+      headBack - layout.headDir * (collarLength * 0.5),
+      headBack + layout.headDir * (collarLength * 0.5),
+      tube * 1.55,
+      Paint()..color = _kArmTubeEdge,
+      radiusFactor: 0.25,
+    );
+    _drawRod(
+      canvas,
+      headBack - layout.headDir * (collarLength * 0.35),
+      headBack + layout.headDir * (collarLength * 0.35),
+      tube * 1.3,
+      Paint()..color = _kArmCollar,
+      radiusFactor: 0.25,
+    );
+
+    // 5. Finger-lift lever on the outer-right side of the headshell.
+    final headLength = (headFront - headBack).distance;
+    if (side >= 80) {
+      final liftAnchor =
+          headBack +
+          layout.headDir * (headLength * 0.34) +
+          layout.headOuter * (tube * 0.85);
+      final liftBend =
+          liftAnchor +
+          layout.headOuter * (side * 0.022) +
+          layout.headDir * (side * 0.006);
+      final liftTip =
+          liftBend +
+          layout.headDir * (side * 0.020) +
+          layout.headOuter * (side * 0.005);
+      final liftPath = Path()
+        ..moveTo(liftAnchor.dx, liftAnchor.dy)
+        ..quadraticBezierTo(liftBend.dx, liftBend.dy, liftTip.dx, liftTip.dy);
+      final liftWidth = math.max(0.8, tube * 0.42);
+      canvas.drawPath(
+        liftPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = _kArmTubeEdge
+          ..strokeWidth = liftWidth + 0.8
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawPath(
+        liftPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = _kArmHeadshellAccent
+          ..strokeWidth = liftWidth
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // 6. Angled headshell body with subtle metallic rim and slot highlights.
+    final headThickness = tube * 2.25;
     _drawRod(
       canvas,
       headBack,
       headFront,
-      tube * 2.3,
-      Paint()..color = const Color(0xFF161618),
-      radiusFactor: 0.28,
+      headThickness,
+      Paint()..color = _kArmHeadshellFill,
+      radiusFactor: 0.26,
     );
     _drawRod(
       canvas,
-      headBack + headDir * (headLength * 0.16),
-      headFront - headDir * (headLength * 0.2),
-      tube * 1.05,
-      Paint()..color = const Color(0xFFC6C6CB),
-      radiusFactor: 0.35,
+      headBack,
+      headFront,
+      headThickness,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.55, tube * 0.18)
+        ..color = _kArmHeadshellRim,
+      radiusFactor: 0.26,
     );
+    if (side >= 100) {
+      final slotOffset = layout.headInward * (headThickness * 0.19);
+      final slotFrom = headBack + layout.headDir * (headLength * 0.22);
+      final slotTo = headFront - layout.headDir * (headLength * 0.22);
+      final slotPaint = Paint()..color = _kArmHeadshellAccent;
+      _drawRod(
+        canvas,
+        slotFrom + slotOffset,
+        slotTo + slotOffset,
+        math.max(0.7, tube * 0.28),
+        slotPaint,
+        radiusFactor: 0.4,
+      );
+      _drawRod(
+        canvas,
+        slotFrom - slotOffset,
+        slotTo - slotOffset,
+        math.max(0.7, tube * 0.28),
+        slotPaint,
+        radiusFactor: 0.4,
+      );
+    } else {
+      _drawRod(
+        canvas,
+        headBack + layout.headDir * (headLength * 0.18),
+        headFront - layout.headDir * (headLength * 0.2),
+        tube * 0.95,
+        Paint()..color = _kArmHeadshellAccent,
+        radiusFactor: 0.35,
+      );
+    }
 
-    final needleWidth = math.max(0.7, tube * 0.42);
+    // 7. Silver cantilever triangle and stylus contact point.
+    final needleWidth = math.max(0.7, tube * 0.4);
     final needle = Path()
       ..moveTo(stylus.dx, stylus.dy)
       ..lineTo(
-        (headFront + headNormal * needleWidth).dx,
-        (headFront + headNormal * needleWidth).dy,
+        (headFront + layout.headInward * needleWidth).dx,
+        (headFront + layout.headInward * needleWidth).dy,
       )
       ..lineTo(
-        (headFront - headNormal * needleWidth).dx,
-        (headFront - headNormal * needleWidth).dy,
+        (headFront - layout.headInward * needleWidth).dx,
+        (headFront - layout.headInward * needleWidth).dy,
       )
       ..close();
-    canvas.drawPath(needle, Paint()..color = const Color(0xFFE8E8EC));
+    canvas.drawPath(needle, Paint()..color = _kArmCantilever);
     canvas.drawCircle(
       stylus,
-      math.max(0.7, side * 0.006),
-      Paint()..color = const Color(0xFF0E0E10),
+      math.max(0.7, side * 0.0055),
+      Paint()..color = _kArmStylusDot,
     );
 
-    canvas.drawCircle(
-      pivot,
-      pivotRadius,
-      Paint()..color = const Color(0xFF242428),
-    );
+    // 8. Circular gimbal / pivot assembly on top.
+    canvas.drawCircle(pivot, pivotRadius, Paint()..color = _kArmDarkMetal);
     canvas.drawCircle(
       pivot,
       pivotRadius,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(0.6, pivotRadius * 0.14)
-        ..color = const Color(0xFFB0B0B6),
+        ..strokeWidth = math.max(0.65, pivotRadius * 0.14)
+        ..color = _kArmGimbalRing,
     );
     canvas.drawCircle(
       pivot,
-      pivotRadius * 0.4,
-      Paint()..color = const Color(0xFF4C4C52),
+      pivotRadius * 0.62,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.5, pivotRadius * 0.09)
+        ..color = _kArmMidMetal,
     );
+    if (side >= 80) {
+      final yokeHalf = pivotRadius * 0.56;
+      canvas.drawLine(
+        pivot - layout.u * yokeHalf,
+        pivot + layout.u * yokeHalf,
+        Paint()
+          ..color = _kArmGimbalRing
+          ..strokeWidth = math.max(0.8, pivotRadius * 0.12)
+          ..strokeCap = StrokeCap.round,
+      );
+    }
     canvas.drawCircle(
       pivot,
-      pivotRadius * 0.14,
-      Paint()..color = const Color(0xFFD0D0D6),
+      pivotRadius * 0.34,
+      Paint()..color = _kArmMidMetal,
     );
+    canvas.drawCircle(pivot, pivotRadius * 0.14, Paint()..color = _kArmCap);
 
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _TonearmPainter oldDelegate) {
-    return oldDelegate.labelFraction != labelFraction;
+    return oldDelegate.labelFraction != labelFraction ||
+        oldDelegate.engagement != engagement;
   }
 }
 
