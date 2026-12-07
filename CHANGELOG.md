@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.4+89] - 2026-12-07
+
+### Features
+
+- **playlists**: Add suggested songs section and clarify YTM library labels
+
+### Bug Fixes
+
+- **ask**: Retry background drop check on failure
+- **playlists**: Harden suggestions refresh fallback, initial shimmer, and widget key updates
+- **ytm**: Clarify labels
+- **ytm**: Normalize playlist IDs in isOnEntityPage so deleting pops detail
+
 ## [2.1.3+88] - 2026-12-05
 
 ### Features
