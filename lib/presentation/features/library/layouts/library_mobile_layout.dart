@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 
+import '../../../shared/widgets/mobile_shared_top_bar.dart';
+
 import '../widgets/favorites_tab.dart';
 import '../widgets/artists_tab.dart';
 import '../widgets/playlists_tab.dart';
@@ -38,20 +40,24 @@ class LibraryMobileLayout extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final primaryTabs = LibraryTab.primaryTabs;
     final overflowSelected = selectedTab.isOverflow;
+    final useSharedBar = MobileTopBarScope.hasSharedTopBar(context);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-        title: Text(
-          l10n.library,
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        centerTitle: false,
-      ),
+      appBar: useSharedBar
+          ? null
+          : AppBar(
+              title: Text(
+                l10n.library,
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              centerTitle: false,
+            ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (useSharedBar) const MobileTopBarInset(),
           SizedBox(
             height: 52,
             child: ListView.separated(
@@ -67,6 +73,7 @@ class LibraryMobileLayout extends ConsumerWidget {
                     selected: tab == selectedTab,
                     onSelected: (selected) {
                       if (selected) {
+                        MobileTopBarScope.expand(context);
                         ref.read(libraryActiveTabProvider.notifier).update(tab);
                       }
                     },
@@ -77,6 +84,7 @@ class LibraryMobileLayout extends ConsumerWidget {
                   tooltip: l10n.more,
                   initialValue: overflowSelected ? selectedTab : null,
                   onSelected: (tab) {
+                    MobileTopBarScope.expand(context);
                     ref.read(libraryActiveTabProvider.notifier).update(tab);
                   },
                   itemBuilder: (context) => [

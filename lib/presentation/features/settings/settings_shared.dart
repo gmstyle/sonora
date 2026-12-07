@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/sonora_pulse_tokens.dart';
@@ -185,88 +186,7 @@ class SettingsSection extends StatelessWidget {
   }
 }
 
-// ── Page and category headers ────────────────────────────────────
-
-/// Unified header for the wide and tablet Settings split.
-class SettingsPageHeader extends StatelessWidget {
-  const SettingsPageHeader({
-    super.key,
-    required this.subtitle,
-    this.dense = false,
-  });
-
-  final String subtitle;
-
-  /// Tablet sizing: smaller title.
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final titleStyle = dense
-        ? theme.textTheme.titleLarge
-        : theme.textTheme.headlineSmall;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            const _SettingsBackButton(),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.settingsLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: titleStyle?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        if (dense) ...[
-          const SizedBox(height: 15),
-          Divider(
-            height: 1,
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-          ),
-        ] else
-          const SizedBox(height: 18),
-      ],
-    );
-  }
-}
-
-class _SettingsBackButton extends StatelessWidget {
-  const _SettingsBackButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: () => popSettings(context),
-      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-      icon: const Icon(LucideIcons.arrowLeft),
-    );
-  }
-}
+// ── Category header ──────────────────────────────────────────────
 
 /// Context header for the selected category in the wide and tablet split.
 class SettingsCategoryHeader extends StatelessWidget {
@@ -749,18 +669,16 @@ enum SettingsCategory {
 }
 
 /// Rail grouping used by the wide and tablet split.
-enum SettingsCategoryGroup { lookAndFeel, playback, assistant, data, about }
+enum SettingsCategoryGroup { accountAndApp, listening, data, about }
 
 extension SettingsCategoryGroupExtension on SettingsCategoryGroup {
   String getTitle(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     switch (this) {
-      case SettingsCategoryGroup.lookAndFeel:
-        return l10n.settingsGroupLookAndFeel;
-      case SettingsCategoryGroup.playback:
-        return l10n.playback;
-      case SettingsCategoryGroup.assistant:
-        return l10n.settingsGroupAssistant;
+      case SettingsCategoryGroup.accountAndApp:
+        return l10n.settingsGroupAccountApp;
+      case SettingsCategoryGroup.listening:
+        return l10n.settingsGroupListening;
       case SettingsCategoryGroup.data:
         return l10n.settingsGroupData;
       case SettingsCategoryGroup.about:
@@ -770,22 +688,20 @@ extension SettingsCategoryGroupExtension on SettingsCategoryGroup {
 
   List<SettingsCategory> get categories {
     switch (this) {
-      case SettingsCategoryGroup.lookAndFeel:
-        return const [SettingsCategory.appearance];
-      case SettingsCategoryGroup.playback:
+      case SettingsCategoryGroup.accountAndApp:
+        return const [
+          SettingsCategory.account,
+          SettingsCategory.appearance,
+          SettingsCategory.ai,
+        ];
+      case SettingsCategoryGroup.listening:
         return const [
           SettingsCategory.playback,
           SettingsCategory.downloads,
           SettingsCategory.background,
         ];
-      case SettingsCategoryGroup.assistant:
-        return const [SettingsCategory.ai];
       case SettingsCategoryGroup.data:
-        return const [
-          SettingsCategory.account,
-          SettingsCategory.privacy,
-          SettingsCategory.backup,
-        ];
+        return const [SettingsCategory.privacy, SettingsCategory.backup];
       case SettingsCategoryGroup.about:
         return const [SettingsCategory.about];
     }
@@ -907,5 +823,105 @@ extension SettingsCategoryExtension on SettingsCategory {
       case SettingsCategory.about:
         return Icon(LucideIcons.info, size: size, color: color);
     }
+  }
+}
+
+/// Visual layout variants for [SupportSonoraCard].
+enum SupportSonoraCardVariant { compact, rail, hero }
+
+/// Highlighted card inviting the user to support Sonora via donation.
+class SupportSonoraCard extends StatelessWidget {
+  const SupportSonoraCard({super.key, required this.variant});
+
+  final SupportSonoraCardVariant variant;
+
+  Future<void> _openDonate() async {
+    await launchUrl(
+      Uri.parse(kPaypalDonateUrl),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    if (variant == SupportSonoraCardVariant.rail) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.4)),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: _openDonate,
+            borderRadius: BorderRadius.circular(SonoraPulseTokens.radiusSm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.heart, size: 20, color: cs.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      l10n.supportSonoraTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons.externalLink,
+                    size: 14,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final isHero = variant == SupportSonoraCardVariant.hero;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kSettingsSectionRadius),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: kCompactContentPadding,
+          vertical: 6,
+        ),
+        leading: Icon(LucideIcons.heart, color: cs.primary),
+        title: Text(
+          l10n.supportSonoraTitle,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        subtitle: Text(
+          isHero ? l10n.supportSonoraBody : l10n.supportSonoraCompactHint,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        trailing: FilledButton.tonal(
+          onPressed: _openDonate,
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          ),
+          child: Text(l10n.donate),
+        ),
+        onTap: _openDonate,
+      ),
+    );
   }
 }

@@ -28,15 +28,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _pendingDeepLinkCategory = widget.initialCategory;
+    _applyInitialCategory(widget.initialCategory);
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialCategory != oldWidget.initialCategory &&
+        widget.initialCategory != null) {
+      _applyInitialCategory(widget.initialCategory);
+    }
+  }
+
+  void _applyInitialCategory(SettingsCategory? category) {
+    _pendingDeepLinkCategory = category;
     if (_pendingDeepLinkCategory == null) return;
     // Riverpod forbids modifying a provider in initState, so apply after the
     // first frame. The compact list reads the pending value on that frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final category = _pendingDeepLinkCategory;
-      if (category != null) {
-        ref.read(settingsCategoryProvider.notifier).select(category);
+      final pending = _pendingDeepLinkCategory;
+      if (pending != null) {
+        ref.read(settingsCategoryProvider.notifier).select(pending);
       }
       setState(() => _pendingDeepLinkCategory = null);
     });

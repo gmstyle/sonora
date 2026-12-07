@@ -12,6 +12,7 @@ const int kLibraryBranchIndex = 2;
 const int kDownloadsBranchIndex = 3;
 const int kAskBranchIndex = 4;
 const int kYtmLibraryBranchIndex = 5;
+const int kSettingsBranchIndex = 6;
 
 /// Descriptor for a top-level shell destination mapped to a GoRouter branch.
 class ShellDestination {
@@ -41,7 +42,9 @@ class MobileLastNonAskBranchNotifier extends Notifier<int> {
   int build() => kHomeBranchIndex;
 
   void record(int branchIndex) {
-    if (branchIndex == kAskBranchIndex) return;
+    if (branchIndex == kAskBranchIndex || branchIndex == kSettingsBranchIndex) {
+      return;
+    }
     if (state != branchIndex) {
       state = branchIndex;
     }

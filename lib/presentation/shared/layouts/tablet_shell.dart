@@ -31,7 +31,7 @@ class TabletShell extends ConsumerWidget {
     final rawSelectedIndex = destinations.indexWhere(
       (d) => d.branchIndex == navigationShell.currentIndex,
     );
-    final selectedIndex = rawSelectedIndex >= 0 ? rawSelectedIndex : 0;
+    final selectedIndex = rawSelectedIndex >= 0 ? rawSelectedIndex : null;
     final unreadDrops = ref.watch(askUnreadDropsCountProvider);
 
     return Scaffold(
@@ -170,7 +170,7 @@ class _TabletSettingsEntry extends StatelessWidget {
                   : colorScheme.onSurface,
               padding: EdgeInsets.zero,
             ),
-            onPressed: () => context.push('/settings'),
+            onPressed: () => context.go('/settings'),
             child: const Icon(LucideIcons.settings),
           ),
         ),

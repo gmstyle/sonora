@@ -166,7 +166,7 @@ class _AiAssistCard extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(
-                  onPressed: () => context.push(kSettingsAskPath),
+                  onPressed: () => context.go(kSettingsAskPath),
                   child: Text(
                     l10n?.importAiAssistOpenSettings ?? 'Open Settings',
                   ),

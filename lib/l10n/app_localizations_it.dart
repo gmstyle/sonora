@@ -728,13 +728,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get featuredArtist => 'Artista in evidenza';
 
   @override
-  String get settingsPageSubtitle => 'Preferenze per questo dispositivo';
+  String get settingsGroupAccountApp => 'Account e app';
 
   @override
-  String get settingsGroupLookAndFeel => 'Aspetto e stile';
-
-  @override
-  String get settingsGroupAssistant => 'Assistente';
+  String get settingsGroupListening => 'Ascolto e offline';
 
   @override
   String get settingsGroupData => 'Dati';
@@ -1459,6 +1456,40 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get donateHint => 'Supporta lo sviluppo con una donazione';
+
+  @override
+  String get supportSonoraTitle => 'Supporta Sonora';
+
+  @override
+  String get supportSonoraBody =>
+      'Sonora è gratuita e open-source. Una piccola donazione aiuta a coprire i costi di sviluppo e del proxy Ask.';
+
+  @override
+  String get supportSonoraCompactHint =>
+      'Offri un caffè per sostenere sviluppo e Ask';
+
+  @override
+  String get aiCommunitySupportNote =>
+      'Il proxy gratuito è sostenuto dalla community.';
+
+  @override
+  String get aiCommunitySupportAction => 'Offri un caffè';
+
+  @override
+  String get settingsBackgroundOptimizedBadge => 'Senza restrizioni';
+
+  @override
+  String get settingsBackgroundRestrictedBadge => 'Verifica batteria';
+
+  @override
+  String get settingsAiPulseActiveHint => 'Notifiche Pulse attive';
+
+  @override
+  String get settingsAccountTapToSignIn =>
+      'Accedi per sincronizzare playlist, gusti e libreria';
+
+  @override
+  String get settingsAccountManageHint => 'Gestisci la sessione YouTube Music';
 
   @override
   String get about => 'Info';

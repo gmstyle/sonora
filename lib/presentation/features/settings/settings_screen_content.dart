@@ -28,6 +28,7 @@ import '../../providers/youtube_account_provider.dart';
 import '../library/providers/library_provider.dart';
 import '../search/providers/search_provider.dart';
 import '../../shared/widgets/ask_icon.dart';
+import '../../shared/widgets/mobile_shared_top_bar.dart';
 import '../../shared/widgets/sonora_logo.dart';
 import '../../shared/widgets/update_dialog.dart';
 import '../../shared/widgets/youtube_account_button.dart';
@@ -38,6 +39,7 @@ import '../../providers/sync_provider.dart';
 import '../../providers/equalizer_provider.dart';
 import '../../providers/ask_llm_provider.dart';
 import '../../../core/theme/brand_accent.dart';
+import '../../../core/theme/sonora_pulse_tokens.dart';
 import '../../../domain/models/artwork_style.dart';
 import '../../../domain/models/ask_chat_models.dart';
 import '../player/widgets/equalizer_panel.dart';
@@ -49,60 +51,269 @@ class SettingsScreenContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final settings = ref.watch(settingsProvider);
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
-    return ListView.builder(
+    final topPadding = MobileTopBarScope.hasSharedTopBar(context)
+        ? MobileTopBarScope.fullTopInset(context) + 12
+        : 12.0;
+    final batteryDisabled = isAndroid
+        ? ref.watch(batteryOptimizationProvider).asData?.value
+        : null;
+
+    final aiSubtitle = settings.askNotificationsEnabled
+        ? '${l10n.aiSettingsSubtitle} · ${l10n.settingsAiPulseActiveHint}'
+        : l10n.aiSettingsSubtitle;
+
+    _MobileCategoryEntry entryFor(SettingsCategory category) {
+      switch (category) {
+        case SettingsCategory.ai:
+          return _MobileCategoryEntry(
+            category: category,
+            subtitleOverride: aiSubtitle,
+          );
+        case SettingsCategory.background:
+          return _MobileCategoryEntry(
+            category: category,
+            badgeText: batteryDisabled == null
+                ? null
+                : (batteryDisabled
+                      ? l10n.settingsBackgroundOptimizedBadge
+                      : l10n.settingsBackgroundRestrictedBadge),
+            badgeWarning: batteryDisabled == false,
+          );
+        default:
+          return _MobileCategoryEntry(category: category);
+      }
+    }
+
+    final children = <Widget>[const _AccountHeroCard()];
+    for (final group in SettingsCategoryGroup.values) {
+      final categories = group.categories
+          .where(
+            (c) =>
+                c != SettingsCategory.account &&
+                (c != SettingsCategory.background || isAndroid),
+          )
+          .toList(growable: false);
+      if (categories.isEmpty) continue;
+
+      if (group == SettingsCategoryGroup.about) {
+        children.add(const SizedBox(height: 18));
+        children.add(
+          const SupportSonoraCard(variant: SupportSonoraCardVariant.compact),
+        );
+        children.add(const SizedBox(height: 14));
+      } else {
+        children.add(const SizedBox(height: 18));
+        children.add(_MobileGroupLabel(group.getTitle(context)));
+      }
+
+      children.add(
+        _MobileCategoryGroupCard(
+          items: [for (final category in categories) entryFor(category)],
+        ),
+      );
+    }
+
+    return ListView(
       padding: EdgeInsets.fromLTRB(
         kCompactContentPadding,
-        12,
+        topPadding,
         kCompactContentPadding,
-        12 + bottomPadding,
+        24 + bottomPadding,
       ),
-      itemCount: SettingsCategory.values
-          .where((c) => c != SettingsCategory.background || isAndroid)
-          .length,
-      itemBuilder: (context, index) {
-        final category = SettingsCategory.values
-            .where((c) => c != SettingsCategory.background || isAndroid)
-            .elementAt(index);
-        return Card(
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(kSettingsSectionRadius),
+      children: children,
+    );
+  }
+}
+
+void _openCategoryScreen(
+  BuildContext context,
+  WidgetRef ref,
+  SettingsCategory category,
+) {
+  ref.read(settingsCategoryProvider.notifier).select(category);
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => SettingsCategoryScreen(category: category),
+    ),
+  );
+}
+
+class _AccountHeroCard extends ConsumerWidget {
+  const _AccountHeroCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final account = ref.watch(youtubeAccountProvider);
+    final signedIn = account.signedIn;
+    final info = signedIn
+        ? ref.watch(youtubeAccountInfoProvider).asData?.value
+        : null;
+
+    final title = signedIn
+        ? (info?.name ?? l10n.accountSignedIn)
+        : l10n.accountSignIn;
+    final subtitle = signedIn
+        ? (info?.email ?? info?.channelHandle ?? l10n.settingsAccountManageHint)
+        : l10n.settingsAccountTapToSignIn;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kSettingsSectionRadius),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: kCompactContentPadding,
+          vertical: 6,
+        ),
+        leading: YoutubeAccountAvatar(size: 42, iconColor: cs.primary),
+        title: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
           ),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            leading: category.buildIcon(color: theme.colorScheme.primary),
-            title: Text(
-              category.getTitle(context),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+        ),
+        subtitle: Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        trailing: const Icon(LucideIcons.chevronRight),
+        onTap: () =>
+            _openCategoryScreen(context, ref, SettingsCategory.account),
+      ),
+    );
+  }
+}
+
+class _MobileGroupLabel extends StatelessWidget {
+  const _MobileGroupLabel(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(
+        title.toUpperCase(),
+        style: theme.textTheme.labelSmall?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.2,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileCategoryEntry {
+  const _MobileCategoryEntry({
+    required this.category,
+    this.subtitleOverride,
+    this.badgeText,
+    this.badgeWarning = false,
+  });
+
+  final SettingsCategory category;
+  final String? subtitleOverride;
+  final String? badgeText;
+  final bool badgeWarning;
+}
+
+class _MobileCategoryGroupCard extends ConsumerWidget {
+  const _MobileCategoryGroupCard({required this.items});
+
+  final List<_MobileCategoryEntry> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kSettingsSectionRadius),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: kCompactContentPadding,
+                vertical: 4,
               ),
-            ),
-            subtitle: Text(
-              category.getSubtitle(context),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              leading: items[i].category.buildIcon(color: cs.primary),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      items[i].category.getTitle(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  if (items[i].badgeText != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: items[i].badgeWarning
+                            ? cs.errorContainer.withValues(alpha: 0.7)
+                            : cs.secondaryContainer,
+                        borderRadius: BorderRadius.circular(
+                          SonoraPulseTokens.radiusPill,
+                        ),
+                      ),
+                      child: Text(
+                        items[i].badgeText!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: items[i].badgeWarning
+                              ? cs.onErrorContainer
+                              : cs.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ),
-            trailing: const Icon(LucideIcons.chevronRight),
-            onTap: () {
-              ref.read(settingsCategoryProvider.notifier).select(category);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) =>
-                      SettingsCategoryScreen(category: category),
+              subtitle: Text(
+                items[i].subtitleOverride ??
+                    items[i].category.getSubtitle(context),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
                 ),
-              );
-            },
-          ),
-        );
-      },
+              ),
+              trailing: const Icon(LucideIcons.chevronRight),
+              onTap: () => _openCategoryScreen(context, ref, items[i].category),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -222,8 +433,8 @@ class SettingsCategoryContent extends ConsumerWidget {
         return [_BackupSection(ref: ref), _LocalSyncSection(ref: ref)];
       case SettingsCategory.about:
         return [
-          _UpdatesSection(settings: settings, notifier: notifier, ref: ref),
           _SupportSection(),
+          _UpdatesSection(settings: settings, notifier: notifier, ref: ref),
           _AboutSection(),
         ];
     }
@@ -758,6 +969,30 @@ class _AiSectionState extends ConsumerState<_AiSection> {
           title: Text(l10n.aiDeepSeekStatusTitle),
           subtitle: Text(statusSubtitle),
         ),
+        if (mode == AskBackendMode.proxy) ...[
+          const Divider(height: 1),
+          ListTile(
+            dense: true,
+            leading: Icon(
+              LucideIcons.heart,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            title: Text(
+              l10n.aiCommunitySupportNote,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            trailing: TextButton(
+              onPressed: () => launchUrl(
+                Uri.parse(kPaypalDonateUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Text(l10n.aiCommunitySupportAction),
+            ),
+          ),
+        ],
         const Divider(height: 1),
         SettingsSwitchTile(
           title: l10n.aiUseTasteContextTitle,
@@ -1457,19 +1692,18 @@ class _UpdatesSection extends ConsumerWidget {
 class _SupportSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return SettingsSection(
-      title: AppLocalizations.of(context)!.support,
-      children: [
-        SettingsButtonTile(
-          title: AppLocalizations.of(context)!.donate,
-          subtitle: AppLocalizations.of(context)!.donateHint,
-          icon: LucideIcons.gift,
-          onPressed: () => launchUrl(
-            Uri.parse(kPaypalDonateUrl),
-            mode: LaunchMode.externalApplication,
-          ),
-        ),
-      ],
+    final isCompact =
+        SettingsSectionStyleScope.of(context) == SettingsSectionStyle.compact;
+    return Padding(
+      padding: isCompact
+          ? const EdgeInsets.fromLTRB(
+              kCompactContentPadding,
+              kCompactContentPadding,
+              kCompactContentPadding,
+              8,
+            )
+          : EdgeInsets.zero,
+      child: const SupportSonoraCard(variant: SupportSonoraCardVariant.hero),
     );
   }
 }

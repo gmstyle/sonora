@@ -981,7 +981,7 @@ class _LinuxTrayHostState extends ConsumerState<_LinuxTrayHost> {
           LinuxTrayService.presentWindow();
           final router = ref.read(routerProvider);
           if (route == '/settings') {
-            await router.push('/settings');
+            router.go('/settings');
           } else {
             router.go(route);
           }

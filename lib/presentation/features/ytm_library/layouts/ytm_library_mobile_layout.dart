@@ -7,6 +7,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../shared/widgets/mobile_shared_top_bar.dart';
 import '../../../shared/widgets/ytm_logo_icon.dart';
 import '../providers/ytm_library_provider.dart';
 import '../widgets/create_ytm_playlist_dialog.dart';
@@ -43,79 +44,110 @@ class _YtmLibraryMobileLayoutState
     );
     final isOffline = ref.watch(isOfflineProvider);
     final hasSelectedChip = feed.chips.any((c) => c.isSelected);
+    final useSharedBar = MobileTopBarScope.hasSharedTopBar(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: kCompactContentPadding,
-        title: Row(
-          children: [
-            const YtmLogoIcon(size: 22),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                l10n.ytmLibraryTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    final actionButtons = <Widget>[
+      IconButton(
+        tooltip: l10n.search,
+        icon: Icon(_showSearchBar ? LucideIcons.x : LucideIcons.search),
+        onPressed: () {
+          MobileTopBarScope.expand(context);
+          setState(() {
+            _showSearchBar = !_showSearchBar;
+            if (!_showSearchBar) {
+              _searchController.clear();
+              ref.read(ytmLibraryFeedProvider.notifier).setSearchQuery('');
+            }
+          });
+        },
+      ),
+      if (feed.sortOptions.isNotEmpty)
+        PopupMenuButton<LibrarySortOption>(
+          tooltip: l10n.ytmSortBy,
+          icon: const Icon(LucideIcons.arrowUpDown),
+          enabled: !isOffline,
+          onSelected: (option) =>
+              ref.read(ytmLibraryFeedProvider.notifier).selectSort(option),
+          itemBuilder: (context) => [
+            for (final option in feed.sortOptions)
+              PopupMenuItem<LibrarySortOption>(
+                value: option,
+                child: Row(
+                  children: [
+                    if (option.isSelected) ...[
+                      Icon(LucideIcons.check, size: 16, color: cs.primary),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(child: Text(option.title)),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: l10n.search,
-            icon: Icon(_showSearchBar ? LucideIcons.x : LucideIcons.search),
-            onPressed: () {
-              setState(() {
-                _showSearchBar = !_showSearchBar;
-                if (!_showSearchBar) {
-                  _searchController.clear();
-                  ref.read(ytmLibraryFeedProvider.notifier).setSearchQuery('');
-                }
-              });
-            },
-          ),
-          if (feed.sortOptions.isNotEmpty)
-            PopupMenuButton<LibrarySortOption>(
-              tooltip: l10n.ytmSortBy,
-              icon: const Icon(LucideIcons.arrowUpDown),
-              enabled: !isOffline,
-              onSelected: (option) =>
-                  ref.read(ytmLibraryFeedProvider.notifier).selectSort(option),
-              itemBuilder: (context) => [
-                for (final option in feed.sortOptions)
-                  PopupMenuItem<LibrarySortOption>(
-                    value: option,
-                    child: Row(
-                      children: [
-                        if (option.isSelected) ...[
-                          Icon(LucideIcons.check, size: 16, color: cs.primary),
-                          const SizedBox(width: 8),
-                        ],
-                        Expanded(child: Text(option.title)),
-                      ],
+      IconButton(
+        tooltip: isGridView ? l10n.viewList : l10n.viewGrid,
+        icon: Icon(isGridView ? LucideIcons.list : LucideIcons.layoutGrid),
+        onPressed: () =>
+            ref.read(settingsProvider.notifier).setLibraryGridView(!isGridView),
+      ),
+      IconButton(
+        tooltip: l10n.ytmNewPlaylist,
+        icon: const Icon(LucideIcons.plus),
+        onPressed: isOffline
+            ? null
+            : () => CreateYtmPlaylistDialog.showCreate(context),
+      ),
+    ];
+
+    return Scaffold(
+      appBar: useSharedBar
+          ? null
+          : AppBar(
+              titleSpacing: kCompactContentPadding,
+              title: Row(
+                children: [
+                  const YtmLogoIcon(size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.ytmLibraryTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-              ],
+                ],
+              ),
+              actions: actionButtons,
             ),
-          IconButton(
-            tooltip: isGridView ? l10n.viewList : l10n.viewGrid,
-            icon: Icon(isGridView ? LucideIcons.list : LucideIcons.layoutGrid),
-            onPressed: () => ref
-                .read(settingsProvider.notifier)
-                .setLibraryGridView(!isGridView),
-          ),
-          IconButton(
-            tooltip: l10n.ytmNewPlaylist,
-            icon: const Icon(LucideIcons.plus),
-            onPressed: isOffline
-                ? null
-                : () => CreateYtmPlaylistDialog.showCreate(context),
-          ),
-        ],
-      ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (useSharedBar) ...[
+            const MobileTopBarInset(),
+            Padding(
+              padding: const EdgeInsets.only(
+                left: kCompactContentPadding,
+                right: 4,
+              ),
+              child: Row(
+                children: [
+                  const YtmLogoIcon(size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.ytmLibraryTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  ...actionButtons,
+                ],
+              ),
+            ),
+          ],
           if (_showSearchBar)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -157,9 +189,12 @@ class _YtmLibraryMobileLayoutState
                         feed.selectedBrowseId == feMusicLibraryLanding,
                     onSelected: isOffline
                         ? null
-                        : (_) => ref
-                              .read(ytmLibraryFeedProvider.notifier)
-                              .selectLanding(),
+                        : (_) {
+                            MobileTopBarScope.expand(context);
+                            ref
+                                .read(ytmLibraryFeedProvider.notifier)
+                                .selectLanding();
+                          },
                   ),
                 ),
                 for (final chip in feed.chips)
@@ -170,9 +205,12 @@ class _YtmLibraryMobileLayoutState
                       selected: chip.isSelected,
                       onSelected: isOffline
                           ? null
-                          : (_) => ref
-                                .read(ytmLibraryFeedProvider.notifier)
-                                .selectChip(chip),
+                          : (_) {
+                              MobileTopBarScope.expand(context);
+                              ref
+                                  .read(ytmLibraryFeedProvider.notifier)
+                                  .selectChip(chip);
+                            },
                     ),
                   ),
               ],

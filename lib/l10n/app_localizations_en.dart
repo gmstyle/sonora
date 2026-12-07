@@ -723,13 +723,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get featuredArtist => 'Featured Artist';
 
   @override
-  String get settingsPageSubtitle => 'Preferences for this device';
+  String get settingsGroupAccountApp => 'Account & app';
 
   @override
-  String get settingsGroupLookAndFeel => 'Look & feel';
-
-  @override
-  String get settingsGroupAssistant => 'Assistant';
+  String get settingsGroupListening => 'Listening & offline';
 
   @override
   String get settingsGroupData => 'Data';
@@ -1450,6 +1447,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get donateHint => 'Support the development with a donation';
+
+  @override
+  String get supportSonoraTitle => 'Support Sonora';
+
+  @override
+  String get supportSonoraBody =>
+      'Sonora is free and open-source. A small donation helps cover development and Ask proxy costs.';
+
+  @override
+  String get supportSonoraCompactHint =>
+      'Buy a coffee to support development & Ask';
+
+  @override
+  String get aiCommunitySupportNote => 'The free proxy is community-supported.';
+
+  @override
+  String get aiCommunitySupportAction => 'Buy a coffee';
+
+  @override
+  String get settingsBackgroundOptimizedBadge => 'Unrestricted';
+
+  @override
+  String get settingsBackgroundRestrictedBadge => 'Check battery';
+
+  @override
+  String get settingsAiPulseActiveHint => 'Pulse notifications on';
+
+  @override
+  String get settingsAccountTapToSignIn =>
+      'Sign in to sync playlists, taste and library';
+
+  @override
+  String get settingsAccountManageHint => 'Manage YouTube Music session';
 
   @override
   String get about => 'About';

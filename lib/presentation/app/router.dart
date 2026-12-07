@@ -28,6 +28,7 @@ import '../features/user/user_playlists_screen.dart';
 import '../features/library/widgets/smart_mix_detail_view.dart';
 import '../features/ytm_library/ytm_library_screen.dart';
 import '../shared/layouts/app_shell.dart';
+import '../shared/widgets/mobile_shared_top_bar.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -55,6 +56,13 @@ CustomTransitionPage<void> _slideUpPage({
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  List<NavigatorObserver> branchObservers(int branchIndex) => [
+    BranchRouteObserver((canPop) {
+      if (!ref.mounted) return;
+      ref.read(branchCanPopProvider.notifier).setCanPop(branchIndex, canPop);
+    }),
+  ];
+
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/',
@@ -75,6 +83,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
         branches: [
           StatefulShellBranch(
+            observers: branchObservers(0),
             routes: [
               GoRoute(
                 path: '/',
@@ -312,6 +321,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: branchObservers(1),
             routes: [
               GoRoute(
                 path: '/search',
@@ -381,6 +391,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: branchObservers(2),
             routes: [
               GoRoute(
                 path: '/library',
@@ -389,6 +400,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: branchObservers(3),
             routes: [
               GoRoute(
                 path: '/downloads',
@@ -397,6 +409,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: branchObservers(4),
             routes: [
               GoRoute(
                 path: '/ask',
@@ -408,6 +421,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            observers: branchObservers(5),
             routes: [
               GoRoute(
                 path: '/ytmusic',
@@ -415,16 +429,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-        ],
-      ),
-      GoRoute(
-        path: '/settings',
-        parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) => SettingsScreen(
-          initialCategory: settingsCategoryFromSection(
-            state.uri.queryParameters['section'],
+          StatefulShellBranch(
+            observers: branchObservers(6),
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (context, state) => SettingsScreen(
+                  initialCategory: settingsCategoryFromSection(
+                    state.uri.queryParameters['section'],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
     ],
   );

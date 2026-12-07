@@ -13,6 +13,7 @@ import '../../../providers/connectivity_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/glass_app_bar_background.dart';
+import '../../../shared/widgets/mobile_shared_top_bar.dart';
 import '../../../shared/widgets/sonora_logo.dart';
 import '../../../shared/widgets/youtube_account_button.dart';
 import '../providers/home_provider.dart';
@@ -99,14 +100,19 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
       settingsProvider.select((s) => s.reduceEffects),
     );
     final bottomPadding = MediaQuery.of(context).padding.bottom + 16;
+    final useSharedBar =
+        size == HomeLayoutSize.mobile &&
+        MobileTopBarScope.hasSharedTopBar(context);
 
-    SliverAppBar buildAppBar({required bool trackScroll}) => _buildSliverAppBar(
-      context,
-      l10n,
-      showChipBar: showChipBar,
-      reduceEffects: reduceEffects,
-      trackScroll: trackScroll,
-    );
+    SliverAppBar? buildAppBar({required bool trackScroll}) => useSharedBar
+        ? null
+        : _buildSliverAppBar(
+            context,
+            l10n,
+            showChipBar: showChipBar,
+            reduceEffects: reduceEffects,
+            trackScroll: trackScroll,
+          );
 
     final Widget bodyScrollView;
     if (isOffline) {
@@ -128,10 +134,12 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
         ],
       );
     } else {
+      final loadingAppBar = buildAppBar(trackScroll: false);
+      final errorAppBar = buildAppBar(trackScroll: false);
       bodyScrollView = baseSectionsAsync.when(
         loading: () => CustomScrollView(
           slivers: [
-            buildAppBar(trackScroll: false),
+            ?loadingAppBar,
             SliverToBoxAdapter(
               child: HomeShimmer(
                 metrics: metrics,
@@ -143,7 +151,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
         ),
         error: (_, _) => CustomScrollView(
           slivers: [
-            buildAppBar(trackScroll: false),
+            ?errorAppBar,
             SliverFillRemaining(
               hasScrollBody: false,
               child: ErrorRetryWidget(
@@ -188,6 +196,18 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
       );
     }
 
+    final Widget scaffoldBody = useSharedBar
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const MobileTopBarInset(),
+              if (showChipBar)
+                HomeChipsBar(horizontalPadding: metrics.horizontalPadding),
+              Expanded(child: bodyScrollView),
+            ],
+          )
+        : bodyScrollView;
+
     // Desktop escape hatch: F5 / Ctrl+R / Cmd+R (pull-to-refresh covers touch).
     return CallbackShortcuts(
       bindings: {
@@ -204,7 +224,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
           // MobileShell already shrinks for the IME; resizing here leaves a
           // blank band under Moment Mix when the keyboard opens.
           resizeToAvoidBottomInset: false,
-          body: bodyScrollView,
+          body: scaffoldBody,
         ),
       ),
     );
@@ -240,7 +260,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
           const SonoraLogo.icon(22),
           Flexible(
             child: Text(
-              _getGreeting(context),
+              greetingForNow(l10n),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineSmall,
@@ -259,7 +279,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
           IconButton(
             icon: const Icon(LucideIcons.settings),
             tooltip: l10n.settingsLabel,
-            onPressed: () => context.push('/settings'),
+            onPressed: () => context.go('/settings'),
           ),
         ],
       ],
@@ -267,7 +287,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
   }
 
   Widget _buildScrollableFeed({
-    required SliverAppBar sliverAppBar,
+    required SliverAppBar? sliverAppBar,
     required double bottomPadding,
     required Future<void> Function() onRefresh,
     required List<Widget> children,
@@ -277,7 +297,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
       child: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          sliverAppBar,
+          ?sliverAppBar,
           SliverPadding(
             padding: EdgeInsets.only(top: 12, bottom: bottomPadding),
             sliver: SliverList.list(children: children),
@@ -289,6 +309,7 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
 
   void _scrollFeedToTop() {
     _scrollProgress.value = 0.0;
+    MobileTopBarScope.expand(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (!_scrollController.hasClients) return;
@@ -411,18 +432,6 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
         '/browse-section/${section.browseId}?title=$titleEncoded$paramsEncoded',
       );
     };
-  }
-
-  String _getGreeting(BuildContext context) {
-    final hour = DateTime.now().hour;
-    final l10n = AppLocalizations.of(context)!;
-    if (hour >= 5 && hour < 12) {
-      return l10n.goodMorning;
-    } else if (hour >= 12 && hour < 18) {
-      return l10n.goodAfternoon;
-    } else {
-      return l10n.goodEvening;
-    }
   }
 
   Future<void> _refreshHome(WidgetRef ref) async {

@@ -638,7 +638,7 @@ class _TvShellState extends ConsumerState<TvShell> {
                                       '/settings',
                                   expanded: showLabels,
                                   onSelect: () {
-                                    context.push('/settings');
+                                    context.go('/settings');
                                     _setExpanded(false);
                                   },
                                 ),

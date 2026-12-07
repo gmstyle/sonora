@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../providers/download_provider.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/error_retry_widget.dart';
+import '../../shared/widgets/mobile_shared_top_bar.dart';
 import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/thumbnail_widget.dart';
 import 'widgets/completed_downloads_view.dart';
@@ -41,17 +42,26 @@ class DownloadsScreen extends ConsumerWidget {
             ? kTabletContentPadding
             : kCompactContentPadding;
 
+        final useSharedBar =
+            isCompact && MobileTopBarScope.hasSharedTopBar(context);
+        final sharedTopInset = useSharedBar
+            ? MobileTopBarScope.fullTopInset(context)
+            : 0.0;
+
         Widget contentWidget() {
           return allDownloadsAsync.when(
             loading: () => ListView.builder(
               itemCount: 6,
-              padding: const EdgeInsets.only(top: 8),
+              padding: EdgeInsets.only(top: sharedTopInset + 8),
               itemBuilder: (_, _) =>
                   const ShimmerLoading(variant: ShimmerVariant.tile),
             ),
-            error: (e, _) => ErrorRetryWidget(
-              message: AppLocalizations.of(context)!.failedToLoadDownloads,
-              onRetry: () => ref.invalidate(allDownloadsProvider),
+            error: (e, _) => Padding(
+              padding: EdgeInsets.only(top: sharedTopInset),
+              child: ErrorRetryWidget(
+                message: AppLocalizations.of(context)!.failedToLoadDownloads,
+                onRetry: () => ref.invalidate(allDownloadsProvider),
+              ),
             ),
             data: (completed) {
               final hasActive = activeDownloads.isNotEmpty;
@@ -59,12 +69,15 @@ class DownloadsScreen extends ConsumerWidget {
 
               if (!hasActive && !hasCompleted) {
                 final l10n = AppLocalizations.of(context)!;
-                return EmptyStateWidget(
-                  icon: LucideIcons.download,
-                  title: l10n.noDownloadsYet,
-                  body: l10n.noDownloadsHint,
-                  buttonLabel: l10n.goToSearch,
-                  onButtonPressed: () => context.go('/search'),
+                return Padding(
+                  padding: EdgeInsets.only(top: sharedTopInset),
+                  child: EmptyStateWidget(
+                    icon: LucideIcons.download,
+                    title: l10n.noDownloadsYet,
+                    body: l10n.noDownloadsHint,
+                    buttonLabel: l10n.goToSearch,
+                    onButtonPressed: () => context.go('/search'),
+                  ),
                 );
               }
 
@@ -82,6 +95,10 @@ class DownloadsScreen extends ConsumerWidget {
               if (isCompact) {
                 return CustomScrollView(
                   slivers: [
+                    if (sharedTopInset > 0)
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: sharedTopInset),
+                      ),
                     if (hasActive)
                       _ActiveDownloadsSection(
                         activeDownloads: activeItems,
@@ -123,9 +140,9 @@ class DownloadsScreen extends ConsumerWidget {
 
         if (isCompact) {
           return Scaffold(
-            appBar: AppBar(
-              title: Text(AppLocalizations.of(context)!.downloads),
-            ),
+            appBar: useSharedBar
+                ? null
+                : AppBar(title: Text(AppLocalizations.of(context)!.downloads)),
             body: contentWidget(),
           );
         }

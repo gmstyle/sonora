@@ -1195,23 +1195,17 @@ abstract class AppLocalizations {
   /// **'Featured Artist'**
   String get featuredArtist;
 
-  /// No description provided for @settingsPageSubtitle.
+  /// No description provided for @settingsGroupAccountApp.
   ///
   /// In en, this message translates to:
-  /// **'Preferences for this device'**
-  String get settingsPageSubtitle;
+  /// **'Account & app'**
+  String get settingsGroupAccountApp;
 
-  /// No description provided for @settingsGroupLookAndFeel.
+  /// No description provided for @settingsGroupListening.
   ///
   /// In en, this message translates to:
-  /// **'Look & feel'**
-  String get settingsGroupLookAndFeel;
-
-  /// No description provided for @settingsGroupAssistant.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistant'**
-  String get settingsGroupAssistant;
+  /// **'Listening & offline'**
+  String get settingsGroupListening;
 
   /// No description provided for @settingsGroupData.
   ///
@@ -2430,6 +2424,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Support the development with a donation'**
   String get donateHint;
+
+  /// No description provided for @supportSonoraTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Sonora'**
+  String get supportSonoraTitle;
+
+  /// No description provided for @supportSonoraBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sonora is free and open-source. A small donation helps cover development and Ask proxy costs.'**
+  String get supportSonoraBody;
+
+  /// No description provided for @supportSonoraCompactHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy a coffee to support development & Ask'**
+  String get supportSonoraCompactHint;
+
+  /// No description provided for @aiCommunitySupportNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The free proxy is community-supported.'**
+  String get aiCommunitySupportNote;
+
+  /// No description provided for @aiCommunitySupportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Buy a coffee'**
+  String get aiCommunitySupportAction;
+
+  /// No description provided for @settingsBackgroundOptimizedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrestricted'**
+  String get settingsBackgroundOptimizedBadge;
+
+  /// No description provided for @settingsBackgroundRestrictedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Check battery'**
+  String get settingsBackgroundRestrictedBadge;
+
+  /// No description provided for @settingsAiPulseActiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse notifications on'**
+  String get settingsAiPulseActiveHint;
+
+  /// No description provided for @settingsAccountTapToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync playlists, taste and library'**
+  String get settingsAccountTapToSignIn;
+
+  /// No description provided for @settingsAccountManageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage YouTube Music session'**
+  String get settingsAccountManageHint;
 
   /// No description provided for @about.
   ///

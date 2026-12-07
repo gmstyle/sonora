@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/layout_breakpoints.dart';
+import '../../shared/widgets/mobile_shared_top_bar.dart';
 import '../../../core/extensions/stat_format.dart';
 
 import '../../providers/player_provider.dart';
@@ -70,6 +72,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _clearSearch() {
+    MobileTopBarScope.expand(context);
     _searchController.clear();
     ref.read(searchQueryProvider.notifier).update('');
     ref.read(activeSearchQueryProvider.notifier).update('');
@@ -84,49 +87,82 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final query = ref.watch(searchQueryProvider);
     final activeQuery = ref.watch(activeSearchQueryProvider);
     final l10n = AppLocalizations.of(context);
+    final useSharedBar =
+        isCompactShell(MediaQuery.sizeOf(context)) &&
+        MobileTopBarScope.hasSharedTopBar(context);
+
+    final searchField = SizedBox(
+      height: 40,
+      child: TextField(
+        controller: _searchController,
+        focusNode: _focusNode,
+        autofocus: false,
+        decoration: InputDecoration(
+          hintText: l10n!.searchHint,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24),
+            borderSide: BorderSide.none,
+          ),
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 0,
+            horizontal: 16,
+          ),
+          prefixIcon: const Icon(LucideIcons.search, size: 20),
+          // Keep suffix slot square so the spinner is not stretched oval
+          // inside the 40px search field on compact widths.
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 40,
+            maxWidth: 40,
+            maxHeight: 40,
+          ),
+          suffixIcon: query.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(LucideIcons.x, size: 20),
+                  onPressed: _clearSearch,
+                )
+              : null,
+        ),
+        style: Theme.of(context).textTheme.bodyLarge,
+        onChanged: _onSearchChanged,
+        onSubmitted: _submitSearch,
+      ),
+    );
+
+    if (useSharedBar) {
+      return Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const MobileTopBarInset(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                kCompactContentPadding,
+                6,
+                8,
+                6,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: searchField),
+                  const SizedBox(width: 4),
+                  const SearchOpenAskButton(),
+                ],
+              ),
+            ),
+            Expanded(child: _buildBody(query, activeQuery)),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
       appBar: AppBar(
-        title: SizedBox(
-          height: 40,
-          child: TextField(
-            controller: _searchController,
-            focusNode: _focusNode,
-            autofocus: false,
-            decoration: InputDecoration(
-              hintText: l10n!.searchHint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-                borderSide: BorderSide.none,
-              ),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-              contentPadding: const EdgeInsets.symmetric(
-                vertical: 0,
-                horizontal: 16,
-              ),
-              prefixIcon: const Icon(LucideIcons.search, size: 20),
-              // Keep suffix slot square so the spinner is not stretched oval
-              // inside the 40px search field on compact widths.
-              suffixIconConstraints: const BoxConstraints(
-                minWidth: 40,
-                minHeight: 40,
-                maxWidth: 40,
-                maxHeight: 40,
-              ),
-              suffixIcon: query.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(LucideIcons.x, size: 20),
-                      onPressed: _clearSearch,
-                    )
-                  : null,
-            ),
-            style: Theme.of(context).textTheme.bodyLarge,
-            onChanged: _onSearchChanged,
-            onSubmitted: _submitSearch,
-          ),
-        ),
+        title: searchField,
         actions: [
           if (MediaQuery.sizeOf(context).width < kWideContentBreakpoint)
             const Padding(

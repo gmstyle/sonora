@@ -238,7 +238,7 @@ class _WideShellState extends ConsumerState<WideShell> {
                     : colorScheme.onSurface,
                 padding: EdgeInsets.zero,
               ),
-              onPressed: () => context.push('/settings'),
+              onPressed: () => context.go('/settings'),
               child: const Icon(LucideIcons.settings),
             ),
           ),
@@ -249,7 +249,7 @@ class _WideShellState extends ConsumerState<WideShell> {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
       child: ScaleButton(
-        onTap: () => context.push('/settings'),
+        onTap: () => context.go('/settings'),
         child: Container(
           height: 48,
           decoration: BoxDecoration(

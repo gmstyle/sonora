@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../shared/layouts/shell_destinations.dart';
+import '../../../shared/widgets/mobile_shared_top_bar.dart';
 import '../settings_screen_content.dart';
 import '../settings_shared.dart';
 
@@ -38,20 +42,53 @@ class _SettingsMobileLayoutState extends ConsumerState<SettingsMobileLayout> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft),
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => popSettings(context),
-        ),
-        title: Text(
-          AppLocalizations.of(context)!.settingsLabel,
-          style: theme.textTheme.titleLarge,
-        ),
-        centerTitle: false,
-      ),
+    final useSharedBar = MobileTopBarScope.hasSharedTopBar(context);
+    final navShell = StatefulNavigationShell.maybeOf(context);
+    final canSystemPop = navShell == null;
+
+    final scaffold = Scaffold(
+      appBar: useSharedBar
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              titleSpacing: kCompactContentPadding,
+              title: Row(
+                children: [
+                  Icon(
+                    LucideIcons.settings,
+                    size: 22,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      AppLocalizations.of(context)!.settingsLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+              centerTitle: false,
+            ),
       body: const SettingsScreenContent(),
+    );
+
+    if (canSystemPop) return scaffold;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final target = ref.read(mobileLastNonAskBranchProvider);
+        navShell.goBranch(
+          target == kAskBranchIndex || target == kSettingsBranchIndex
+              ? kHomeBranchIndex
+              : target,
+        );
+      },
+      child: scaffold,
     );
   }
 }

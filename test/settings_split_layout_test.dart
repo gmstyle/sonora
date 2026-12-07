@@ -43,11 +43,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Preferences for this device'), findsOneWidget);
     expect(find.text('Local only'), findsNothing);
-    expect(find.text('Look & feel'.toUpperCase()), findsOneWidget);
-    expect(find.text('Assistant'.toUpperCase()), findsOneWidget);
+    expect(find.text('Account & app'.toUpperCase()), findsOneWidget);
+    expect(find.text('Listening & offline'.toUpperCase()), findsOneWidget);
     expect(find.text('Data'.toUpperCase()), findsOneWidget);
+    expect(find.text('Support Sonora'), findsOneWidget);
     expect(find.text('Theme, AMOLED, colors and vinyl style'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -85,9 +85,9 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Preferences for this device'), findsNothing);
     expect(find.text('Appearance'), findsOneWidget);
     expect(find.text('Theme, AMOLED, colors and vinyl style'), findsOneWidget);
+    expect(find.text('Support Sonora'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
