@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../../../providers/action_feedback_provider.dart';
 import '../../../../providers/play_smart_mix_use_case_provider.dart';
 import '../../../../providers/player_provider.dart';
 import '../../../../providers/smart_playlists_provider.dart';
+import '../../../../shared/utils/history_actions.dart';
 import '../../../../shared/widgets/context_menu_sheet.dart';
 import '../../../../shared/widgets/empty_state_widget.dart';
 import '../../../../shared/widgets/error_retry_widget.dart';
@@ -414,17 +417,51 @@ class _TvSmartMixScreenState extends ConsumerState<TvSmartMixScreen> {
                                             songs,
                                             startIndex: index,
                                           ),
-                                      onLongSelect: () =>
-                                          ContextMenuSheet.showForSong(
+                                      onLongSelect: () {
+                                        final historyItem = item is HistoryModel
+                                            ? item
+                                            : null;
+                                        void removeSingle() {
+                                          if (historyItem == null) return;
+                                          unawaited(
+                                            removeHistoryEntriesWithFeedback(
+                                              ref,
+                                              l10n,
+                                              [historyItem],
+                                            ),
+                                          );
+                                        }
+
+                                        if (historyItem?.contentType ==
+                                            'episode') {
+                                          ContextMenuSheet.showForEpisode(
                                             context,
-                                            videoId: videoId,
-                                            title: trackTitle,
-                                            artist: trackArtist,
-                                            thumbnailUrl: thumb,
-                                            duration: dur,
-                                            isVideo: isVid,
-                                            isExplicit: isExp,
-                                          ),
+                                            videoId: historyItem!.videoId,
+                                            name: historyItem.title,
+                                            podcastName: historyItem.artist,
+                                            podcastBrowseId:
+                                                historyItem.podcastBrowseId,
+                                            thumbnailUrl:
+                                                historyItem.thumbnailUrl,
+                                            onRemoveFromHistory: removeSingle,
+                                          );
+                                          return;
+                                        }
+                                        ContextMenuSheet.showForSong(
+                                          context,
+                                          videoId: videoId,
+                                          title: trackTitle,
+                                          artist: trackArtist,
+                                          thumbnailUrl: thumb,
+                                          duration: dur,
+                                          isVideo: isVid,
+                                          isExplicit: isExp,
+                                          onRemoveFromHistory:
+                                              historyItem != null
+                                              ? removeSingle
+                                              : null,
+                                        );
+                                      },
                                     );
                                   },
                                 ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import '../../../../domain/models/library_models.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/player_provider.dart';
+import '../../../shared/utils/history_actions.dart';
 import '../../../shared/widgets/context_menu_sheet.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/smart_mix_card.dart';
@@ -279,6 +282,10 @@ class _TvFeaturedRow extends ConsumerWidget {
             ? () => context.push('/podcast/${item.podcastBrowseId}')
             : null,
         onLongSelect: () {
+          void removeSingle() {
+            unawaited(removeHistoryEntriesWithFeedback(ref, l10n, [item]));
+          }
+
           if (isEpisode) {
             ContextMenuSheet.showForEpisode(
               context,
@@ -287,6 +294,7 @@ class _TvFeaturedRow extends ConsumerWidget {
               podcastName: item.artist,
               podcastBrowseId: item.podcastBrowseId,
               thumbnailUrl: item.thumbnailUrl,
+              onRemoveFromHistory: removeSingle,
             );
             return;
           }
@@ -299,6 +307,7 @@ class _TvFeaturedRow extends ConsumerWidget {
             duration: item.duration,
             isVideo: item.isVideo,
             isExplicit: item.isExplicit,
+            onRemoveFromHistory: removeSingle,
           );
         },
       );

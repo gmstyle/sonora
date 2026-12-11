@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,6 +12,8 @@ import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/android_tv_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../tv/screens/entity/tv_smart_mix_screen.dart';
+import '../../../shared/utils/history_actions.dart';
+import '../../../shared/widgets/context_menu_sheet.dart';
 import '../../../shared/widgets/detail_actions_bar.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/entity_wide_body.dart';
@@ -363,6 +367,20 @@ class _SmartMixDetailViewState extends ConsumerState<SmartMixDetailView> {
                             playCountStr = '${song.playCount}x';
                           }
 
+                          final historyItem = song is HistoryModel
+                              ? song
+                              : null;
+                          final isEpisode =
+                              historyItem?.contentType == 'episode';
+                          void removeSingle() {
+                            if (historyItem == null) return;
+                            unawaited(
+                              removeHistoryEntriesWithFeedback(ref, l10n, [
+                                historyItem,
+                              ]),
+                            );
+                          }
+
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             child: SongTile(
@@ -379,6 +397,21 @@ class _SmartMixDetailViewState extends ConsumerState<SmartMixDetailView> {
                                   : null,
                               albumId: song is LikedSongModel
                                   ? song.albumId
+                                  : null,
+                              onRemoveFromHistory: historyItem != null
+                                  ? removeSingle
+                                  : null,
+                              onLongPress: isEpisode && historyItem != null
+                                  ? () => ContextMenuSheet.showForEpisode(
+                                      context,
+                                      videoId: historyItem.videoId,
+                                      name: historyItem.title,
+                                      podcastName: historyItem.artist,
+                                      podcastBrowseId:
+                                          historyItem.podcastBrowseId,
+                                      thumbnailUrl: historyItem.thumbnailUrl,
+                                      onRemoveFromHistory: removeSingle,
+                                    )
                                   : null,
                               onTap: () => _playSong(
                                 videoId,

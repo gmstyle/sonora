@@ -377,6 +377,22 @@ class LibraryNotifier extends Notifier<void> {
     await _repo.clearHistory();
   }
 
+  Future<void> deleteHistorySince(DateTime since) async {
+    await _repo.deleteHistorySince(since);
+  }
+
+  Future<void> deleteHistoryEntry(String videoId) async {
+    await _repo.deleteHistoryEntry(videoId);
+  }
+
+  Future<void> deleteHistoryEntries(List<String> videoIds) async {
+    await _repo.deleteHistoryEntries(videoIds);
+  }
+
+  Future<void> restoreHistoryEntries(List<HistoryModel> entries) async {
+    await _repo.restoreHistoryEntries(entries);
+  }
+
   // ── Search history ────────────────────────────────────────────────────────────
 
   Future<void> insertSearchEntry(String query) async {

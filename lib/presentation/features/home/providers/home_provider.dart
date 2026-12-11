@@ -78,9 +78,9 @@ final homeEditorialSectionsProvider = FutureProvider<List<HomeSection>>((
   return result.sections;
 });
 
-final recentHistoryProvider = FutureProvider((ref) {
+final recentHistoryProvider = StreamProvider<List<HistoryModel>>((ref) {
   final repo = ref.watch(libraryRepositoryProvider);
-  return repo.getRecentHistory(limit: 10);
+  return repo.watchRecentHistory(limit: 10);
 });
 
 final homeCombinedPlaylistsProvider = FutureProvider<List<dynamic>>((ref) {

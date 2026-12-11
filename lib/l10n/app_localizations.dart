@@ -5873,6 +5873,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No suggestions available right now'**
   String get suggestedSongsEmpty;
+
+  /// No description provided for @removeFromHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from history'**
+  String get removeFromHistory;
+
+  /// No description provided for @removedFromHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from history'**
+  String get removedFromHistory;
+
+  /// No description provided for @removedItemsFromHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item removed from history} other{{count} items removed from history}}'**
+  String removedItemsFromHistory(int count);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @selectItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Select items'**
+  String get selectItems;
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// No description provided for @deselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get deselectAll;
+
+  /// No description provided for @historyCountTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{1 item in history} other{{total} items in history}}'**
+  String historyCountTotal(int total);
+
+  /// No description provided for @historyShowingOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {shown} of {total}'**
+  String historyShowingOf(int shown, int total);
+
+  /// No description provided for @loadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMore;
+
+  /// No description provided for @historyToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get historyToday;
+
+  /// No description provided for @historyYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get historyYesterday;
+
+  /// No description provided for @historyLast7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get historyLast7Days;
+
+  /// No description provided for @historyThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get historyThisMonth;
+
+  /// No description provided for @clearHistoryLastHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Last hour'**
+  String get clearHistoryLastHour;
+
+  /// No description provided for @clearHistoryLast24Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 24 hours'**
+  String get clearHistoryLast24Hours;
+
+  /// No description provided for @clearHistoryLast7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get clearHistoryLast7Days;
+
+  /// No description provided for @clearHistoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All history ({count})'**
+  String clearHistoryAll(int count);
 }
 
 class _AppLocalizationsDelegate

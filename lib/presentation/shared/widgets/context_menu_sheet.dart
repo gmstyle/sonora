@@ -35,6 +35,7 @@ class ContextMenuSheet {
     bool isPlayable = true,
     String? ytmPlaylistId,
     String? ytmSetVideoId,
+    VoidCallback? onRemoveFromHistory,
   }) {
     return presentContextMenu(
       context,
@@ -56,6 +57,7 @@ class ContextMenuSheet {
         isPlayable: isPlayable,
         ytmPlaylistId: ytmPlaylistId,
         ytmSetVideoId: ytmSetVideoId,
+        onRemoveFromHistory: onRemoveFromHistory,
       ),
     );
   }
@@ -139,6 +141,7 @@ class ContextMenuSheet {
     String? thumbnailUrl,
     String? date,
     void Function(String podcastBrowseId)? onGoToPodcast,
+    VoidCallback? onRemoveFromHistory,
   }) {
     final hideGoToPodcast =
         podcastBrowseId != null &&
@@ -154,6 +157,7 @@ class ContextMenuSheet {
         date: date,
         onGoToPodcast: onGoToPodcast,
         hideGoToPodcast: hideGoToPodcast,
+        onRemoveFromHistory: onRemoveFromHistory,
       ),
     );
   }

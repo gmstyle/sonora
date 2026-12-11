@@ -515,6 +515,96 @@ void main() {
       expect(history, isEmpty);
     });
 
+    test('deleteHistoryEntry removes only target videoId', () async {
+      await repo.recordPlay('v1', 'Song 1', 'Artist 1');
+      await repo.recordPlay('v2', 'Song 2', 'Artist 2');
+
+      await repo.deleteHistoryEntry('v1');
+
+      final history = await repo.getRecentHistory();
+      expect(history.length, 1);
+      expect(history.single.videoId, 'v2');
+    });
+
+    test('deleteHistoryEntries removes selected videoIds', () async {
+      await repo.recordPlay('v1', 'Song 1', 'Artist 1');
+      await repo.recordPlay('v2', 'Song 2', 'Artist 2');
+      await repo.recordPlay('v3', 'Song 3', 'Artist 3');
+
+      await repo.deleteHistoryEntries(['v1', 'v3']);
+
+      final history = await repo.getRecentHistory();
+      expect(history.length, 1);
+      expect(history.single.videoId, 'v2');
+    });
+
+    test(
+      'restoreHistoryEntries restores playedAt, playCount, and episode fields',
+      () async {
+        final playedAt = DateTime(2025, 4, 2, 18, 45);
+        final original = HistoryModel(
+          id: 99,
+          videoId: 'ep1',
+          title: 'Episode 1',
+          artist: 'Podcast Show',
+          thumbnailUrl: 'https://example.com/ep1.jpg',
+          playedAt: playedAt,
+          playCount: 4,
+          duration: 1800,
+          isExplicit: true,
+          contentType: 'episode',
+          podcastBrowseId: 'MPSP999',
+        );
+
+        await repo.restoreHistoryEntries([original]);
+
+        final history = await repo.getRecentHistory();
+        expect(history.length, 1);
+        final restored = history.single;
+        expect(restored.videoId, 'ep1');
+        expect(restored.title, 'Episode 1');
+        expect(restored.artist, 'Podcast Show');
+        expect(restored.thumbnailUrl, 'https://example.com/ep1.jpg');
+        expect(restored.playedAt, playedAt);
+        expect(restored.playCount, 4);
+        expect(restored.duration, 1800);
+        expect(restored.isExplicit, isTrue);
+        expect(restored.contentType, 'episode');
+        expect(restored.podcastBrowseId, 'MPSP999');
+      },
+    );
+
+    test('watchHistoryCount, watchHistory, watchHistorySearch, and deleteHistorySince', () async {
+      final now = DateTime(2025, 6, 1, 12, 0);
+      await repo.insertHistoryEntry(
+        'v1',
+        'Zebra',
+        'Artist Z',
+        playedAt: now.subtract(const Duration(hours: 5)),
+      );
+      await repo.insertHistoryEntry(
+        'v2',
+        'Apple',
+        'Artist A',
+        playedAt: now.subtract(const Duration(minutes: 10)),
+      );
+
+      expect(await repo.watchHistoryCount().first, 2);
+
+      final sorted = await repo
+          .watchHistory(limit: 10, sort: HistorySortOrder.titleAsc)
+          .first;
+      expect(sorted.map((e) => e.videoId), ['v2', 'v1']);
+
+      final hits = await repo.watchHistorySearch('zebra').first;
+      expect(hits.map((e) => e.videoId), ['v1']);
+
+      await repo.deleteHistorySince(now.subtract(const Duration(hours: 1)));
+      expect(await repo.watchHistoryCount().first, 1);
+      final after = await repo.getRecentHistory();
+      expect(after.map((e) => e.videoId), ['v1']);
+    });
+
     test('insertSearchEntry and getRecentSearches', () async {
       await repo.insertSearchEntry('query 1');
       final searches = await repo.getRecentSearches();

@@ -6,6 +6,7 @@ import 'package:sonora/data/datasources/local/daos/library_dao.dart';
 import 'package:sonora/data/datasources/local/daos/playlists_dao.dart';
 import 'package:sonora/data/datasources/local/daos/downloads_dao.dart';
 import 'package:sonora/data/datasources/local/daos/history_dao.dart';
+import 'package:sonora/domain/models/library_models.dart';
 
 void main() {
   late AppDatabase db;
@@ -813,6 +814,249 @@ void main() {
       final history = await historyDao.getRecentHistory();
       expect(history, isEmpty);
     });
+
+    test(
+      'deleteHistoryEntry removes all rows for a videoId including duplicates',
+      () async {
+        await historyDao.insertHistoryRaw(
+          'video_1',
+          'Song 1',
+          'Artist 1',
+          playedAt: DateTime(2025, 1, 2),
+          playCount: 3,
+        );
+        await historyDao.insertHistoryRaw(
+          'video_1',
+          'Song 1',
+          'Artist 1',
+          playedAt: DateTime(2025, 1, 1),
+          playCount: 1,
+        );
+        await historyDao.insertHistoryRaw(
+          'video_2',
+          'Song 2',
+          'Artist 2',
+          playedAt: DateTime(2025, 1, 3),
+          playCount: 2,
+        );
+
+        await historyDao.deleteHistoryEntry('video_1');
+
+        final history = await historyDao.getRecentHistory();
+        expect(history.length, 1);
+        expect(history.single.videoId, 'video_2');
+      },
+    );
+
+    test(
+      'deleteHistoryEntries removes multiple videoIds and ignores empty list',
+      () async {
+        await historyDao.recordPlay('video_1', 'Song 1', 'Artist 1');
+        await historyDao.recordPlay('video_2', 'Song 2', 'Artist 2');
+        await historyDao.recordPlay('video_3', 'Song 3', 'Artist 3');
+
+        await historyDao.deleteHistoryEntries(const []);
+        expect((await historyDao.getRecentHistory()).length, 3);
+
+        await historyDao.deleteHistoryEntries(['video_1', 'video_3']);
+
+        final history = await historyDao.getRecentHistory();
+        expect(history.length, 1);
+        expect(history.single.videoId, 'video_2');
+      },
+    );
+
+    test(
+      'restoreHistoryCompanions restores metadata and avoids duplicates',
+      () async {
+        final playedAt = DateTime(2025, 5, 10, 14, 30);
+        await historyDao.recordPlay('video_1', 'Song 1', 'Artist 1');
+
+        await historyDao.restoreHistoryCompanions([
+          HistoryCompanion(
+            videoId: const Value('video_1'),
+            title: const Value('Song 1'),
+            artist: const Value('Artist 1'),
+            thumbnailUrl: const Value('https://example.com/thumb.jpg'),
+            playedAt: Value(playedAt),
+            playCount: const Value(7),
+            duration: const Value(240),
+            isVideo: const Value(false),
+            isExplicit: const Value(true),
+            contentType: const Value('episode'),
+            podcastBrowseId: const Value('MPSP123'),
+          ),
+        ]);
+
+        final rows = await db.select(db.history).get();
+        expect(rows.length, 1);
+        expect(rows.single.videoId, 'video_1');
+        expect(rows.single.playedAt, playedAt);
+        expect(rows.single.playCount, 7);
+        expect(rows.single.duration, 240);
+        expect(rows.single.isExplicit, isTrue);
+        expect(rows.single.contentType, 'episode');
+        expect(rows.single.podcastBrowseId, 'MPSP123');
+      },
+    );
+
+    test(
+      'watchHistoryCount counts distinct videoIds across duplicates',
+      () async {
+        await historyDao.insertHistoryRaw(
+          'video_1',
+          'Song 1',
+          'Artist 1',
+          playedAt: DateTime(2025, 1, 2),
+        );
+        await historyDao.insertHistoryRaw(
+          'video_1',
+          'Song 1',
+          'Artist 1',
+          playedAt: DateTime(2025, 1, 1),
+        );
+        await historyDao.insertHistoryRaw(
+          'video_2',
+          'Song 2',
+          'Artist 2',
+          playedAt: DateTime(2025, 1, 3),
+        );
+
+        expect(await historyDao.watchHistoryCount().first, 2);
+      },
+    );
+
+    test('watchHistory deduplicates and sorts across newest, oldest, titleAsc, titleDesc with limit', () async {
+      await historyDao.insertHistoryRaw(
+        'v1',
+        'Bravo',
+        'Artist B',
+        playedAt: DateTime(2025, 1, 1),
+      );
+      await historyDao.insertHistoryRaw(
+        'v1',
+        'Bravo',
+        'Artist B',
+        playedAt: DateTime(2025, 1, 5),
+      );
+      await historyDao.insertHistoryRaw(
+        'v2',
+        'Alpha',
+        'Artist A',
+        playedAt: DateTime(2025, 1, 3),
+      );
+      await historyDao.insertHistoryRaw(
+        'v3',
+        'Charlie',
+        'Artist C',
+        playedAt: DateTime(2025, 1, 2),
+      );
+
+      final newest = await historyDao
+          .watchHistory(limit: 2, sort: HistorySortOrder.newestFirst)
+          .first;
+      expect(newest.map((e) => e.videoId), ['v1', 'v2']);
+
+      final oldest = await historyDao
+          .watchHistory(limit: 2, sort: HistorySortOrder.oldestFirst)
+          .first;
+      expect(oldest.map((e) => e.videoId), ['v3', 'v2']);
+
+      final asc = await historyDao
+          .watchHistory(limit: 3, sort: HistorySortOrder.titleAsc)
+          .first;
+      expect(asc.map((e) => e.title), ['Alpha', 'Bravo', 'Charlie']);
+
+      final desc = await historyDao
+          .watchHistory(limit: 3, sort: HistorySortOrder.titleDesc)
+          .first;
+      expect(desc.map((e) => e.title), ['Charlie', 'Bravo', 'Alpha']);
+    });
+
+    test('watchHistorySearch finds matches beyond recent 50 and escapes LIKE wildcards', () async {
+      await historyDao.insertHistoryRaw(
+        'old_gem',
+        '100% Pure_Love',
+        'Vintage Artist',
+        playedAt: DateTime(2020, 1, 1),
+      );
+      for (var i = 0; i < 55; i++) {
+        await historyDao.insertHistoryRaw(
+          'recent_$i',
+          'Track $i',
+          'Artist $i',
+          playedAt: DateTime(2025, 1, 1).add(Duration(minutes: i)),
+        );
+      }
+
+      final exactWildcard = await historyDao
+          .watchHistorySearch('100% Pure_')
+          .first;
+      expect(exactWildcard.map((e) => e.videoId), ['old_gem']);
+
+      final noFalseWildcard = await historyDao
+          .watchHistorySearch('100X PureY')
+          .first;
+      expect(noFalseWildcard, isEmpty);
+    });
+
+    test('watchHistorySearch deduplicates same title and artist across different videoIds', () async {
+      await historyDao.insertHistoryRaw(
+        'vid_old',
+        'Folded',
+        'Kehlani',
+        playedAt: DateTime(2025, 1, 1),
+      );
+      await historyDao.insertHistoryRaw(
+        'vid_latest',
+        ' folded ',
+        'KEHLANI',
+        playedAt: DateTime(2025, 6, 1),
+      );
+      await historyDao.insertHistoryRaw(
+        'vid_mid',
+        'Folded',
+        'Kehlani',
+        playedAt: DateTime(2025, 3, 1),
+      );
+      await historyDao.insertHistoryRaw(
+        'ep_same_title',
+        'Folded',
+        'Kehlani',
+        playedAt: DateTime(2025, 2, 1),
+        contentType: 'episode',
+      );
+
+      final results = await historyDao.watchHistorySearch('folded').first;
+      expect(results.length, 2);
+      expect(results.map((e) => e.videoId), ['vid_latest', 'ep_same_title']);
+    });
+
+    test(
+      'deleteHistorySince removes only rows played at or after cutoff',
+      () async {
+        final now = DateTime(2025, 6, 1, 12, 0);
+        await historyDao.insertHistoryRaw(
+          'recent',
+          'Recent',
+          'Artist',
+          playedAt: now.subtract(const Duration(minutes: 20)),
+        );
+        await historyDao.insertHistoryRaw(
+          'older',
+          'Older',
+          'Artist',
+          playedAt: now.subtract(const Duration(hours: 3)),
+        );
+
+        await historyDao.deleteHistorySince(
+          now.subtract(const Duration(hours: 1)),
+        );
+
+        final remaining = await historyDao.getRecentHistory();
+        expect(remaining.map((e) => e.videoId), ['older']);
+      },
+    );
 
     test('recordPlay with thumbnail URL', () async {
       await historyDao.recordPlay(

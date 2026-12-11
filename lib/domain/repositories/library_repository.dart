@@ -155,6 +155,12 @@ abstract class LibraryRepository {
 
   Future<List<HistoryModel>> getRecentHistory({int limit = 50});
   Stream<List<HistoryModel>> watchRecentHistory({int limit = 50});
+  Stream<int> watchHistoryCount();
+  Stream<List<HistoryModel>> watchHistory({
+    int limit = 50,
+    HistorySortOrder sort = HistorySortOrder.newestFirst,
+  });
+  Stream<List<HistoryModel>> watchHistorySearch(String query, {int limit = 20});
   Future<List<HistoryModel>> getMostPlayedSongs({int limit = 50});
   Stream<List<HistoryModel>> watchMostPlayedSongs({int limit = 50});
   Future<void> recordPlay(
@@ -182,6 +188,10 @@ abstract class LibraryRepository {
     String? podcastBrowseId,
   });
   Future<void> clearHistory();
+  Future<void> deleteHistorySince(DateTime since);
+  Future<void> deleteHistoryEntry(String videoId);
+  Future<void> deleteHistoryEntries(List<String> videoIds);
+  Future<void> restoreHistoryEntries(List<HistoryModel> entries);
 
   Future<void> insertSearchEntry(String query);
   Future<void> insertSearchEntryWithDate(

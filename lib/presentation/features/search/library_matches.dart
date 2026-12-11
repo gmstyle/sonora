@@ -67,6 +67,22 @@ LibraryMatches filterLibraryCollections({
   final needle = query.trim().toLowerCase();
   if (needle.isEmpty) return LibraryMatches.empty;
 
+  final historyByKey = <(String, String, String), HistoryModel>{};
+  for (final entry in history) {
+    if (!_contains(entry.title, needle) && !_contains(entry.artist, needle)) {
+      continue;
+    }
+    final key = (
+      entry.title.trim().toLowerCase(),
+      entry.artist.trim().toLowerCase(),
+      entry.contentType,
+    );
+    final existing = historyByKey[key];
+    if (existing == null || entry.playedAt.isAfter(existing.playedAt)) {
+      historyByKey[key] = entry;
+    }
+  }
+
   return LibraryMatches(
     songs: [
       for (final song in songs)
@@ -99,10 +115,6 @@ LibraryMatches filterLibraryCollections({
             _contains(podcast.authorName, needle))
           podcast,
     ],
-    history: [
-      for (final entry in history)
-        if (_contains(entry.title, needle) || _contains(entry.artist, needle))
-          entry,
-    ],
+    history: historyByKey.values.toList(),
   );
 }

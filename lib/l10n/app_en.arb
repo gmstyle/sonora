@@ -1458,5 +1458,50 @@
   "aaYtmLibrarySubtitle": "Your YouTube Music library",
   "aaYtmLikedSongsSubtitle": "Liked on YouTube Music",
   "suggestedSongs": "Suggested songs",
-  "suggestedSongsEmpty": "No suggestions available right now"
+  "suggestedSongsEmpty": "No suggestions available right now",
+  "removeFromHistory": "Remove from history",
+  "removedFromHistory": "Removed from history",
+  "removedItemsFromHistory": "{count, plural, =1{1 item removed from history} other{{count} items removed from history}}",
+  "@removedItemsFromHistory": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "undo": "Undo",
+  "selectItems": "Select items",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "selectAll": "Select all",
+  "deselectAll": "Deselect all",
+  "historyCountTotal": "{total, plural, =1{1 item in history} other{{total} items in history}}",
+  "@historyCountTotal": {
+    "placeholders": {
+      "total": {"type": "int"}
+    }
+  },
+  "historyShowingOf": "Showing {shown} of {total}",
+  "@historyShowingOf": {
+    "placeholders": {
+      "shown": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "loadMore": "Load more",
+  "historyToday": "Today",
+  "historyYesterday": "Yesterday",
+  "historyLast7Days": "Last 7 days",
+  "historyThisMonth": "This month",
+  "clearHistoryLastHour": "Last hour",
+  "clearHistoryLast24Hours": "Last 24 hours",
+  "clearHistoryLast7Days": "Last 7 days",
+  "clearHistoryAll": "All history ({count})",
+  "@clearHistoryAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

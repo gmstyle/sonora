@@ -264,15 +264,16 @@ sonora library remove --type artist --id "UC..."
 
 ### `history`
 
-View or clear listening history. Works offline; it does not contact YouTube Music.
+View, remove items from, or clear listening history. Works offline; it does not contact YouTube Music.
 
 ```
-sonora history [--limit N] [--clear] [--json]
+sonora history [--limit N] [--remove videoId] [--clear] [--json]
 ```
 
 | Option | Description | Default |
 |--------|-------------|---------|
 | `--limit`, `-l` | Max entries | `20` |
+| `--remove`, `-r` | Remove a single entry by `videoId` | — |
 | `--clear` | Clear all history | — |
 | `--json` | JSON output | — |
 
@@ -281,6 +282,7 @@ sonora history [--limit N] [--clear] [--json]
 ```bash
 sonora history
 sonora history --limit 5
+sonora history --remove "mQER0A0ej0M"
 sonora history --clear
 sonora history --limit 10 --json
 ```

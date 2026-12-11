@@ -53,6 +53,7 @@ Future<void> main(List<String> arguments) async {
 
     'history': ArgParser()
       ..addOption('limit', abbr: 'l', help: 'Max entries', defaultsTo: '20')
+      ..addOption('remove', abbr: 'r', help: 'Remove a track by videoId')
       ..addFlag('clear', help: 'Clear history', negatable: false)
       ..addFlag('json', help: 'JSON output', negatable: false)
       ..addFlag('help', abbr: 'h', help: 'Show help', negatable: false),

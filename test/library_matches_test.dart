@@ -94,5 +94,52 @@ void main() {
       expect(matches.isEmptyFor(4), isFalse);
       expect(matches.isEmptyFor(6), isTrue);
     });
+
+    test(
+      'deduplicates history entries with same title and artist across videoIds',
+      () {
+        final matches = filterLibraryCollections(
+          query: 'folded',
+          songs: const [],
+          artists: const [],
+          playlists: const [],
+          likedPlaylists: const [],
+          albums: const [],
+          podcasts: const [],
+          history: [
+            HistoryModel(
+              id: 1,
+              videoId: 'v_old',
+              title: 'Folded',
+              artist: 'Kehlani',
+              playedAt: DateTime(2025, 1, 1),
+              playCount: 1,
+            ),
+            HistoryModel(
+              id: 2,
+              videoId: 'v_new',
+              title: ' folded ',
+              artist: 'KEHLANI',
+              playedAt: DateTime(2025, 6, 1),
+              playCount: 5,
+            ),
+            HistoryModel(
+              id: 3,
+              videoId: 'v_other_artist',
+              title: 'Folded',
+              artist: 'Other Artist',
+              playedAt: DateTime(2025, 3, 1),
+              playCount: 2,
+            ),
+          ],
+        );
+
+        expect(matches.history.length, 2);
+        expect(matches.history.map((h) => h.videoId), [
+          'v_new',
+          'v_other_artist',
+        ]);
+      },
+    );
   });
 }

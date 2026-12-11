@@ -139,34 +139,46 @@ final playlistEntriesProvider =
       return repo.watchPlaylistEntries(playlistId);
     });
 
+const int kHistoryPageSize = 50;
+
+class HistoryPageLimitNotifier extends Notifier<int> {
+  @override
+  int build() {
+    ref.watch(librarySortTypeProvider);
+    return kHistoryPageSize;
+  }
+
+  void loadMore() => state = state + kHistoryPageSize;
+
+  void reset() => state = kHistoryPageSize;
+}
+
+final historyPageLimitProvider =
+    NotifierProvider<HistoryPageLimitNotifier, int>(
+      HistoryPageLimitNotifier.new,
+    );
+
+final historyTotalCountProvider = StreamProvider<int>((ref) {
+  final repo = ref.watch(libraryRepositoryProvider);
+  return repo.watchHistoryCount();
+});
+
 final libraryHistoryProvider = StreamProvider<List<HistoryModel>>((ref) {
   final repo = ref.watch(libraryRepositoryProvider);
-  return repo.watchRecentHistory(limit: 50);
+  final sortType = ref.watch(librarySortTypeProvider);
+  final limit = ref.watch(historyPageLimitProvider);
+
+  final sortOrder = switch (sortType) {
+    LibrarySortType.recentlyAdded => HistorySortOrder.newestFirst,
+    LibrarySortType.leastRecentlyAdded => HistorySortOrder.oldestFirst,
+    LibrarySortType.alphabetical => HistorySortOrder.titleAsc,
+    LibrarySortType.alphabeticalReverse => HistorySortOrder.titleDesc,
+  };
+  return repo.watchHistory(limit: limit, sort: sortOrder);
 });
 
 final sortedHistoryProvider = Provider<AsyncValue<List<HistoryModel>>>((ref) {
-  final historyAsync = ref.watch(libraryHistoryProvider);
-  final sortType = ref.watch(librarySortTypeProvider);
-
-  return historyAsync.whenData((history) {
-    final list = List<HistoryModel>.from(history);
-
-    switch (sortType) {
-      case LibrarySortType.alphabetical:
-        list.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        );
-      case LibrarySortType.alphabeticalReverse:
-        list.sort(
-          (a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()),
-        );
-      case LibrarySortType.recentlyAdded:
-        list.sort((a, b) => b.playedAt.compareTo(a.playedAt));
-      case LibrarySortType.leastRecentlyAdded:
-        list.sort((a, b) => a.playedAt.compareTo(b.playedAt));
-    }
-    return list;
-  });
+  return ref.watch(libraryHistoryProvider);
 });
 
 final likedAlbumsProvider = StreamProvider<List<LikedAlbumModel>>((ref) {
@@ -304,10 +316,73 @@ enum LibraryTab {
   bool get showsClearHistory => this == history;
 }
 
+class HistorySelectionState {
+  final bool isSelecting;
+  final Set<String> selectedIds;
+
+  const HistorySelectionState({
+    this.isSelecting = false,
+    this.selectedIds = const <String>{},
+  });
+}
+
+class HistorySelectionNotifier extends Notifier<HistorySelectionState> {
+  @override
+  HistorySelectionState build() => const HistorySelectionState();
+
+  void enterSelection([String? initialVideoId]) {
+    state = HistorySelectionState(
+      isSelecting: true,
+      selectedIds: initialVideoId != null ? {initialVideoId} : const <String>{},
+    );
+  }
+
+  void exitSelection() {
+    if (!state.isSelecting && state.selectedIds.isEmpty) return;
+    state = const HistorySelectionState();
+  }
+
+  void toggle(String videoId) {
+    if (!state.isSelecting) return;
+    final next = Set<String>.from(state.selectedIds);
+    if (!next.remove(videoId)) {
+      next.add(videoId);
+    }
+    state = HistorySelectionState(
+      isSelecting: true,
+      selectedIds: Set<String>.unmodifiable(next),
+    );
+  }
+
+  void selectAll(Iterable<String> videoIds) {
+    if (!state.isSelecting) return;
+    state = HistorySelectionState(
+      isSelecting: true,
+      selectedIds: Set<String>.unmodifiable(videoIds),
+    );
+  }
+
+  void clearSelection() {
+    if (!state.isSelecting) return;
+    state = const HistorySelectionState(isSelecting: true);
+  }
+}
+
+final historySelectionProvider =
+    NotifierProvider<HistorySelectionNotifier, HistorySelectionState>(
+      HistorySelectionNotifier.new,
+    );
+
 class LibraryActiveTabNotifier extends Notifier<LibraryTab> {
   @override
   LibraryTab build() => LibraryTab.favorites;
-  void update(LibraryTab value) => state = value;
+
+  void update(LibraryTab value) {
+    if (state == LibraryTab.history && value != LibraryTab.history) {
+      ref.read(historySelectionProvider.notifier).exitSelection();
+    }
+    state = value;
+  }
 }
 
 final libraryActiveTabProvider =

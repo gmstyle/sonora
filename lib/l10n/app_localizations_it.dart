@@ -3362,4 +3362,89 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get suggestedSongsEmpty =>
       'Nessun suggerimento disponibile al momento';
+
+  @override
+  String get removeFromHistory => 'Rimuovi dalla cronologia';
+
+  @override
+  String get removedFromHistory => 'Rimosso dalla cronologia';
+
+  @override
+  String removedItemsFromHistory(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementi rimossi dalla cronologia',
+      one: '1 elemento rimosso dalla cronologia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get undo => 'Annulla';
+
+  @override
+  String get selectItems => 'Seleziona elementi';
+
+  @override
+  String selectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selezionati',
+      one: '1 selezionato',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get selectAll => 'Seleziona tutto';
+
+  @override
+  String get deselectAll => 'Deseleziona tutto';
+
+  @override
+  String historyCountTotal(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total elementi in cronologia',
+      one: '1 elemento in cronologia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyShowingOf(int shown, int total) {
+    return 'Mostrati $shown di $total';
+  }
+
+  @override
+  String get loadMore => 'Carica altri';
+
+  @override
+  String get historyToday => 'Oggi';
+
+  @override
+  String get historyYesterday => 'Ieri';
+
+  @override
+  String get historyLast7Days => 'Ultimi 7 giorni';
+
+  @override
+  String get historyThisMonth => 'Questo mese';
+
+  @override
+  String get clearHistoryLastHour => 'Ultima ora';
+
+  @override
+  String get clearHistoryLast24Hours => 'Ultime 24 ore';
+
+  @override
+  String get clearHistoryLast7Days => 'Ultimi 7 giorni';
+
+  @override
+  String clearHistoryAll(int count) {
+    return 'Tutta la cronologia ($count)';
+  }
 }

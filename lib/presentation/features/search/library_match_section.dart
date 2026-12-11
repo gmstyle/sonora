@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../shared/utils/history_actions.dart';
 import '../../shared/widgets/artist_tile.dart';
 import '../../shared/widgets/context_menu_sheet.dart';
 import '../../shared/widgets/song_tile.dart';
@@ -52,7 +55,7 @@ class LibraryMatchSection extends ConsumerWidget {
         ..._albums(context, l10n, showGroupHeader: filter == 0),
       if (filter == 0 || filter == 5)
         ..._podcasts(context, l10n, showGroupHeader: filter == 0),
-      if (filter == 0) ..._history(context, l10n),
+      if (filter == 0) ..._history(context, ref, l10n),
     ];
 
     return Column(
@@ -332,20 +335,50 @@ class LibraryMatchSection extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _history(BuildContext context, AppLocalizations l10n) {
+  List<Widget> _history(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+  ) {
     if (matches.history.isEmpty) return const [];
     final shown = _take(matches.history);
     return [
       _header(context, l10n.history),
       for (final entry in shown)
-        SongTile(
-          videoId: entry.videoId,
-          title: entry.title,
-          artist: entry.artist,
-          thumbnailUrl: entry.thumbnailUrl,
-          duration: entry.duration,
-          isVideo: entry.isVideo,
-          isExplicit: entry.isExplicit,
+        Builder(
+          builder: (context) {
+            final isEpisode = entry.contentType == 'episode';
+            void removeSingle() {
+              unawaited(removeHistoryEntriesWithFeedback(ref, l10n, [entry]));
+            }
+
+            return SongTile(
+              videoId: entry.videoId,
+              title: entry.title,
+              artist: isEpisode
+                  ? '${l10n.episode} · ${entry.artist}'
+                  : entry.artist,
+              thumbnailUrl: entry.thumbnailUrl,
+              duration: entry.duration,
+              isVideo: entry.isVideo,
+              isExplicit: entry.isExplicit,
+              onRemoveFromHistory: removeSingle,
+              onTap: isEpisode
+                  ? () => context.push('/episode/${entry.videoId}')
+                  : null,
+              onLongPress: isEpisode
+                  ? () => ContextMenuSheet.showForEpisode(
+                      context,
+                      videoId: entry.videoId,
+                      name: entry.title,
+                      podcastName: entry.artist,
+                      podcastBrowseId: entry.podcastBrowseId,
+                      thumbnailUrl: entry.thumbnailUrl,
+                      onRemoveFromHistory: removeSingle,
+                    )
+                  : null,
+            );
+          },
         ),
     ];
   }

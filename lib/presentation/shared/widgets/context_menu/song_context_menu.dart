@@ -43,6 +43,7 @@ class SongContextMenuSheet extends ConsumerWidget {
   final bool isPlayable;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
+  final VoidCallback? onRemoveFromHistory;
 
   const SongContextMenuSheet({
     super.key,
@@ -63,6 +64,7 @@ class SongContextMenuSheet extends ConsumerWidget {
     this.isPlayable = true,
     this.ytmPlaylistId,
     this.ytmSetVideoId,
+    this.onRemoveFromHistory,
   });
 
   String? _formatStat() {
@@ -417,6 +419,15 @@ class SongContextMenuSheet extends ConsumerWidget {
                         );
                         Navigator.pop(context);
                         unawaited(share);
+                      },
+                    ),
+                  if (onRemoveFromHistory != null)
+                    ActionTile(
+                      icon: LucideIcons.trash2,
+                      label: AppLocalizations.of(context)!.removeFromHistory,
+                      onTap: () {
+                        Navigator.pop(context);
+                        onRemoveFromHistory!();
                       },
                     ),
                   const SizedBox(height: 8),

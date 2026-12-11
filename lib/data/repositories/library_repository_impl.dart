@@ -811,6 +811,29 @@ class LibraryRepositoryImpl implements LibraryRepository {
   }
 
   @override
+  Stream<int> watchHistoryCount() => _historyDao.watchHistoryCount();
+
+  @override
+  Stream<List<HistoryModel>> watchHistory({
+    int limit = 50,
+    HistorySortOrder sort = HistorySortOrder.newestFirst,
+  }) {
+    return _historyDao
+        .watchHistory(limit: limit, sort: sort)
+        .map((rows) => rows.map(_mapHistory).toList());
+  }
+
+  @override
+  Stream<List<HistoryModel>> watchHistorySearch(
+    String query, {
+    int limit = 20,
+  }) {
+    return _historyDao
+        .watchHistorySearch(query, limit: limit)
+        .map((rows) => rows.map(_mapHistory).toList());
+  }
+
+  @override
   Future<List<HistoryModel>> getMostPlayedSongs({int limit = 50}) async {
     final rows = await _historyDao.getMostPlayedSongs(limit: limit);
     return rows.map(_mapHistory).toList();
@@ -848,6 +871,40 @@ class LibraryRepositoryImpl implements LibraryRepository {
 
   @override
   Future<void> clearHistory() => _historyDao.clearHistory();
+
+  @override
+  Future<void> deleteHistorySince(DateTime since) =>
+      _historyDao.deleteHistorySince(since);
+
+  @override
+  Future<void> deleteHistoryEntry(String videoId) =>
+      _historyDao.deleteHistoryEntry(videoId);
+
+  @override
+  Future<void> deleteHistoryEntries(List<String> videoIds) =>
+      _historyDao.deleteHistoryEntries(videoIds);
+
+  @override
+  Future<void> restoreHistoryEntries(List<HistoryModel> entries) =>
+      _historyDao.restoreHistoryCompanions(
+        entries
+            .map(
+              (e) => HistoryCompanion(
+                videoId: Value(e.videoId),
+                title: Value(e.title),
+                artist: Value(e.artist),
+                thumbnailUrl: Value(e.thumbnailUrl),
+                playedAt: Value(e.playedAt),
+                playCount: Value(e.playCount),
+                duration: Value(e.duration),
+                isVideo: Value(e.isVideo),
+                isExplicit: Value(e.isExplicit),
+                contentType: Value(e.contentType),
+                podcastBrowseId: Value(e.podcastBrowseId),
+              ),
+            )
+            .toList(),
+      );
 
   @override
   Future<void> insertHistoryEntry(

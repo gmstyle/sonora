@@ -10,8 +10,18 @@ class HistoryCommand {
   HistoryCommand(this._provider, this._json);
 
   Future<CliOutput> execute(ArgResults args) async {
+    final removeId = args.options.contains('remove')
+        ? (args['remove'] as String?)?.trim()
+        : null;
+    final hasRemove = removeId != null && removeId.isNotEmpty;
+    if (args['clear'] == true && hasRemove) {
+      return CliOutput.error('Cannot combine --clear and --remove.');
+    }
     if (args['clear'] == true) {
       return _clear();
+    }
+    if (hasRemove) {
+      return _remove(removeId);
     }
     return _list(args);
   }
@@ -63,6 +73,17 @@ class HistoryCommand {
       return const CliOutput('Listening history cleared.');
     } catch (e) {
       return CliOutput.error('Failed to clear history: $e');
+    }
+  }
+
+  Future<CliOutput> _remove(String videoId) async {
+    try {
+      await _provider.libraryRepo.deleteHistoryEntry(videoId);
+      final data = {'command': 'history', 'removed': videoId};
+      if (_json) return CliOutput('', data: data);
+      return CliOutput('Removed $videoId from listening history.', data: data);
+    } catch (e) {
+      return CliOutput.error('Failed to remove history entry: $e');
     }
   }
 

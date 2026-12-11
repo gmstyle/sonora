@@ -28,6 +28,7 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
   final String? date;
   final void Function(String podcastBrowseId)? onGoToPodcast;
   final bool hideGoToPodcast;
+  final VoidCallback? onRemoveFromHistory;
 
   const EpisodeContextMenuSheet({
     super.key,
@@ -39,6 +40,7 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
     this.date,
     this.onGoToPodcast,
     this.hideGoToPodcast = false,
+    this.onRemoveFromHistory,
   });
 
   @override
@@ -148,6 +150,15 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
                         );
                         Navigator.pop(context);
                         unawaited(share);
+                      },
+                    ),
+                  if (onRemoveFromHistory != null)
+                    ActionTile(
+                      icon: LucideIcons.trash2,
+                      label: AppLocalizations.of(context)!.removeFromHistory,
+                      onTap: () {
+                        Navigator.pop(context);
+                        onRemoveFromHistory!();
                       },
                     ),
                   const SizedBox(height: 8),

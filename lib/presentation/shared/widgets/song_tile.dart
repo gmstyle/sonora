@@ -40,6 +40,8 @@ class SongTile extends ConsumerStatefulWidget {
   final Widget? leadingOverride;
   final List<Widget>? trailingActions;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onRemoveFromHistory;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
   final bool showMenuButton;
@@ -69,6 +71,8 @@ class SongTile extends ConsumerStatefulWidget {
     this.leadingOverride,
     this.trailingActions,
     this.onTap,
+    this.onLongPress,
+    this.onRemoveFromHistory,
     this.ytmPlaylistId,
     this.ytmSetVideoId,
     this.showMenuButton = false,
@@ -102,8 +106,11 @@ class _SongTileState extends ConsumerState<SongTile> {
       isPlayable: widget.isPlayable,
       ytmPlaylistId: widget.ytmPlaylistId,
       ytmSetVideoId: widget.ytmSetVideoId,
+      onRemoveFromHistory: widget.onRemoveFromHistory,
     );
   }
+
+  VoidCallback get _handleContextMenu => widget.onLongPress ?? _openContextMenu;
 
   String get videoId => widget.videoId;
   String get title => widget.title;
@@ -189,12 +196,12 @@ class _SongTileState extends ConsumerState<SongTile> {
                       isVideo: isVideo,
                       isExplicit: isExplicit,
                     ),
-      onLongPress: _openContextMenu,
+      onLongPress: _handleContextMenu,
     );
 
     final interactiveTile = GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onSecondaryTap: _openContextMenu,
+      onSecondaryTap: _handleContextMenu,
       child: tile,
     );
 
@@ -404,7 +411,7 @@ class _SongTileState extends ConsumerState<SongTile> {
             style: compactButtonStyle,
             tooltip: l10n?.more ?? 'More',
             icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
-            onPressed: _openContextMenu,
+            onPressed: _handleContextMenu,
           ),
         ],
       ],

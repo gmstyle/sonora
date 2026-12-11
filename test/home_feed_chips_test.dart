@@ -65,7 +65,9 @@ Future<void> _pump(
         isOfflineProvider.overrideWithValue(offline),
         askLlmReadyProvider.overrideWith((ref) async => false),
         statsProvider.overrideWith(_IdleStats.new),
-        recentHistoryProvider.overrideWith((ref) async => <HistoryModel>[]),
+        recentHistoryProvider.overrideWith(
+          (ref) => Stream.value(<HistoryModel>[]),
+        ),
         homeRandomPlaylistsProvider.overrideWith((ref) async => <dynamic>[]),
         homeRandomArtistsProvider.overrideWith(
           (ref) async => <FollowedArtistModel>[],

@@ -238,6 +238,8 @@ class DownloadModel {
   });
 }
 
+enum HistorySortOrder { newestFirst, oldestFirst, titleAsc, titleDesc }
+
 class HistoryModel {
   final int id;
   final String videoId;

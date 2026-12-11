@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../../../domain/models/library_models.dart';
 import '../database.dart';
 
 /// Trimmed lowercase key for [SearchHistory.queryKey].
@@ -7,6 +8,82 @@ String searchQueryKey(String query) => query.trim().toLowerCase();
 
 class HistoryDao extends DatabaseAccessor<AppDatabase> {
   HistoryDao(super.db);
+
+  static const _dedupedHistorySql = '''
+SELECT id, video_id, title, artist, thumbnail_url, played_at, play_count,
+       is_video, duration, is_explicit, content_type, podcast_browse_id
+FROM (
+  SELECT h.*,
+         ROW_NUMBER() OVER (
+           PARTITION BY video_id
+           ORDER BY played_at DESC, id DESC
+         ) AS rn
+  FROM history h
+)
+WHERE rn = 1
+''';
+
+  Stream<int> watchHistoryCount() {
+    return customSelect(
+      'SELECT COUNT(DISTINCT video_id) AS c FROM history',
+      readsFrom: {db.history},
+    ).watchSingle().map((row) => row.read<int>('c'));
+  }
+
+  Stream<List<HistoryData>> watchHistory({
+    int limit = 50,
+    HistorySortOrder sort = HistorySortOrder.newestFirst,
+  }) {
+    final orderClause = switch (sort) {
+      HistorySortOrder.newestFirst => 'played_at DESC, id DESC',
+      HistorySortOrder.oldestFirst => 'played_at ASC, id ASC',
+      HistorySortOrder.titleAsc => 'LOWER(title) ASC, played_at DESC',
+      HistorySortOrder.titleDesc => 'LOWER(title) DESC, played_at DESC',
+    };
+    return customSelect(
+      '$_dedupedHistorySql ORDER BY $orderClause LIMIT ?',
+      variables: [Variable.withInt(limit)],
+      readsFrom: {db.history},
+    ).watch().map(
+      (rows) => rows.map((row) => db.history.map(row.data)).toList(),
+    );
+  }
+
+  Stream<List<HistoryData>> watchHistorySearch(String query, {int limit = 20}) {
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) return Stream.value(const []);
+    final escaped = needle
+        .replaceAll(r'\', r'\\')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
+    final pattern = '%$escaped%';
+    return customSelect(
+      '''
+SELECT id, video_id, title, artist, thumbnail_url, played_at, play_count,
+       is_video, duration, is_explicit, content_type, podcast_browse_id
+FROM (
+  SELECT h.*,
+         ROW_NUMBER() OVER (
+           PARTITION BY LOWER(TRIM(title)), LOWER(TRIM(artist)), content_type
+           ORDER BY played_at DESC, id DESC
+         ) AS rn
+  FROM history h
+  WHERE LOWER(title) LIKE ? ESCAPE '\\' OR LOWER(artist) LIKE ? ESCAPE '\\'
+)
+WHERE rn = 1
+ORDER BY played_at DESC, id DESC
+LIMIT ?
+''',
+      variables: [
+        Variable.withString(pattern),
+        Variable.withString(pattern),
+        Variable.withInt(limit),
+      ],
+      readsFrom: {db.history},
+    ).watch().map(
+      (rows) => rows.map((row) => db.history.map(row.data)).toList(),
+    );
+  }
 
   Future<List<HistoryData>> getRecentHistory({int limit = 50}) async {
     // Over-fetch to account for any pre-existing duplicates, then deduplicate
@@ -87,6 +164,32 @@ class HistoryDao extends DatabaseAccessor<AppDatabase> {
   }
 
   Future<void> clearHistory() => delete(db.history).go();
+
+  Future<void> deleteHistorySince(DateTime since) => (delete(
+    db.history,
+  )..where((t) => t.playedAt.isBiggerOrEqualValue(since))).go();
+
+  Future<void> deleteHistoryEntry(String videoId) =>
+      (delete(db.history)..where((t) => t.videoId.equals(videoId))).go();
+
+  Future<void> deleteHistoryEntries(List<String> videoIds) {
+    if (videoIds.isEmpty) return Future.value();
+    return (delete(db.history)..where((t) => t.videoId.isIn(videoIds))).go();
+  }
+
+  Future<void> restoreHistoryCompanions(List<HistoryCompanion> entries) {
+    if (entries.isEmpty) return Future.value();
+    return transaction(() async {
+      final ids = entries
+          .map((e) => e.videoId.value)
+          .where((id) => id.isNotEmpty)
+          .toList();
+      if (ids.isNotEmpty) {
+        await (delete(db.history)..where((t) => t.videoId.isIn(ids))).go();
+      }
+      await batch((b) => b.insertAll(db.history, entries));
+    });
+  }
 
   /// Inserts or refreshes a search row so each [searchQueryKey] appears once.
   Future<void> insertSearchEntry(String query) async {

@@ -1272,5 +1272,50 @@
   "aaYtmLibrarySubtitle": "La tua libreria YouTube Music",
   "aaYtmLikedSongsSubtitle": "Piaciuti su YouTube Music",
   "suggestedSongs": "Brani consigliati",
-  "suggestedSongsEmpty": "Nessun suggerimento disponibile al momento"
+  "suggestedSongsEmpty": "Nessun suggerimento disponibile al momento",
+  "removeFromHistory": "Rimuovi dalla cronologia",
+  "removedFromHistory": "Rimosso dalla cronologia",
+  "removedItemsFromHistory": "{count, plural, =1{1 elemento rimosso dalla cronologia} other{{count} elementi rimossi dalla cronologia}}",
+  "@removedItemsFromHistory": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "undo": "Annulla",
+  "selectItems": "Seleziona elementi",
+  "selectedCount": "{count, plural, =1{1 selezionato} other{{count} selezionati}}",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "selectAll": "Seleziona tutto",
+  "deselectAll": "Deseleziona tutto",
+  "historyCountTotal": "{total, plural, =1{1 elemento in cronologia} other{{total} elementi in cronologia}}",
+  "@historyCountTotal": {
+    "placeholders": {
+      "total": {"type": "int"}
+    }
+  },
+  "historyShowingOf": "Mostrati {shown} di {total}",
+  "@historyShowingOf": {
+    "placeholders": {
+      "shown": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "loadMore": "Carica altri",
+  "historyToday": "Oggi",
+  "historyYesterday": "Ieri",
+  "historyLast7Days": "Ultimi 7 giorni",
+  "historyThisMonth": "Questo mese",
+  "clearHistoryLastHour": "Ultima ora",
+  "clearHistoryLast24Hours": "Ultime 24 ore",
+  "clearHistoryLast7Days": "Ultimi 7 giorni",
+  "clearHistoryAll": "Tutta la cronologia ({count})",
+  "@clearHistoryAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

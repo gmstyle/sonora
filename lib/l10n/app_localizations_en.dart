@@ -3344,4 +3344,83 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get suggestedSongsEmpty => 'No suggestions available right now';
+
+  @override
+  String get removeFromHistory => 'Remove from history';
+
+  @override
+  String get removedFromHistory => 'Removed from history';
+
+  @override
+  String removedItemsFromHistory(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items removed from history',
+      one: '1 item removed from history',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get selectItems => 'Select items';
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get deselectAll => 'Deselect all';
+
+  @override
+  String historyCountTotal(int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total items in history',
+      one: '1 item in history',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyShowingOf(int shown, int total) {
+    return 'Showing $shown of $total';
+  }
+
+  @override
+  String get loadMore => 'Load more';
+
+  @override
+  String get historyToday => 'Today';
+
+  @override
+  String get historyYesterday => 'Yesterday';
+
+  @override
+  String get historyLast7Days => 'Last 7 days';
+
+  @override
+  String get historyThisMonth => 'This month';
+
+  @override
+  String get clearHistoryLastHour => 'Last hour';
+
+  @override
+  String get clearHistoryLast24Hours => 'Last 24 hours';
+
+  @override
+  String get clearHistoryLast7Days => 'Last 7 days';
+
+  @override
+  String clearHistoryAll(int count) {
+    return 'All history ($count)';
+  }
 }

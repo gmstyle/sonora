@@ -152,7 +152,9 @@ void main() {
           youtubeAccountInfoProvider.overrideWith((_) async => info),
           askLlmReadyProvider.overrideWith((_) async => false),
           statsProvider.overrideWith(_IdleStats.new),
-          recentHistoryProvider.overrideWith((_) async => <HistoryModel>[]),
+          recentHistoryProvider.overrideWith(
+            (_) => Stream.value(<HistoryModel>[]),
+          ),
           homeRandomPlaylistsProvider.overrideWith((_) async => <dynamic>[]),
           homeRandomArtistsProvider.overrideWith(
             (_) async => <FollowedArtistModel>[],
