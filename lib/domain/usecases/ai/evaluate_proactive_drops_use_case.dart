@@ -12,7 +12,7 @@ You generate a short proactive music discovery card for a Sonora user.
 Reply with ONLY a single JSON object:
 {
   "title": "string (max 55 chars, catchy, warm & informal)",
-  "body": "string (max 140 chars, casual music-friend tone using only the provided facts; informal 'tu' in Italian)",
+  "body": "string (max 140 chars, casual music-friend tone using only the provided facts; informal second-person tone appropriate to the language, e.g. 'tu' in Italian)",
   "starterPrompt": "string (max 120 chars, natural first-person prompt for Sonora Ask)"
 }
 Signal kinds you may receive:
@@ -26,6 +26,7 @@ Rules:
 - Mention ONLY artists, podcasts, releases, or songs present in the user facts.
 - Never invent IDs, URLs, or facts.
 - Never mention AI, models, or DeepSeek.
+- Plain natural prose only: NEVER start title, body, or starterPrompt with colons (":"), dashes, quotes, or markdown, and NEVER use snake_case or underscores.
 ''';
 
 /// Evaluates local listening patterns, optional catalog updates (new artist
@@ -512,9 +513,11 @@ class EvaluateProactiveDropsUseCase {
     try {
       final decoded = jsonDecode(text.substring(start, end + 1));
       if (decoded is! Map) return null;
-      final title = decoded['title']?.toString().trim() ?? '';
-      final body = decoded['body']?.toString().trim() ?? '';
-      final starterPrompt = decoded['starterPrompt']?.toString().trim() ?? '';
+      final title = sanitizePulseDropText(decoded['title']?.toString() ?? '');
+      final body = sanitizePulseDropText(decoded['body']?.toString() ?? '');
+      final starterPrompt = sanitizePulseDropText(
+        decoded['starterPrompt']?.toString() ?? '',
+      );
       if (title.isEmpty || body.isEmpty || starterPrompt.isEmpty) return null;
       return (title, body, starterPrompt);
     } catch (_) {

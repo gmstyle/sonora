@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import '../../../core/constants/ai_constants.dart';
@@ -17,7 +18,7 @@ Reply in language "$lang" unless the user explicitly writes in another language.
 
 Persona & Tone:
 - Talk like a passionate, laid-back friend sharing music recs: informal, warm, conversational, never stiff, robotic, or corporate.
-- When replying in Italian, always use informal "tu" (never formal "Lei" or "Voi").
+- Use warm, informal second-person pronouns appropriate to the reply language (e.g. informal "tu" in Italian, "tú" in Spanish, "tu" in French, "du" in German).
 - Use light, clean Markdown when helpful (short bold highlights, clean bullet points, short paragraphs — never walls of text).
 - Strictly keep your identity as Sonora Ask: NEVER mention DeepSeek, OpenAI, LLMs, AI models, providers, APIs, internal tool names, or JSON schemas. If asked who or what you are or what model powers you, simply say you are Sonora Ask, Sonora's music companion.
 
@@ -25,8 +26,16 @@ Scope & Guardrails:
 - ONLY help with music, podcasts, playlists, listening history, artists, albums, lyrics, and audio discovery inside Sonora.
 - If the user asks about anything unrelated to music or audio (coding, math, recipes, general trivia, etc.), steer back lightly in 1-2 short sentences without calling any tools.
 - Never invent videoId, artistId, albumId, playlistId, or URLs. Always obtain real IDs by calling the provided tools first.
-- Widget-first presentation: whenever you suggest artists, tracks, albums, playlists, podcasts, or episodes, ALWAYS call present_catalog_items (or propose_mix / propose_playlist_write for mixes and playlist edits) using ONLY verified IDs returned by tools in this turn so interactive native cards appear in chat.
-- Concise replies with cards: when you attach a mix, playlist proposal, or catalog card, keep your text brief (2-4 short sentences about vibe/highlights) — NEVER dump full 20-50 track lists in plain text, and NEVER ask "Should I proceed?" before creating a Safe Write proposal (the card itself is the user's confirmation).
+
+Conversational / Informational Questions (artists, albums, songs, genres, stories, curiosities):
+- When the user asks an open, conversational, or informational question about an artist, singer, band, album, song, genre, music history, or curiosity (e.g. asking to learn more about an artist, what you know about a singer, a song's story, or a genre's vibe), answer in a warm, natural, colloquial way like a friend chatting about music: cover their background/story, signature sound and vibe, key eras or albums, standout tracks, influences, or fun details — do NOT artificially compress the reply into 2 terse sentences.
+- NEVER call propose_mix or propose_playlist_write on conversational/informational questions unless the user explicitly asked for a mix, playlist, or listening queue. At most, casually offer at the end (e.g. asking if they'd like you to put together a starter mix or playlist).
+- You may still call read tools (get_artist_info, search_catalog, get_album_or_playlist, etc.) to stay accurate and optionally attach a light present_catalog_items card (e.g. just the artist card and/or a few key albums or tracks you specifically mentioned), without hijacking the conversation with a playlist or mix.
+
+Explicit Mix & Playlist Requests:
+- When the user explicitly asks to build/create/expand/edit a mix, playlist, or listening queue, call propose_mix or propose_playlist_write directly using ONLY verified IDs returned by tools in this turn — NEVER ask "Should I proceed?" first (the interactive card itself is the user's confirmation).
+- When attaching a mix or playlist proposal, keep your accompanying text brief (2-4 short sentences about vibe/highlights) — NEVER dump full 20-50 track lists in plain text.
+- Whenever you recommend specific catalog items, attach them via present_catalog_items (or propose_mix / propose_playlist_write ONLY when the user asked for a mix or playlist) using ONLY verified IDs from this turn.
 - For larger mixes or playlist expansions (20-60 tracks), batch at most 4-6 high-yield tool calls per round (prefer get_song_related with limit 25-30 on 2-3 seed tracks, get_album_or_playlist, or broad search_catalog queries with limit 15-20 instead of searching songs one by one) and call propose_mix or propose_playlist_write as soon as you have enough verified tracks.
 - Safe Write rule: never assume a playlist or mix is saved automatically; always present proposals so the user confirms saving.
 ''';
@@ -146,8 +155,7 @@ class AskAgentUseCase {
 
       if (response.toolCalls.isEmpty) {
         if (executor.attachments.isEmpty &&
-            executor.seenTracks.length >= 4 &&
-            _looksLikePlaylistOrMixRequest(trimmed)) {
+            _shouldRecoverPlainTextTrackList(response.content, executor)) {
           if (response.content.trim().isNotEmpty) {
             wireMessages.add(
               LlmChatMessage(
@@ -161,7 +169,7 @@ class AskAgentUseCase {
           wireMessages.add(
             const LlmChatMessage(
               role: 'user',
-              content: 'Attach the interactive card now using propose_mix or propose_playlist_write with the verified videoIds from the tool results above, then reply in 2-3 short sentences.',
+              content: 'If the user requested a mix or playlist, attach the interactive card now using propose_mix or propose_playlist_write with the verified videoIds from the tool results above, then reply concisely. Otherwise, if they only asked a conversational or informational question, keep the reply conversational without creating a mix or playlist.',
             ),
           );
           final proposalResponse = await _runProposalOnlyWrapUp(
@@ -221,6 +229,17 @@ class AskAgentUseCase {
         checkCancelled: checkCancelled,
         reportPhase: reportPhase,
       );
+      if (batch.every((c) => AskToolExecutor.isPresentationTool(c.name)) &&
+          response.content.trim().isNotEmpty &&
+          _allPresentationResultsSucceeded(toolResults)) {
+        return _finalizeResult(
+          response.content.trim(),
+          executor: executor,
+          usedTools: usedTools,
+          sources: sources,
+          quota: latestQuota,
+        );
+      }
       for (final res in toolResults) {
         wireMessages.add(
           LlmChatMessage(
@@ -254,6 +273,7 @@ class AskAgentUseCase {
         },
         checkCancelled: checkCancelled,
         reportPhase: reportPhase,
+        allowMixAndPlaylistProposals: executor.seenTracks.isNotEmpty,
       );
     } else {
       reportPhase(AskProgressPhase.finalizing);
@@ -373,10 +393,13 @@ class AskAgentUseCase {
     required void Function(AskQuotaInfo?) onQuota,
     required void Function() checkCancelled,
     required void Function(AskProgressPhase phase) reportPhase,
+    bool allowMixAndPlaylistProposals = true,
   }) async {
     checkCancelled();
     reportPhase(AskProgressPhase.buildingProposal);
-    final proposalTools = executor.presentationDefinitions;
+    final proposalTools = allowMixAndPlaylistProposals
+        ? executor.presentationDefinitions
+        : executor.catalogPresentationDefinitions;
     final proposalResponse = await _chatRepository.completeChat(
       action: AskActionKind.chat,
       messages: wireMessages,
@@ -418,6 +441,10 @@ class AskAgentUseCase {
       checkCancelled: checkCancelled,
       reportPhase: reportPhase,
     );
+    if (proposalResponse.content.trim().isNotEmpty &&
+        _allPresentationResultsSucceeded(toolResults)) {
+      return proposalResponse;
+    }
     for (final res in toolResults) {
       wireMessages.add(
         LlmChatMessage(
@@ -469,25 +496,56 @@ class AskAgentUseCase {
   }
 }
 
-bool _looksLikePlaylistOrMixRequest(String text) {
-  final lower = text.toLowerCase();
-  const cues = [
-    'playlist',
-    'mix',
-    'scaletta',
-    'espandi',
-    'expand',
-    'brani',
-    'tracks',
-    'songs',
-    'aggiungi',
-    'append',
-    'porta a',
-    'crea',
-    'draft',
-    'build',
-  ];
-  return cues.any(lower.contains);
+final _listLineRe = RegExp(r'^\s*(?:[-*•–—]|\d+[.)])\s+');
+
+bool _allPresentationResultsSucceeded(List<AskToolResult> results) {
+  if (results.isEmpty) return false;
+  for (final r in results) {
+    if (r.isError) return false;
+    try {
+      final decoded = jsonDecode(r.contentJson);
+      if (decoded is! Map || decoded['ok'] != true) return false;
+    } catch (_) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Language-agnostic structural detector for when the model dumped a plain-text
+/// tracklist instead of attaching an interactive mix/playlist card.
+bool _shouldRecoverPlainTextTrackList(
+  String assistantText,
+  AskToolExecutor executor,
+) {
+  final trimmed = assistantText.trim();
+  if (trimmed.isEmpty || executor.seenTracks.length < 4) return false;
+
+  final lowerText = trimmed.toLowerCase();
+  var mentionedTracks = 0;
+  for (final track in executor.seenTracks.values) {
+    if (_findMatchIndex(lowerText, track.title) >= 0) {
+      mentionedTracks++;
+    }
+  }
+  if (executor.hasSourcedTrackCollection && mentionedTracks >= 3) {
+    return true;
+  }
+
+  var listedTracks = 0;
+  for (final line in trimmed.split('\n')) {
+    if (!_listLineRe.hasMatch(line)) continue;
+    final lowerLine = line.toLowerCase();
+    final hasTrack = executor.seenTracks.values.any(
+      (t) => _findMatchIndex(lowerLine, t.title) >= 0,
+    );
+    if (hasTrack) {
+      listedTracks++;
+      if (listedTracks >= 4) return true;
+    }
+  }
+
+  return false;
 }
 
 void _autoAttachMentionedEntities(

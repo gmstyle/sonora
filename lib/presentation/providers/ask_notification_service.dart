@@ -82,10 +82,13 @@ class FlutterAskNotificationService implements AskNotificationService {
 
   @override
   Future<void> showDrop(AskProactiveDrop drop) async {
+    final title = sanitizePulseDropText(drop.title);
+    final body = sanitizePulseDropText(drop.body);
+    if (title.isEmpty || body.isEmpty) return;
     await flutterLocalNotificationsPlugin.show(
       id: kAskDropNotificationId,
-      title: drop.title,
-      body: drop.body,
+      title: title,
+      body: body,
       notificationDetails: _notificationDetails,
       payload: '$kAskDropPayloadPrefix${drop.id}',
     );
@@ -98,6 +101,10 @@ class FlutterAskNotificationService implements AskNotificationService {
     int quietEndHour = 9,
     DateTime? now,
   }) async {
+    final title = sanitizePulseDropText(drop.title);
+    final body = sanitizePulseDropText(drop.body);
+    if (title.isEmpty || body.isEmpty) return;
+
     final delivery = computeDropDeliveryTime(
       now ?? DateTime.now(),
       quietStartHour: quietStartHour,
@@ -115,8 +122,8 @@ class FlutterAskNotificationService implements AskNotificationService {
     _ensureTimeZonesInitialized();
     await flutterLocalNotificationsPlugin.zonedSchedule(
       id: kAskDropNotificationId,
-      title: drop.title,
-      body: drop.body,
+      title: title,
+      body: body,
       scheduledDate: tz.TZDateTime.from(delivery.toUtc(), tz.UTC),
       notificationDetails: _notificationDetails,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

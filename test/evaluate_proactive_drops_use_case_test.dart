@@ -657,4 +657,85 @@ void main() {
     );
     expect(storage.activeDrops, isEmpty);
   });
+
+  group('sanitizePulseDropText', () {
+    test('strips stray leading colons, separators, and outer wrappers while preserving valid colons across scripts', () {
+      expect(
+        sanitizePulseDropText(':Nuovo singolo di M83'),
+        'Nuovo singolo di M83',
+      );
+      expect(
+        sanitizePulseDropText(': Nuovo singolo di M83'),
+        'Nuovo singolo di M83',
+      );
+      expect(sanitizePulseDropText('::Titolo'), 'Titolo');
+      expect(sanitizePulseDropText('：Titolo'), 'Titolo');
+      expect(sanitizePulseDropText('**:Titolo**'), 'Titolo');
+      expect(sanitizePulseDropText('" :Titolo "'), 'Titolo');
+      expect(sanitizePulseDropText('「:タイトル」'), 'タイトル');
+      expect(sanitizePulseDropText('- Nuovo album'), 'Nuovo album');
+      expect(sanitizePulseDropText('M83: Nuovo album'), 'M83: Nuovo album');
+      expect(
+        sanitizePulseDropText("🎵 L'estate di Craig David"),
+        "🎵 L'estate di Craig David",
+      );
+      expect(
+        sanitizePulseDropText(':bella_rinascita con ritmo'),
+        'Bella rinascita con ritmo',
+      );
+      expect(
+        sanitizePulseDropText(':bella_musica per te'),
+        'Bella musica per te',
+      );
+      expect(sanitizePulseDropText(':focus'), 'Focus');
+      expect(sanitizePulseDropText(':'), isEmpty);
+      expect(sanitizePulseDropText(':::'), isEmpty);
+
+      final pulse = AskEditorialPulse.tryFromJson({
+        'id': 'editorial:2026-W50:2026-12-10:it',
+        'theme': ':bella_rinascita',
+        'hook': 'riparti_con_rhythm',
+        'moodKeywords': ['nuovo_inizio', ':energia_pulita'],
+        'promptAngle': 'ascolta_il_tuo_canto_interiore',
+      });
+      expect(pulse, isNotNull);
+      expect(pulse!.theme, 'Bella rinascita');
+      expect(pulse.hook, 'riparti con rhythm');
+      expect(pulse.moodKeywords, ['nuovo inizio', 'Energia pulita']);
+      expect(pulse.promptAngle, 'ascolta il tuo canto interiore');
+    });
+
+    test('EvaluateProactiveDropsUseCase cleans leading colons and rejects punctuation-only titles', () async {
+      final lib = _FakeLibraryRepo()..history = [hist('v1', 'M83', 6)];
+      final storage = _FakeAskStorageRepo();
+      final chat = _FakeChatRepo(
+        replyContent: '{"title":":Nuovo giro con M83","body":": Hai ascoltato M83 tantissimo!","starterPrompt":": Fammi un mix M83"}',
+      );
+      final drop = await EvaluateProactiveDropsUseCase(
+        lib,
+        storage,
+        chat,
+        now: () => now,
+      ).execute(locale: 'it');
+
+      expect(drop, isNotNull);
+      expect(drop!.title, 'Nuovo giro con M83');
+      expect(drop.body, 'Hai ascoltato M83 tantissimo!');
+      expect(drop.starterPrompt, 'Fammi un mix M83');
+
+      final garbageStorage = _FakeAskStorageRepo();
+      final garbageChat = _FakeChatRepo(
+        replyContent: '{"title":":::","body":"Valid body","starterPrompt":"Valid prompt"}',
+      );
+      final rejected = await EvaluateProactiveDropsUseCase(
+        lib,
+        garbageStorage,
+        garbageChat,
+        now: () => now,
+      ).execute(locale: 'it');
+
+      expect(rejected, isNull);
+      expect(garbageStorage.activeDrops, isEmpty);
+    });
+  });
 }

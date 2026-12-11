@@ -29,9 +29,21 @@ const EDITORIAL_TTL_SECONDS = 604_800;
 export const PULSE_DROP_JSON_SCHEMA = {
   type: "object",
   properties: {
-    title: { type: "string" },
-    body: { type: "string" },
-    starterPrompt: { type: "string" },
+    title: {
+      type: "string",
+      description:
+        "Short catchy notification title (max 55 chars), plain text with no leading colons, quotes, or markdown.",
+    },
+    body: {
+      type: "string",
+      description:
+        "Warm casual body text (max 140 chars), plain text with no leading colons, quotes, or markdown.",
+    },
+    starterPrompt: {
+      type: "string",
+      description:
+        "Natural first-person prompt for Sonora Ask (max 120 chars), plain text with no leading colons or quotes.",
+    },
   },
   required: ["title", "body", "starterPrompt"],
   additionalProperties: false,
@@ -143,18 +155,23 @@ export async function readPulseConfig(
           typeof rec.theme === "string" &&
           typeof rec.hook === "string"
         ) {
-          editorialPulse = {
-            id: rec.id,
-            theme: rec.theme,
-            hook: rec.hook,
-            moodKeywords: Array.isArray(rec.moodKeywords)
-              ? rec.moodKeywords.filter((v): v is string => typeof v === "string")
-              : [],
-            promptAngle:
-              typeof rec.promptAngle === "string" ? rec.promptAngle : "",
-            generatedAt:
-              typeof rec.generatedAt === "string" ? rec.generatedAt : "",
-          };
+          const theme = sanitizeDropText(rec.theme);
+          const hook = sanitizeDropText(rec.hook);
+          if (theme && hook) {
+            editorialPulse = {
+              id: rec.id,
+              theme,
+              hook,
+              moodKeywords: Array.isArray(rec.moodKeywords)
+                ? rec.moodKeywords
+                    .map((v) => sanitizeDropText(v))
+                    .filter((v) => v.length > 0)
+                : [],
+              promptAngle: sanitizeDropText(rec.promptAngle),
+              generatedAt:
+                typeof rec.generatedAt === "string" ? rec.generatedAt : "",
+            };
+          }
         }
       }
     } catch {
@@ -234,6 +251,58 @@ function extractWorkersAiJsonObject(result: unknown): Record<string, unknown> | 
   return null;
 }
 
+export function sanitizeDropText(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  let text = raw.replace(/[\r\n]+/g, " ").trim();
+  if (!text) return "";
+
+  const leadingSepRe = /^[:：\-–—•·|]+\s*/;
+  let strippedLeadingSep = false;
+
+  while (text.length > 0) {
+    const before = text;
+
+    if (text.length >= 4 && text.startsWith("**") && text.endsWith("**")) {
+      text = text.slice(2, -2).trim();
+    } else if (
+      text.length >= 4 &&
+      text.startsWith("__") &&
+      text.endsWith("__")
+    ) {
+      text = text.slice(2, -2).trim();
+    } else if (
+      text.length >= 2 &&
+      ((text.startsWith('"') && text.endsWith('"')) ||
+        (text.startsWith("'") && text.endsWith("'")) ||
+        (text.startsWith("`") && text.endsWith("`")) ||
+        (text.startsWith("“") && text.endsWith("”")) ||
+        (text.startsWith("«") && text.endsWith("»")) ||
+        (text.startsWith("「") && text.endsWith("」")) ||
+        (text.startsWith("『") && text.endsWith("』")))
+    ) {
+      text = text.slice(1, -1).trim();
+    }
+
+    if (leadingSepRe.test(text)) {
+      strippedLeadingSep = true;
+      text = text.replace(leadingSepRe, "").trim();
+    }
+
+    if (text === before) break;
+  }
+
+  text = text
+    .replace(/(?<=\p{Ll})_+(?=\p{Ll})/gu, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  if (strippedLeadingSep && /^\p{Ll}/u.test(text)) {
+    text = text[0].toUpperCase() + text.slice(1);
+  }
+
+  return text;
+}
+
 export async function runWorkersAiPulseDrop(
   env: PulseEnv,
   locale: string,
@@ -260,10 +329,6 @@ export async function runWorkersAiPulseDrop(
         messages,
         max_tokens: 220,
         temperature: 0.6,
-        response_format: {
-          type: "json_schema",
-          json_schema: PULSE_DROP_JSON_SCHEMA,
-        },
       } as AiTextGenerationInput,
       gatewayId
         ? {
@@ -277,10 +342,9 @@ export async function runWorkersAiPulseDrop(
 
     const parsed = extractWorkersAiJsonObject(result);
     if (!parsed) return null;
-    const title = typeof parsed.title === "string" ? parsed.title.trim() : "";
-    const body = typeof parsed.body === "string" ? parsed.body.trim() : "";
-    const starterPrompt =
-      typeof parsed.starterPrompt === "string" ? parsed.starterPrompt.trim() : "";
+    const title = sanitizeDropText(parsed.title);
+    const body = sanitizeDropText(parsed.body);
+    const starterPrompt = sanitizeDropText(parsed.starterPrompt);
     if (!title || !body || !starterPrompt) return null;
 
     return JSON.stringify({
@@ -320,7 +384,7 @@ export async function refreshEditorialPulses(
 
   for (const locale of ["en", "it"] as const) {
     try {
-      const system = `You curate a tiny musical mood spark for Sonora Ask in language "${locale}". Reply ONLY with JSON matching the schema. Informal tone ('tu' in Italian). Never mention AI or models.`;
+      const system = `You curate a tiny musical mood spark for Sonora Ask in language "${locale}". Reply with ONLY a single JSON object: {"theme":"string (short natural title with spaces)","hook":"string (short casual hook sentence)","moodKeywords":["string (2-4 natural mood words)"],"promptAngle":"string (short conversational angle)"}. Informal second-person tone appropriate to the language (e.g. 'tu' in Italian). Write natural human prose with spaces — NEVER use leading colons (":"), snake_case, underscores, quotes, or markdown. Never mention AI or models.`;
       const user = JSON.stringify({
         locale,
         weekday,
@@ -340,10 +404,6 @@ export async function refreshEditorialPulses(
           ],
           max_tokens: 180,
           temperature: 0.7,
-          response_format: {
-            type: "json_schema",
-            json_schema: EDITORIAL_PULSE_JSON_SCHEMA,
-          },
         } as AiTextGenerationInput,
         gatewayId
           ? {
@@ -357,13 +417,13 @@ export async function refreshEditorialPulses(
 
       const parsed = extractWorkersAiJsonObject(result);
       if (!parsed) continue;
-      const theme = typeof parsed.theme === "string" ? parsed.theme.trim() : "";
-      const hook = typeof parsed.hook === "string" ? parsed.hook.trim() : "";
-      const promptAngle =
-        typeof parsed.promptAngle === "string" ? parsed.promptAngle.trim() : "";
+      const theme = sanitizeDropText(parsed.theme);
+      const hook = sanitizeDropText(parsed.hook);
+      const promptAngle = sanitizeDropText(parsed.promptAngle);
       const moodKeywords = Array.isArray(parsed.moodKeywords)
         ? parsed.moodKeywords
-            .filter((k): k is string => typeof k === "string" && k.trim().length > 0)
+            .map((k) => sanitizeDropText(k))
+            .filter((k) => k.length > 0)
             .slice(0, 4)
         : [];
       if (!theme || !hook) continue;

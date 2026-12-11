@@ -176,12 +176,17 @@ class AskStorageRepositoryImpl implements AskStorageRepository {
   }
 
   static AskProactiveDrop _mapDrop(AskProactiveDropRow row) {
+    final cleanTitle = sanitizePulseDropText(row.title);
+    final cleanBody = sanitizePulseDropText(row.body);
+    final cleanPrompt = sanitizePulseDropText(row.starterPrompt);
     return AskProactiveDrop(
       id: row.id,
       kind: row.kind,
-      title: row.title,
-      body: row.body,
-      starterPrompt: row.starterPrompt,
+      title: cleanTitle.isNotEmpty ? cleanTitle : row.title.trim(),
+      body: cleanBody.isNotEmpty ? cleanBody : row.body.trim(),
+      starterPrompt: cleanPrompt.isNotEmpty
+          ? cleanPrompt
+          : row.starterPrompt.trim(),
       seedId: row.seedId,
       createdAt: row.createdAt,
       readAt: row.readAt,

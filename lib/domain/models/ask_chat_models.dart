@@ -798,6 +798,59 @@ class AskConversationSummary {
   final String? preview;
 }
 
+/// Cleans LLM-generated Pulse Drop text fields using purely structural,
+/// language-agnostic rules: unwrapping outer quotes/markdown emphasis,
+/// stripping stray leading colons/separators, and normalizing lowercase
+/// `snake_case` artifacts while preserving internal colons (e.g. `M83: Echoes`).
+String sanitizePulseDropText(String raw) {
+  var text = raw.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+  if (text.isEmpty) return '';
+
+  final leadingSepRe = RegExp(r'^[:：\-–—•·|]+\s*');
+  var strippedLeadingSep = false;
+
+  while (text.isNotEmpty) {
+    final before = text;
+
+    if (text.length >= 4 && text.startsWith('**') && text.endsWith('**')) {
+      text = text.substring(2, text.length - 2).trim();
+    } else if (text.length >= 4 &&
+        text.startsWith('__') &&
+        text.endsWith('__')) {
+      text = text.substring(2, text.length - 2).trim();
+    } else if (text.length >= 2 &&
+        ((text.startsWith('"') && text.endsWith('"')) ||
+            (text.startsWith("'") && text.endsWith("'")) ||
+            (text.startsWith('`') && text.endsWith('`')) ||
+            (text.startsWith('“') && text.endsWith('”')) ||
+            (text.startsWith('«') && text.endsWith('»')) ||
+            (text.startsWith('「') && text.endsWith('」')) ||
+            (text.startsWith('『') && text.endsWith('』')))) {
+      text = text.substring(1, text.length - 1).trim();
+    }
+
+    if (leadingSepRe.hasMatch(text)) {
+      strippedLeadingSep = true;
+      text = text.replaceFirst(leadingSepRe, '').trim();
+    }
+
+    if (text == before) break;
+  }
+
+  text = text
+      .replaceAll(RegExp(r'(?<=\p{Ll})_+(?=\p{Ll})', unicode: true), ' ')
+      .replaceAll(RegExp(r'\s{2,}'), ' ')
+      .trim();
+
+  if (strippedLeadingSep &&
+      text.isNotEmpty &&
+      RegExp(r'^\p{Ll}', unicode: true).hasMatch(text)) {
+    text = text[0].toUpperCase() + text.substring(1);
+  }
+
+  return text;
+}
+
 class AskProactiveDrop {
   const AskProactiveDrop({
     required this.id,
@@ -844,14 +897,14 @@ class AskEditorialPulse {
   static AskEditorialPulse? tryFromJson(dynamic raw) {
     if (raw is! Map) return null;
     final id = raw['id']?.toString().trim() ?? '';
-    final theme = raw['theme']?.toString().trim() ?? '';
-    final hook = raw['hook']?.toString().trim() ?? '';
+    final theme = sanitizePulseDropText(raw['theme']?.toString() ?? '');
+    final hook = sanitizePulseDropText(raw['hook']?.toString() ?? '');
     if (id.isEmpty || theme.isEmpty || hook.isEmpty) return null;
     final keywords = <String>[];
     final rawKeywords = raw['moodKeywords'];
     if (rawKeywords is List) {
       for (final item in rawKeywords) {
-        final s = item?.toString().trim() ?? '';
+        final s = sanitizePulseDropText(item?.toString() ?? '');
         if (s.isNotEmpty) keywords.add(s);
       }
     }
@@ -860,7 +913,7 @@ class AskEditorialPulse {
       theme: theme,
       hook: hook,
       moodKeywords: keywords,
-      promptAngle: raw['promptAngle']?.toString().trim() ?? '',
+      promptAngle: sanitizePulseDropText(raw['promptAngle']?.toString() ?? ''),
       generatedAt: DateTime.tryParse(raw['generatedAt']?.toString() ?? ''),
     );
   }

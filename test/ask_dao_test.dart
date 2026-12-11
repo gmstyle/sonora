@@ -197,6 +197,29 @@ void main() {
     });
 
     test(
+      'sanitizes persisted Pulse Drops with leading colons on read',
+      () async {
+        await repo.upsertDrop(
+          AskProactiveDrop(
+            id: 'drop_colon',
+            kind: 'heavy_rotation',
+            title: ':Settimana Craig David',
+            body: ': Ascolta i suoi classici',
+            starterPrompt: ': Parlami di Craig David',
+            seedId: 'heavy:craig_david',
+            createdAt: DateTime(2026, 11, 21),
+          ),
+        );
+
+        final active = await repo.getActiveDrops();
+        expect(active, hasLength(1));
+        expect(active.single.title, 'Settimana Craig David');
+        expect(active.single.body, 'Ascolta i suoi classici');
+        expect(active.single.starterPrompt, 'Parlami di Craig David');
+      },
+    );
+
+    test(
       'migrates existing schema v26 database to v27 creating Ask tables',
       () async {
         final upgraded = AppDatabase(

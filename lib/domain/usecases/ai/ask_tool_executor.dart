@@ -61,6 +61,12 @@ class AskToolExecutor {
   final Map<String, AskPodcastRef> seenPodcasts = {};
   final Map<String, AskEpisodeRef> seenEpisodes = {};
   final List<AskAttachment> attachments = [];
+  bool _hasSourcedTrackCollection = false;
+
+  /// True when the model explicitly invoked a track-collection sourcing tool
+  /// (`search_catalog(songs)`, `get_song_related`, `get_local_playlist_tracks`,
+  /// or `get_album_or_playlist`) rather than only reading an artist overview.
+  bool get hasSourcedTrackCollection => _hasSourcedTrackCollection;
 
   bool get hasSeenCatalogEntities =>
       seenTracks.isNotEmpty ||
@@ -82,6 +88,10 @@ class AskToolExecutor {
 
   List<LlmToolDefinition> get presentationDefinitions => definitions
       .where((d) => _presentationToolNames.contains(d.name))
+      .toList(growable: false);
+
+  List<LlmToolDefinition> get catalogPresentationDefinitions => definitions
+      .where((d) => d.name == 'present_catalog_items')
       .toList(growable: false);
 
   List<LlmToolDefinition> get definitions => const [
@@ -233,7 +243,7 @@ class AskToolExecutor {
     ),
     LlmToolDefinition(
       name: 'propose_mix',
-      description: 'Attach an interactive playable mix card to the reply using ONLY videoIds returned earlier in this turn.',
+      description: 'Attach an interactive playable mix card using ONLY verified videoIds from this turn. ONLY call when the user explicitly asks for a mix, playlist, or listening queue — never for conversational or informational questions about an artist, album, or song (offer to build one in text instead).',
       parameters: {
         'type': 'object',
         'properties': {
@@ -249,7 +259,7 @@ class AskToolExecutor {
     ),
     LlmToolDefinition(
       name: 'propose_playlist_write',
-      description: 'Create a confirmation proposal to create or edit a local playlist (never saves automatically; user must confirm).',
+      description: 'Create a confirmation proposal to create or edit a local playlist (never saves automatically; user must confirm). ONLY call when the user explicitly asks to create, expand, or modify a playlist — never for informational questions.',
       parameters: {
         'type': 'object',
         'properties': {
@@ -269,7 +279,7 @@ class AskToolExecutor {
     ),
     LlmToolDefinition(
       name: 'present_catalog_items',
-      description: 'Attach interactive native Sonora cards (artists, tracks, albums, playlists, podcasts, or episodes) using ONLY verified IDs returned earlier in this turn.',
+      description: 'Attach interactive native Sonora cards (artists, tracks, albums, playlists, podcasts, or episodes) using ONLY verified IDs from this turn. For conversational questions about an artist or album, use lightly (e.g. the artist card and/or key items mentioned) without building a mix.',
       parameters: {
         'type': 'object',
         'properties': {
@@ -658,6 +668,7 @@ class AskToolExecutor {
     );
 
     final entries = await _library.getPlaylistEntries(playlistId);
+    _hasSourcedTrackCollection = true;
     for (final e in entries) {
       _registerTrack(
         AskTrackRef(
@@ -840,6 +851,7 @@ class AskToolExecutor {
 
       case 'songs':
       default:
+        _hasSourcedTrackCollection = true;
         final songs = await _music.searchSongs(query, limit: limit);
         final out = <Map<String, dynamic>>[];
         for (final s in songs) {
@@ -908,8 +920,8 @@ class AskToolExecutor {
       if (artist.monthlyListeners != null)
         'monthlyListeners': artist.monthlyListeners,
       if (artist.description != null && artist.description!.isNotEmpty)
-        'description': artist.description!.length > 400
-            ? artist.description!.substring(0, 400)
+        'description': artist.description!.length > 1200
+            ? artist.description!.substring(0, 1200)
             : artist.description,
       'topSongs': topSongsOut,
       'topAlbums': [
@@ -926,6 +938,7 @@ class AskToolExecutor {
     final videoId = (args['videoId']?.toString() ?? '').trim();
     if (videoId.isEmpty) return {'error': 'missing_video_id'};
     final limit = ((args['limit'] as num?)?.toInt() ?? 15).clamp(1, 30);
+    _hasSourcedTrackCollection = true;
 
     final watch = await _music.getWatchPlaylist(videoId: videoId, radio: true);
     final out = <Map<String, dynamic>>[];
@@ -988,6 +1001,7 @@ class AskToolExecutor {
     final id = (args['id']?.toString() ?? '').trim();
     final kind = (args['kind']?.toString() ?? 'album').trim().toLowerCase();
     if (id.isEmpty) return {'error': 'missing_id'};
+    _hasSourcedTrackCollection = true;
 
     if (kind == 'album') {
       final album = await _music.getAlbum(id);

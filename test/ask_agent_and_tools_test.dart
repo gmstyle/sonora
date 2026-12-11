@@ -183,6 +183,33 @@ class _FakeMusicRepo extends Fake implements MusicRepository {
   }
 
   @override
+  Future<ArtistFull> getArtist(String artistId) async {
+    return ArtistFull(
+      artistId: artistId,
+      name: 'Maeta',
+      type: 'ARTIST',
+      description: 'American R&B singer-songwriter known for silky vocals.',
+      thumbnails: const [],
+      topSongs: [
+        for (var i = 1; i <= 5; i++)
+          SongDetailed(
+            type: 'SONG',
+            videoId: 'maeta_song_$i',
+            name: 'Maeta Track $i',
+            artists: [ArtistBasic(name: 'Maeta', artistId: artistId)],
+            duration: 200,
+            thumbnails: const [],
+          ),
+      ],
+      topAlbums: const [],
+      topSingles: const [],
+      featuredOn: const [],
+      similarArtists: const [],
+      topVideos: const [],
+    );
+  }
+
+  @override
   Future<List<ArtistDetailed>> searchArtists(
     String query, {
     int limit = 20,
@@ -1433,6 +1460,240 @@ void main() {
 
       expect(repoCalls, 1);
       expect(music.maxInFlight, 0);
+    });
+
+    test('conversational get_artist_info turns do not trigger mix/playlist recovery in any language', () async {
+      for (final (locale, prompt, reply) in [
+        (
+          'it',
+          'cosa sai dirmi sulla cantante Maeta?',
+          'Maeta è una voce R&B raffinata: prova Maeta Track 1 e Maeta Track 2. Se vuoi posso prepararti un mix!',
+        ),
+        (
+          'fr',
+          'dis-moi en plus sur la chanteuse Maeta',
+          'Maeta est une artiste R&B très douce, avec Maeta Track 1 et Maeta Track 2.',
+        ),
+        (
+          'es',
+          'cuéntame más sobre Maeta y sus canciones',
+          'Maeta destaca en el R&B contemporáneo con Maeta Track 1 y Maeta Track 2.',
+        ),
+      ]) {
+        final executor = AskToolExecutor(
+          libraryRepository: _FakeLibraryRepo(),
+          musicRepository: _FakeMusicRepo(),
+        );
+        var calls = 0;
+        final repo = _FakeChatRepo((round, messages, turnId) {
+          calls++;
+          if (round == 0) {
+            return const LlmChatResponse(
+              toolCalls: [
+                AskToolCall(
+                  id: 'a1',
+                  name: 'get_artist_info',
+                  arguments: {'artistId': 'UC_MAETA'},
+                ),
+              ],
+            );
+          }
+          return LlmChatResponse(content: reply);
+        });
+
+        final res = await AskAgentUseCase(repo)
+            .execute(userMessage: prompt, executor: executor, locale: locale);
+
+        expect(
+          calls,
+          2,
+          reason: 'Conversational turn ($locale) should not force recovery',
+        );
+        expect(executor.seenTracks.length, 5);
+        expect(executor.hasSourcedTrackCollection, isFalse);
+        expect(res.attachments.whereType<AskMixAttachment>(), isEmpty);
+        expect(res.attachments.whereType<AskPlaylistWriteProposal>(), isEmpty);
+        expect(res.assistantText, reply);
+      }
+    });
+
+    test('plain-text bulleted tracklist dump triggers language-agnostic recovery without IT/EN keywords', () async {
+      final executor = AskToolExecutor(
+        libraryRepository: _FakeLibraryRepo(),
+        musicRepository: _FakeMusicRepo(),
+      );
+      for (var i = 1; i <= 4; i++) {
+        executor.seenTracks['fr_$i'] = AskTrackRef(
+          videoId: 'fr_$i',
+          title: 'Chanson $i',
+          artist: 'Artiste',
+        );
+      }
+
+      final repo = _FakeChatRepo((round, messages, turnId) {
+        if (round == 0) {
+          return const LlmChatResponse(
+            content: 'Voici une sélection:\n1. Chanson 1\n2. Chanson 2\n3. Chanson 3\n4. Chanson 4',
+          );
+        }
+        if (round == 1) {
+          return const LlmChatResponse(
+            toolCalls: [
+              AskToolCall(
+                id: 'pm_fr',
+                name: 'propose_mix',
+                arguments: {
+                  'title': 'Sélection du soir',
+                  'videoIds': ['fr_1', 'fr_2', 'fr_3', 'fr_4'],
+                },
+              ),
+            ],
+          );
+        }
+        return const LlmChatResponse(content: 'Voilà ta sélection prête!');
+      });
+
+      final res = await AskAgentUseCase(repo).execute(
+        userMessage: 'propose-moi quelque chose de doux pour ce soir',
+        executor: executor,
+        locale: 'fr',
+      );
+
+      expect(res.attachments.whereType<AskMixAttachment>(), hasLength(1));
+      expect(res.assistantText, 'Voilà ta sélection prête!');
+    });
+
+    test('max-rounds wrap-up exposes only present_catalog_items when no tracks were fetched', () async {
+      final executor = AskToolExecutor(
+        libraryRepository: _FakeLibraryRepo(),
+        musicRepository: _FakeMusicRepo(),
+      );
+      final repo = _FakeChatRepo((round, messages, turnId) {
+        if (round < 6) {
+          return LlmChatResponse(
+            toolCalls: [
+              AskToolCall(
+                id: 'call_$round',
+                name: 'search_catalog',
+                arguments: {'query': 'Artist $round', 'type': 'artists'},
+              ),
+            ],
+          );
+        }
+        return const LlmChatResponse(
+          content: 'Voici tout ce que tu dois savoir sur cet artiste.',
+        );
+      });
+
+      final res = await AskAgentUseCase(repo).execute(
+        userMessage: 'parle-moi de cet artiste',
+        executor: executor,
+        locale: 'fr',
+      );
+
+      expect(res.assistantText, contains('artiste'));
+      expect(repo.seenToolCounts, hasLength(7));
+      expect(repo.seenToolCounts[6], 1);
+      expect(repo.seenToolChoices[6], 'auto');
+    });
+
+    test('preserves conversational prose emitted alongside successful presentation tool calls', () async {
+      final executor = AskToolExecutor(
+        libraryRepository: _FakeLibraryRepo(),
+        musicRepository: _FakeMusicRepo(),
+      );
+      var calls = 0;
+      final repo = _FakeChatRepo((round, messages, turnId) {
+        calls++;
+        if (round == 0) {
+          return const LlmChatResponse(
+            toolCalls: [
+              AskToolCall(
+                id: 'a1',
+                name: 'get_artist_info',
+                arguments: {'artistId': 'UC_MAETA'},
+              ),
+            ],
+          );
+        }
+        if (round == 1) {
+          return const LlmChatResponse(
+            content: 'Maeta è una cantante R&B americana dalla voce morbida e notturna. Se vuoi posso anche prepararti un mix!',
+            toolCalls: [
+              AskToolCall(
+                id: 'p1',
+                name: 'present_catalog_items',
+                arguments: {
+                  'artistIds': ['UC_MAETA'],
+                  'trackVideoIds': ['maeta_song_1', 'maeta_song_2'],
+                },
+              ),
+            ],
+          );
+        }
+        return const LlmChatResponse(
+          content: 'Ti ho messo qui artista e brani.',
+        );
+      });
+
+      final res = await AskAgentUseCase(repo).execute(
+        userMessage: 'cosa sai dirmi sulla cantante Maeta?',
+        executor: executor,
+        locale: 'it',
+      );
+
+      expect(calls, 2);
+      expect(res.assistantText, contains('voce morbida e notturna'));
+      expect(res.attachments.whereType<AskArtistsAttachment>(), hasLength(1));
+      expect(res.attachments.whereType<AskTracksAttachment>(), hasLength(1));
+    });
+
+    test('continues to follow-up round when presentation tool alongside prose returns ok=false', () async {
+      final executor = AskToolExecutor(
+        libraryRepository: _FakeLibraryRepo(),
+        musicRepository: _FakeMusicRepo(),
+      );
+      var calls = 0;
+      final repo = _FakeChatRepo((round, messages, turnId) {
+        calls++;
+        if (round == 0) {
+          return const LlmChatResponse(
+            content: 'Provo ad allegare un artista.',
+            toolCalls: [
+              AskToolCall(
+                id: 'p_bad',
+                name: 'present_catalog_items',
+                arguments: {
+                  'artistIds': ['UNVERIFIED_ID'],
+                },
+              ),
+            ],
+          );
+        }
+        return const LlmChatResponse(
+          content: 'Ecco comunque tutto quello che so su questo artista.',
+        );
+      });
+
+      final res = await AskAgentUseCase(repo).execute(
+        userMessage: 'parlami di un artista',
+        executor: executor,
+        locale: 'it',
+      );
+
+      expect(calls, 2);
+      expect(res.assistantText, contains('tutto quello che so'));
+    });
+
+    test('buildAskChatSystemInstruction instructs conversational replies without auto-building mixes', () {
+      final prompt = buildAskChatSystemInstruction('it');
+      expect(prompt, contains('Conversational / Informational Questions'));
+      expect(
+        prompt,
+        contains(
+          'NEVER call propose_mix or propose_playlist_write on conversational/informational questions',
+        ),
+      );
     });
   });
 }
