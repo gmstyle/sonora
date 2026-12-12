@@ -1606,7 +1606,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountGuest.
   ///
   /// In en, this message translates to:
-  /// **'Guest'**
+  /// **'Not signed in'**
   String get accountGuest;
 
   /// No description provided for @accountSignIn.
@@ -5999,6 +5999,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Profile & Settings'**
   String get profileAndSettings;
+
+  /// No description provided for @profileGuestLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get profileGuestLabel;
 
   /// No description provided for @accountGuestHint.
   ///

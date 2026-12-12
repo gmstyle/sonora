@@ -257,7 +257,7 @@ class _WideShellState extends ConsumerState<WideShell> {
     final signedIn = ref.watch(youtubeAccountProvider).signedIn;
     final label = signedIn
         ? resolveYoutubeAccountLabel(context, ref)
-        : l10n.accountGuest;
+        : l10n.profileGuestLabel;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),

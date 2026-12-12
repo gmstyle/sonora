@@ -948,7 +948,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get accountSignedIn => 'Accesso effettuato';
 
   @override
-  String get accountGuest => 'Ospite';
+  String get accountGuest => 'Non autenticato';
 
   @override
   String get accountSignIn => 'Accedi con YouTube';
@@ -3453,6 +3453,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get profileAndSettings => 'Profilo e impostazioni';
+
+  @override
+  String get profileGuestLabel => 'Ospite';
 
   @override
   String get accountGuestHint =>
