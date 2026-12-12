@@ -55,15 +55,18 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 
 ### 📚 Library & offline
 
-- Local library for likes, playlists, subscribed podcasts and saved episodes
+- Unified **Library** hub on phone, tablet, and desktop combining **Local**, **YT Music**, and **Downloads** behind a single source switcher (with quick-source sub-items in the wide sidebar)
+- Local library with all categories at one level: favorites, artists, playlists, albums, subscribed podcasts, history, and smart mixes
+- Listening history with selective single/batch removal and Undo, temporal grouping, pagination, time-range clear, and full-history search
 - YouTube and Spotify playlist import, with manual re-sync for linked playlists
-- Smart mixes from listening history, plus typed history
-- Downloads and explicit offline mode, with a connectivity banner when the network drops
+- Dedicated top-level **Stats** screen with listening time, top artists/songs/podcasts/episodes, hourly/weekly charts, and Sonora Wrapped
+- Offline downloads and explicit offline mode, with a connectivity banner when the network drops
 
 ### 🔐 YouTube account & YT Music library
 
-- **Optional sign-in**: use Sonora anonymously out of the box, or sign in with your YouTube Music account for personalized Home shelves, Quick Picks, and age-gated tracks
-- **YouTube Music library & remote sync**: browse your YouTube Music playlists, liked songs, albums, followed artists, and podcasts in the dedicated **YT Music** tab (with category filters, sorting, and Android TV support), create/rename/delete playlists, and sync likes, subscriptions, library saves, and playlist track edits directly from detail screens, context menus, and the player
+- **Optional sign-in**: use Sonora anonymously out of the box, or sign in with your YouTube Music account for personalized Home shelves, Quick Picks, and age-gated tracks (sessions are stored encrypted on-device)
+- **YouTube Music library & remote sync**: browse your YouTube Music playlists, liked songs, albums, followed artists, and podcasts inside the unified **Library** hub on phone, tablet, and desktop (or in the dedicated **YT Music** sidebar tab on Android TV), create/rename/delete playlists, and sync likes, subscriptions, library saves, and playlist track edits directly from detail screens, context menus, and the player
+- **Unified Profile & Settings**: access account details, sign-in, device linking, and Settings from the single profile avatar across phone, tablet, and desktop
 - **Android**: sign in directly inside the app via WebView
 - **Linux**: sign in directly in a native YouTube window (WebKitGTK), or link the account from a signed-in Android phone with a QR code
 - **Android TV**: link your account from a signed-in Android phone over local Wi-Fi by scanning an encrypted QR code (verified with a 6-digit confirmation code)
@@ -77,7 +80,7 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 
 ### ✨ Sonora Ask
 
-- Dedicated Ask Hub on phone, tablet, and desktop (hidden on Android TV) with parametric mix/playlist builders, contextual follow-up chips, live progress, Stop/Retry, and Markdown chat
+- Top-level Ask Hub across phone, tablet, and desktop (hidden on Android TV) with parametric mix/playlist builders, contextual follow-up chips, live progress, Stop/Retry, and Markdown chat
 - Interactive native catalog cards (tracks, artists, albums, playlists, podcasts, episodes) that keep full navigation and context menus right inside the chat
 - Taste-aware discovery and privacy controls across your library and YouTube Music, plus contextual shortcuts from Search, songs, artists, and local playlists
 - Safe Write confirmation cards: review or trim individual tracks from any generated mix or playlist proposal before saving it to your library

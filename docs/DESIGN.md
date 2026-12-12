@@ -105,9 +105,9 @@ Plus Jakarta Sans via `google_fonts`, on every text role.
 
 ## Chrome
 
-- **Wide:** sidebar 72px collapsed / 240px expanded. No now-playing block in the sidebar. Account avatar sits directly above Settings at the bottom of the sidebar. Mini player is an 80px edge-to-edge shelf under sidebar and content. Art sits on the left of that shelf.
-- **Tablet:** collapsed rail with Account avatar directly above Settings at the bottom (no Settings gear in the Home `AppBar`), same full-width 80px shelf.
-- **Mobile:** Account avatar sits to the left of the Settings gear in the Home `AppBar`. Mini player is a floating card above the bottom navigation. The card uses the media radius, a 95% surface with blur, and the brand gradient on the 2px seek strip. Navigation bar height is 64.
+- **Wide:** sidebar 72px collapsed / 240px expanded. No now-playing block in the sidebar. Five primary destinations (Home, Search, Library, Stats, Ask) with indented quick-source sub-items (`Local`, `YT Music`, `Downloads`) under Library when expanded, and one unified Profile & Settings footer entry at the bottom. Mini player is an 80px edge-to-edge shelf under sidebar and content. Art sits on the left of that shelf.
+- **Tablet:** collapsed rail with the same five primary destinations and a single unified Profile & Settings button at the bottom, same full-width 80px shelf.
+- **Mobile:** `MobileSharedTopBar` keeps strictly one right-hand action (the profile Avatar opening the unified Profile & Settings Hub for both signed-in and guest users — no separate Settings gear). Mini player is a floating card above the bottom navigation. The card uses the media radius, a 95% surface with blur, and the brand gradient on the 2px seek strip. Navigation bar height is 64.
 
 `reduceEffects` drops blur and heavy motion. Player artwork is `artworkStyle`: vinyl (record and tonearm), pulse (orbiting arc), bars (equalizer on the cover), or plain (the square cover). Episodes stay plain. Like stays Material `favorite`. Other chrome icons stay Lucide.
 
@@ -133,7 +133,7 @@ Shell family selection matches `AppShell`: compact when `shortestSide < 600` (`i
 
 ### Mobile
 
-`MobileShell` keeps the `NavigationBar` (64) as the dock (capped at 5 primary destinations: Home, Search, Library, YT Music, Downloads; Ask sits in a floating action button above the dock). The mini player is a separate card above it: 60 tall, inset `kCompactContentPadding`, with an 8 gap above the bar. Light fill is `surfaceContainerLowest` at 95%. Dark fill is `surfaceContainerLow` at 95% with `darkBorder`. Artwork is 44 at radius 12. Like and the gradient play control sit on the right. While the track is switching, that card keeps this row. The 80 shelf uses a three-zone skeleton: identity, transport, actions. The like stays in the identity zone, against the title. There is no master rail and no utility rail. The four families stay stacked and chip-driven.
+`MobileShell` keeps the `NavigationBar` (64) as the dock with the five unified primary destinations: Home, Search, Library, Stats, Ask (no floating Ask FAB; `NavigationBar` stays visible on Ask and hides only when the keyboard is open). The mini player is a separate card above it: 60 tall, inset `kCompactContentPadding`, with an 8 gap above the bar. Light fill is `surfaceContainerLowest` at 95%. Dark fill is `surfaceContainerLow` at 95% with `darkBorder`. Artwork is 44 at radius 12. Like and the gradient play control sit on the right. While the track is switching, that card keeps this row. The 80 shelf uses a three-zone skeleton: identity, transport, actions. The like stays in the identity zone, against the title. There is no master rail and no utility rail. The four families stay stacked and chip-driven.
 
 The shell measures the whole dock (bar, mini player, and dock banners) and reserves that height above the page area, so no list, entity screen, or docked input draws its last row under the chrome. Pages see no bottom chrome inset of their own and keep their usual 16–24 content padding.
 
@@ -190,9 +190,9 @@ Home mood chips sit in the `AppBar` bottom on compact, tablet, and wide, and sta
 
 ### Facet
 
-Left filter rail `kFacetFilterRailWidth` (200), a fluid center with padding 32, and at ≥1600 a right utility rail `kFacetUtilityRailWidth` (280) on Search and Downloads. Library stays two columns at every width: the tab rail and the content. Sort and the list/grid switch sit in a row above the list. The loading skeleton follows that switch: a tile list, or the same grid. Wide Search All uses one shelf grid with the facet column count. Do not wrap the page in `Center` plus a `maxWidth`, and do not put the wide page in a `Card`. Library matches stay on Search, above the catalog results. The Library page is browse-only.
+Left filter rail `kFacetFilterRailWidth` (200), a fluid center with padding 32, and at ≥1600 a right utility rail `kFacetUtilityRailWidth` (280) on Search and Downloads. Library unifies `Local`, `YT Music`, and `Downloads` via `LibrarySourceBar` (lazy `IndexedStack`) and keeps two columns on Local/YT Music with all 7 local categories on one flat list (no "More" overflow menu). Sort and the list/grid switch sit in a row above the list. The loading skeleton follows that switch: a tile list, or the same grid. Wide Search All uses one shelf grid with the facet column count. Do not wrap the page in `Center` plus a `maxWidth`, and do not put the wide page in a `Card`. Library matches stay on Search, above the catalog results. The Library page is browse-only.
 
-Screens: Search, Library, YT Music, Downloads.
+Screens: Search, Library (Local, YT Music, Downloads), Stats (adaptive single column on compact, 2-column grid on tablet, Bento dashboard on wide).
 
 ### Entity
 

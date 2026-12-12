@@ -182,8 +182,8 @@ lib/
     │   ├── play_podcast_use_case_provider.dart
     │   └── ... (DI wiring providers)
     ├── shared/
-    │   ├── layouts/                      # app_shell, mobile_shell, tablet_shell, wide_shell, shell_destinations
-    │   └── widgets/                      # shared cards (incl. PodcastCard), tiles, AskIcon, YtmLogoIcon, YtmDetailActionButton, ContextMenuSheet facade + context_menu/ (incl. ytm_context_actions, ytm_playlist_picker_sheet)
+    │   ├── layouts/                      # app_shell, mobile_shell, tablet_shell, wide_shell, shell_destinations (5-tab primaryShellDestinations + tvDestinations)
+    │   └── widgets/                      # shared cards (incl. PodcastCard), tiles, MobileSharedTopBar (1-action Avatar), YoutubeAccountSheet (unified Profile & Settings Hub), AskIcon, YtmLogoIcon, YtmDetailActionButton, ContextMenuSheet facade + context_menu/ (incl. ytm_context_actions, ytm_playlist_picker_sheet)
     └── features/
         ├── home/                         # HomeScreen + 3 layouts + HomeSectionRenderer (podcast/episode cards)
         ├── search/                       # SearchScreen: catalog results plus local library matches
@@ -214,13 +214,14 @@ lib/
         │   ├── layouts/                  # mobile / tablet / wide / fullscreen overlay
         │   └── widgets/                  # controls, queue_sheet, related_view, cast_dialog, equalizer_panel, …
 
-        ├── library/                      # LibraryScreen + layouts + Podcasts tab + PlaylistDetailView
-        │   ├── layouts/                  # library_mobile_layout.dart, library_split_layout.dart
-        │   └── widgets/                  # Tab views + podcasts_tab, stats_tab, sonora_wrapped_view
-        ├── downloads/                    # DownloadsScreen: active batches + completed groups (mobile accordion / tablet–wide split)
-        ├── ask/                          # AskScreen (/ask hub) + AskChatNotifier + Rich Cards + Guided Sheets + Follow-up Chips + Pulse Drops (hidden on TV)
-        ├── ytm_library/                  # YtmLibraryScreen (/ytmusic) + YtmLibraryFeedNotifier + split/mobile layouts + playlist create/rename dialog
-        ├── settings/                     # SettingsScreen + 3 layouts + local_sync_panel + youtube_login_webview + youtube_login_linux + device_link_*
+        ├── library/                      # Unified LibraryScreen (LibrarySource: local | ytMusic | downloads, lazy IndexedStack) + flat 7 local tabs + PlaylistDetailView
+        │   ├── layouts/                  # library_mobile_layout.dart, library_tablet_layout.dart, library_wide_layout.dart
+        │   └── widgets/                  # library_source_bar, library_split_layout, tab views (incl. podcasts_tab, history_tab with selective removal/range clear/pagination, sonora_wrapped_view)
+        ├── stats/                        # Top-level adaptive StatsScreen (/stats) + widgets/ (stats_summary_cards, stats_ranking_cards, stats_charts)
+        ├── downloads/                    # DownloadsScreen (embedded in LibraryScreen on non-TV; standalone on TV): active batches + completed groups
+        ├── ask/                          # AskScreen (/ask top-level tab on mobile/tablet/wide; hidden on TV) + AskChatNotifier + Rich Cards + Guided Sheets + Follow-up Chips + Pulse Drops
+        ├── ytm_library/                  # YtmLibraryScreen (embedded in LibraryScreen on non-TV; standalone on TV) + YtmLibraryFeedNotifier + split/mobile layouts + playlist create/rename dialog
+        ├── settings/                     # SettingsScreen (/settings branch opened from unified Profile Hub on non-TV; direct sidebar entry on TV) + 3 layouts + local_sync_panel + youtube_login_* + device_link_*
         └── tv/                           # Android TV 10-foot UI (TvShell, TvYoutubeAccountDialog, TvYtmLibraryScreen, dedicated TV screens & widgets)
 ```
 
@@ -255,7 +256,7 @@ Each command in `lib/cli/commands/` implements a single `execute(ArgResults)` me
 | `play` | `play_command.dart` | Play a completed local download (offline) or stream via mpv/ffplay/vlc; `--player url` prints the URI |
 | `download` | `download_command.dart` | Download song via `StreamDatasource` (`getManifest` + `downloadStreamToFile`, direct & SABR) |
 | `library` | `library_command.dart` | List/add/remove library items |
-| `history` | `history_command.dart` | View or clear listening history |
+| `history` | `history_command.dart` | View, remove items from (`--remove`), or clear listening history |
 
 ### 3.4 Output formatting
 
@@ -479,7 +480,7 @@ Sonora uses `just_audio` as its core audio engine (ExoPlayer on Android, libmpv 
   - Intercepts player requests for `http://127.0.0.1:<PORT>/stream?videoId=<videoId>&qa=<high|mid|low>` (legacy `q` still accepted as fallback for audio quality).
     - `qa` — streaming audio quality from `Settings.streamAudioQuality` (built by `QueueController.toMedia`).
     - Catalog music videos use the same audio-only proxy path.
-  - **Fast Disk Cache Serving**: Checks `MediaCacheService` first for every request. If the track is cached on disk (`sonora_media_cache`), serves byte chunks directly with full `Range: bytes=...` support (`206 Partial Content`) for instant seeking with zero network usage (audio webm/mp3). Muxed `{id}.mp4` and video-only `{id}.v.*` leftovers are ignored.
+  - **Fast Disk Cache Serving & Signed Proxy URLs**: `LocalAudioProxyServer` signs `/stream` URLs with a per-session HMAC-SHA256 key (`signStreamParams` + constant-time verification) so external processes cannot abuse the loopback/LAN proxy. It checks `MediaCacheService` first for every request (using async cache I/O and race-protected writes). If the track is cached on disk (`sonora_media_cache`), it serves byte chunks directly with full `Range: bytes=...` support (`206 Partial Content`) for instant seeking with zero network usage (audio webm/mp3). Muxed `{id}.mp4` and video-only `{id}.v.*` leftovers are ignored.
   - **Remote Proxying with Anti-429 Resilience**: If not cached, resolves the playback selection via `StreamDatasource.getStreamUrl(videoId, audioQuality:)` and `YoutubeRequestScheduler` (bounded concurrency, min spacing, post-429 cool-down).
   - **SABR/UMP Proxy Bridge (`SabrProxySession`)**: When `StreamDatasource.cachedSabrStream` returns a `SabrAudioStreamInfo`, `LocalAudioProxyServer._serveSabrStream` opens or reuses a `SabrProxySession` (up to 2 LRU sessions keyed by `videoId|qa` and checked on `tag` + `url`). `SabrProxySession` pumps `StreamDatasource.openSabrStream(...).chunks()` into a sparse temporary file and serves HTTP `200`/`206` byte-range responses (`Accept-Ranges: bytes`). Out-of-buffer seeks estimate the target timestamp from recorded segment timings or proportional offset and restart `SabrStream` at `initialPlayerTimeMs`. Completed full-file buffers are promoted into `MediaCacheService` (awaited by `dispose()` before temp cleanup). `StreamProtectionStatus = 3` / `403` invalidates the PO token session and active SABR sessions; `429` opens the shared rate-limit cool-down.
   - **Transparent Auto-Retry & URL Refresh**: On CDN `403` or `5xx`, the proxy invalidates the cached plan, resolves a fresh URL, and retries (up to 3) — seamlessly switching to `_serveSabrStream` if the refreshed manifest resolves to SABR. On CDN `429` it opens the shared cool-down and does **not** cascade into more Innertube manifest calls. Socket drops still refresh the URL when the cool-down is inactive.
@@ -495,7 +496,7 @@ Sonora uses `just_audio` as its core audio engine (ExoPlayer on Android, libmpv 
   - Shared enum `MediaQuality { high, mid, low }` for streaming audio (`Settings.streamAudioQuality`) and downloads (`Settings.downloadQuality`).
   - Playback picks audio-only in order: `manifest.audioOnly` (direct) → `manifest.sabrAudio` (SABR), tiered via `sortByBitrate()` (high = first, mid = median, low = last), falling back to the best `manifest.muxed` stream if both are empty.
   - **Downloads**: always audio-only using `downloadQuality`, even when the catalog item `isVideo` (that flag is stored as metadata only). Cast routes through `LocalAudioProxyServer.getCastStreamUrlForVideo` (rejecting raw `?sabr` URLs) so SABR tracks stream via the phone's LAN proxy.
-  - `StreamDatasource` caches playback plans by `videoId|audioQ` and exposes `clearUrlCache()` when stream audio quality changes.
+  - `StreamDatasource` maintains a bounded playback URL cache keyed by `videoId|audioQ` and exposes `clearUrlCache()` when stream audio quality changes. `LikeController` rolls back optimistic like state if a persistence or remote mutation fails.
 
 - **Dual-Path Playback Architecture:**
   - **Explicit User Downloads** (`StartDownloadUseCase`): Triggered by user action. Selects an audio stream via `StreamQualitySelector` using `downloadQuality` (never muxed/video). Files are saved permanently to disk (`/Sonora/` or `/Sonora/<collection>/`) and recorded in SQLite (`DownloadsTable`, including catalog `isVideo` metadata and optional `collectionId` / `collectionType` / `collectionName` / `collectionIndex` from bulk `batchId` — `collectionIndex` is the 0-based position in the source album/playlist/podcast list so completed groups keep source order). Re-downloads write to a `.part` staging file; the previous completed file and SQLite row are replaced only after the new file is fully written (`DownloadReplacement`). A failed replacement restores the previous completed row. `PlayVideoIdUseCase.resolveUrl` is the **single playback URL entry point** for all play paths (album, playlist, podcast, smart mix, radio, favorites, local playlists, Android Auto downloads browse, Play All download groups, play-next / add-to-queue, CLI `play`, skip/restore/recovery): order is completed library download → audio-only media-cache hit → live stream. Cast, library download acquisition, and `LocalAudioProxyServer` still resolve YouTube streams separately via `resolveStreamUrl` / `getStreamUrl`. Completed downloads are grouped in the UI via `downloadGroupsProvider` (persisted collection → inferred folder → Singles); default track order within a collection group uses `collectionIndex` ascending (legacy rows without an index fall back to `downloadedAt` desc).
@@ -761,20 +762,22 @@ Local playlist download in-bar uses [`DetailDownloadButton`](lib/presentation/sh
 
 Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell` and destination descriptors in [`shell_destinations.dart`](lib/presentation/shared/layouts/shell_destinations.dart).
 
-| Branch | Path | Screen | Sub-routes |
+| Branch | Path | Screen | Sub-routes / Notes |
 |---|---|---|---|
 | 0 | `/` | HomeScreen | `artist/:artistId` (+ `albums` / `singles` / `videos`), `album/:albumId`, `playlist/:playlistId`, `browse-section/:browseId`, `charts`, `moods` (+ `moods/playlists`), `new-releases`, `podcast/:browseId`, `episode/:videoId`, `user/:channelId` (+ `videos` / `playlists`), smart-mix detail |
-| 1 | `/search` | SearchScreen | `podcast/:browseId`, `episode/:videoId`, `user/:channelId` (+ nested videos/playlists), plus shared artist/album/playlist routes as needed (includes `SearchOpenAskButton` handoff to `/ask?prompt=...`) |
-| 2 | `/library` | LibraryScreen | — (tabs: favorites, artists, playlists, albums, **podcasts**, history, mixes, stats) |
-| 3 | `/downloads` | DownloadsScreen | — |
-| 4 | `/ask` | AskScreen | — (`initialPrompt`, `initialDropId`; non-TV only — `MobileShell` opens Ask via FAB above the dock with unread drop badge while `NavigationBar` stays at 5 destinations) |
-| 5 | `/ytmusic` | YtmLibraryScreen | — (`TvShell` uses `tvDestinations` which shows branches `0, 1, 2, 5, 3` via `TvYtmLibraryScreen`, keeping `/ask` hidden) |
+| 1 | `/search` | SearchScreen | `podcast/:browseId`, `episode/:videoId`, `user/:channelId` (+ nested videos/playlists), plus shared artist/album/playlist routes as needed (includes `SearchOpenAskButton` handoff to `/ask?prompt=...` and full-history `LibraryMatchSection` with direct history removal) |
+| 2 | `/library` | LibraryScreen | Unified Library hub on mobile, tablet, and wide (`LibrarySource`: `local`, `ytMusic`, `downloads` via `LibrarySourceBar` + lazy `IndexedStack`, with `?source=` query handoff cleared via `replace('/library')`). Local library displays all 7 tabs (`favorites`, `artists`, `playlists`, `albums`, `podcasts`, `history`, `mixes`) on one flat level without a "More" overflow menu. `HistoryTab` supports selective single/multi-select removal with Undo, temporal grouping, pagination, and time-range clear. `WideShell` exposes indented quick-source sub-items under Library. Android TV renders `TvLibraryScreen` |
+| 3 | `/downloads` | DownloadsScreen | Redirects to `/library?source=downloads` on non-TV; mounts `TvDownloadsScreen` directly on Android TV |
+| 4 | `/ask` | AskScreen | `initialPrompt`, `initialDropId`; top-level tab in `primaryShellDestinations` on mobile, tablet, and wide (`NavigationBar` stays visible on mobile; no floating Ask FAB; hidden on Android TV) |
+| 5 | `/ytmusic` | YtmLibraryScreen | Redirects to `/library?source=ytmusic` on non-TV; mounts `TvYtmLibraryScreen` directly on Android TV (`TvShell` uses `tvDestinations`: branches `0, 1, 2, 5, 3`, keeping `/ask` and `/stats` hidden) |
+| 6 | `/settings` | SettingsScreen | `?section=` category slug; opened via the unified Profile & Settings Hub (`YoutubeAccountSheet`) on mobile/tablet/wide and directly from the TV sidebar. Mobile Back returns to `mobileLastPrimaryBranchProvider` |
+| 7 | `/stats` | StatsScreen | Top-level adaptive listening statistics screen (compact column, tablet 2-column grid, wide Bento layout) with unseen Wrapped badge (`statsWrappedBadgeProvider`) |
 
 Shared cards (`ScaleButton`) and entity list tiles (`SongTile`, `AlbumTile`, `PlaylistTile`, `ArtistTile`, `PodcastTile`, `EpisodeTile`, plus custom playlist rows) trigger `onSecondaryTap` context menus on Linux desktop, and [`presentContextMenu`](lib/presentation/shared/widgets/context_menu/context_menu_presenter.dart) resets `ListTileTheme` to `Theme.of(context).listTileTheme` so page-local `ListTileTheme.merge` overrides (such as `SearchWideLayout` zero padding) do not alter menu rows.
 
 Artist album and single “show all” routes use `MusicRepository.getArtistAlbums` / `getArtistSingles`. Those `dart_ytmusic_api` methods follow discography browse continuations (up to 10 pages) so the full catalog is returned when YouTube Music paginates the grid. When that call is empty or fails, the screen still lists the releases already shown on the artist page.
 
-`/settings` is a **sibling** `GoRoute` on `rootNavigatorKey` (outside the indexed shell stack). Entry is via the gear on the Home AppBar (mobile only) and at the bottom of the rail/sidebar on tablet, wide, and Android TV (`context.push`) — not a primary nav destination. The YouTube Music account button/avatar sits to the left of the gear on the mobile Home AppBar and directly above Settings in the tablet rail, wide sidebar, and Android TV drawer. All Settings layouts expose an explicit back control that `pop`s when possible, otherwise `go('/')` for a bare deep link.
+Mobile, tablet, and wide share the same 5 primary destinations via `primaryShellDestinations` (`Home`, `Search`, `Library`, `Stats`, `Ask`) with unified badge resolution (`ShellDestination.hasBadge`). On mobile, `MobileSharedTopBar` exposes **strictly 1 right-hand action** (the profile Avatar button `YoutubeAccountIconButton`), which opens the unified Profile & Settings Hub (`YoutubeAccountSheet`) for both signed-in and guest users; when `/settings` is active, the bottom `NavigationBar` clears its highlight and the Avatar highlights instead. `TabletShell` and `WideShell` likewise consolidate Account and Settings into a single Profile & Settings footer entry. `TvShell` remains independent, keeping separate Account and Settings entries in its left overlay drawer.
 
 Home mood chips are [`HomeChipsBar`](lib/presentation/features/home/widgets/home_section_renderer.dart) in `HomeFeedLayout`'s `AppBar.bottom` (`homeSelectedChipParamsProvider`). `homeBaseResultProvider` is the unfiltered feed: the discover hero is `sections.first`, plus the chip list and ambient art. `homeEditorialSectionsProvider` is `sections.sublist(1)` when no chip is selected, and `getHome(params:)` when one is. A selected chip replaces the scroll body and jumps it to the top. All keeps resume, Explore, your music, discover, and those default shelves. Offline hides the chip row. The shelf shimmer replaces the previous mood while a chip feed loads.
 
@@ -793,7 +796,7 @@ To offer a premium, native-feeling user experience on both mobile and wide scree
 - **Device Casting** (`CastDialog`)
 - **Sleep Timer** (`showPlayerTimerDialog` inside `PlayerSharedWidgets`)
 - **Playlist import** (`ImportPlaylistDialog`): short form, so compact (<600dp) is a full-width modal bottom sheet; tablet (600–1199dp) is a centered dialog locked at 480dp; wide (≥1200dp) is locked at 560dp. The card width is fixed up front so pasting a long YouTube/Spotify URL cannot grow the overlay.
-- **YouTube Music Account** (`YoutubeAccountSheet` when signed in: bottom sheet below 1200dp, centered dialog at ≥1200dp, `TvYoutubeAccountDialog` on Android TV; when signed out, opens `YoutubeLoginWebView` on Android phone/tablet, `YoutubeSignInMethodSheet` (bottom sheet below 1200dp, centered dialog at ≥1200dp) on Linux to choose between `YoutubeLoginLinuxDialog` and `DeviceLinkQrPanel`, or the `DeviceLinkQrPanel` dialog on Android TV).
+- **Profile & Settings Hub** (`YoutubeAccountSheet` opens for both signed-in and guest users on phone, tablet, and desktop: bottom sheet below 1200dp, centered dialog at ≥1200dp; exposes Settings, signed-in account details / QR link / sign out, or guest sign-in via `startYoutubeSignInWithContainer` so sign-in after sheet dismissal never reads a disposed `WidgetRef`. Android TV uses `TvYoutubeAccountDialog` when signed in or `DeviceLinkQrPanel` when signed out; Linux sign-in chooses between `YoutubeLoginLinuxDialog` and `DeviceLinkQrPanel` via `YoutubeSignInMethodSheet`).
 
 ---
 
@@ -1444,7 +1447,7 @@ Sonora supports optional YouTube Music sign-in so users can access personalized 
 
 ### 22.1 Session storage & service
 
-- **`YoutubeSessionStore`** ([youtube_session_store.dart](../lib/data/services/youtube_session_store.dart)): Persists filtered YouTube auth cookies and the cached `AccountInfo` card to `youtube_session.json` inside the application support directory (excluded from Settings backups).
+- **`YoutubeSessionStore`** ([youtube_session_store.dart](../lib/data/services/youtube_session_store.dart)): Persists filtered YouTube auth cookies and the cached `AccountInfo` card to `youtube_session.json` inside the application support directory, **encrypted at rest with AES-256-GCM** (`package:cryptography`) using a per-install 32-byte key in `youtube_session.key` (deleted on `clear()` for cryptographic erasure). Excluded from Sonora JSON backups and Android Auto Backup / device-to-device transfers (`backup_rules.xml`, `data_extraction_rules.xml`).
 - **`YoutubeAccountService`** ([youtube_account_service.dart](../lib/data/services/youtube_account_service.dart)): Restores cookies into `YTMusic.cookieJar` at startup, applies new cookies via `applyAuthCookies` (forcing `SOCS=CAI`), reinitializes `YtmusicDatasource` with the active `gl`/`hl`, and calls `streams.invalidatePoTokenSession()` on sign-in, sign-out, or remote `LOGIN_INFO` revocation (clearing the BotGuard minter, URL cache, and active `SabrProxySession`s). Sign-out and revocation also call `clearDesktopWebSession()` ([desktop_web_session.dart](../lib/data/services/desktop_web_session.dart)), which wipes the Linux WebKitGTK profile (`WebviewWindow.clearAll()`); cookies there are memory-only, but `localstorage`/`indexeddb` persist on disk.
 
 ### 22.2 Providers & Home reactivity
@@ -1464,15 +1467,15 @@ Sonora supports optional YouTube Music sign-in so users can access personalized 
 
 Shared widgets live in [youtube_account_button.dart](../lib/presentation/shared/widgets/youtube_account_button.dart) (with the dedicated TV dialog in [tv_youtube_account_dialog.dart](../lib/presentation/features/tv/widgets/tv_youtube_account_dialog.dart)):
 
-- **Mobile (`HomeFeedLayout`)**: `YoutubeAccountIconButton` sits directly to the left of the Settings gear in the Home `AppBar`.
-- **Tablet (`TabletShell`)**: `YoutubeAccountRailButton` sits at the bottom of the `NavigationRail`, directly above Settings (no Settings gear in the Tablet Home `AppBar`).
-- **Wide (`WideShell`)**: Uses `YoutubeAccountRailButton` when collapsed (`72px`) and a full account row (`YoutubeAccountAvatar` + display name from `resolveYoutubeAccountLabel`) when expanded (`240px`), above Settings.
+- **Mobile (`MobileSharedTopBar` / `HomeFeedLayout`)**: `YoutubeAccountIconButton` is the **single** right-hand AppBar action, opening the unified Profile & Settings Hub (`YoutubeAccountSheet`) for both signed-in and guest users.
+- **Tablet (`TabletShell`)**: `YoutubeAccountRailButton` sits as the single unified Profile & Settings button at the bottom of the `NavigationRail`.
+- **Wide (`WideShell`)**: Uses `YoutubeAccountRailButton` when collapsed (`72px`) and a unified Profile & Settings footer card (`YoutubeAccountAvatar`, name/Guest, `profileAndSettings` subtitle, settings icon) when expanded (`240px`).
 - **Android TV (`TvShell`)**: Focusable `_TvNavItem` above Settings in the left overlay drawer; when signed in, opens the D-pad navigable `TvYoutubeAccountDialog`; when signed out, opens the D-pad `DeviceLinkQrPanel` dialog.
 - **Settings (`_AccountSection`)**: Shares `YoutubeAccountAvatar` and `confirmYoutubeSignOut` (which clears Android WebView cookies and the Linux WebKitGTK profile). Signed-out routing is `isAndroid && !isTv` → `YoutubeLoginWebView`, `isLinux && !isTv` → `YoutubeLoginLinuxDialog` with a secondary "Link a device" QR tile, `isTv` → QR only.
 
 ### 22.5 Personal YT Music Library & Remote Sync
 
-- **Screen & Feed ([`YtmLibraryScreen`](../lib/presentation/features/ytm_library/ytm_library_screen.dart), [`YtmLibraryFeedNotifier`](../lib/presentation/features/ytm_library/providers/ytm_library_provider.dart))**: Mounted at `/ytmusic` (`kYtmLibraryBranchIndex = 5`), rendering `YtmSignedOutView` when signed out and `YtmLibraryBody` (reusing `libraryCollectionGridDelegate`, `LibraryCollectionShimmer`, and shared `AlbumCard` / `PlaylistCard` / `ArtistCard` / `PodcastCard` and entity `*Tile` widgets) when signed in. Category filter chips (`All`, playlists, songs, albums, artists, podcasts) and sort continuations (`selectSort`) preserve active selections across feed invalidations within the same account session.
+- **Screen & Feed ([`YtmLibraryScreen`](../lib/presentation/features/ytm_library/ytm_library_screen.dart), [`YtmLibraryFeedNotifier`](../lib/presentation/features/ytm_library/providers/ytm_library_provider.dart))**: On phone, tablet, and desktop, `YtmLibraryScreen(embedded: true)` lives inside the unified `LibraryScreen` under `LibrarySource.ytMusic` (and `/ytmusic` redirects to `/library?source=ytmusic`). On Android TV, branch 5 (`/ytmusic`) mounts `TvYtmLibraryScreen` directly. Renders `YtmSignedOutView` when signed out and `YtmLibraryBody` (reusing `libraryCollectionGridDelegate`, `LibraryCollectionShimmer`, and shared `AlbumCard` / `PlaylistCard` / `ArtistCard` / `PodcastCard` and entity `*Tile` widgets) when signed in. Category filter chips (`All`, playlists, songs, albums, artists, podcasts) and sort continuations (`selectSort`) preserve active selections across feed invalidations within the same account session.
 - **Mutations ([`YtmLibraryNotifier`](../lib/presentation/providers/ytm_library_notifier.dart))**: `ytmLibraryActionsProvider` provides optimistic state with automatic rollback for `rateSong`, `rateCollection` (albums/playlists/podcasts), `setArtistSubscription`, `createPlaylist`, `addVideosToPlaylist`, `removeVideoFromPlaylist`, `renamePlaylist`, and `deletePlaylist`, while invalidating `ytmLibraryFeedProvider`, `playlistProvider` / `playlistVideosProvider` (`LM`/`VLLM` + VL/plain variants), `artistProvider`, `albumProvider`, and `songFullProvider`.
 - **Detail, Player & Context Menu Integration**: `DetailActionsBar.ytmControl` (`YtmDetailActionButton`), `YtmPlayerLikeButton` / `YtmPlayerPlaylistButton` (reading `SongFull.likeStatus` when online via `resolveYtmSongLiked`), `Ytm*ContextActions`, and `YtmPlaylistPickerSheet` (add/remove playlist toggle) expose remote sync actions while authenticated and online.
 
