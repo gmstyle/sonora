@@ -703,7 +703,14 @@ class SonoraAudioHandler extends BaseAudioHandler {
     CastState state,
     SonoraCastService service,
   ) async {
+    if (state.connectionState == CastConnectionState.connected) {
+      await _proxyServer?.enableLanCast();
+    }
     await _castController.updateCastState(state, service);
+    if (state.connectionState == CastConnectionState.disconnected ||
+        state.connectionState == CastConnectionState.error) {
+      await _proxyServer?.disableLanCast();
+    }
   }
 
   Future<void> setEqualizer({

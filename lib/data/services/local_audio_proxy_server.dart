@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer' as dev;
 import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shelf/shelf.dart';
@@ -45,6 +48,29 @@ class LocalAudioProxyServer {
   final Map<String, Future<SabrProxySession?>> _primingSabrSessions = {};
 
   HttpServer? _server;
+  HttpServer? _castServer;
+  Handler? _handler;
+  Uint8List _signingKey = _generateSigningKey();
+
+  static Uint8List _generateSigningKey() {
+    final random = Random.secure();
+    final key = Uint8List(32);
+    for (var i = 0; i < key.length; i++) {
+      key[i] = random.nextInt(256);
+    }
+    return key;
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    final aBytes = utf8.encode(a);
+    final bBytes = utf8.encode(b);
+    if (aBytes.length != bBytes.length) return false;
+    var diff = 0;
+    for (var i = 0; i < aBytes.length; i++) {
+      diff |= aBytes[i] ^ bBytes[i];
+    }
+    return diff == 0;
+  }
 
   LocalAudioProxyServer({
     required this._streamDatasource,
@@ -60,8 +86,14 @@ class LocalAudioProxyServer {
     unawaited(clearSabrSessions());
   }
 
-  /// Active port allocated by the OS, or 0 if not running.
+  /// Active loopback port allocated by the OS, or 0 if not running.
   int get port => _server?.port ?? 0;
+
+  /// Active LAN port used while casting, or 0 when LAN cast is disabled.
+  int get castPort => _castServer?.port ?? 0;
+
+  /// Whether the LAN cast listener is currently active.
+  bool get isLanCastEnabled => _castServer != null;
 
   /// Base URL of the local proxy server (e.g. `http://127.0.0.1:45123`).
   String get streamBaseUrl => 'http://127.0.0.1:$port';
@@ -71,26 +103,73 @@ class LocalAudioProxyServer {
 
   StreamDatasource get streamDatasource => _streamDatasource;
 
+  /// Computes the per-session HMAC-SHA256 signature for `(videoId, audioQuality)`.
+  @visibleForTesting
+  String signStreamParams(
+    String videoId, {
+    MediaQuality audioQuality = MediaQuality.high,
+  }) {
+    final payload = '$videoId|${audioQuality.storageValue}';
+    final digest = Hmac(sha256, _signingKey).convert(utf8.encode(payload));
+    return base64Url.encode(digest.bytes).replaceAll('=', '');
+  }
+
+  bool _verifySignature(
+    String videoId,
+    MediaQuality audioQuality,
+    String? provided,
+  ) {
+    if (provided == null || provided.isEmpty) return false;
+    final expected = signStreamParams(videoId, audioQuality: audioQuality);
+    return _constantTimeEquals(expected, provided);
+  }
+
   /// Starts the HTTP server on loopback IPv4 (127.0.0.1) on an available port.
   Future<void> start() async {
     if (_server != null) return;
 
+    _signingKey = _generateSigningKey();
     final app = Router();
     app.get('/stream', _handleStream);
+    _handler = app.call;
 
     try {
-      // Listen on all interfaces so a Chromecast on the LAN can pull audio
-      // through this proxy. Local playback still uses 127.0.0.1 ([streamBaseUrl]).
+      // Bind loopback by default so the proxy is not exposed on the LAN.
+      // Cast sessions explicitly open a temporary LAN listener via [enableLanCast].
       _server = await shelf_io.serve(
-        app.call,
-        InternetAddress.anyIPv4,
+        _handler!,
+        InternetAddress.loopbackIPv4,
         0, // Port 0 lets the OS assign an available ephemeral port
       );
       dev.log('[LocalAudioProxyServer] Server started at $streamBaseUrl');
     } catch (e) {
+      _handler = null;
       dev.log('[LocalAudioProxyServer] Failed to start server: $e');
       rethrow;
     }
+  }
+
+  /// Opens a LAN-reachable listener sharing the same signed `/stream` handler
+  /// so a Chromecast / DLNA device on the LAN can pull audio while casting.
+  Future<void> enableLanCast() async {
+    if (_server == null || _handler == null || _castServer != null) return;
+    try {
+      _castServer = await shelf_io.serve(_handler!, InternetAddress.anyIPv4, 0);
+      dev.log(
+        '[LocalAudioProxyServer] LAN cast listener started on port $castPort',
+      );
+    } catch (e) {
+      dev.log('[LocalAudioProxyServer] Failed to start LAN cast listener: $e');
+    }
+  }
+
+  /// Closes the LAN-reachable cast listener while keeping loopback active.
+  Future<void> disableLanCast() async {
+    final castServer = _castServer;
+    _castServer = null;
+    if (castServer == null) return;
+    await castServer.close(force: true);
+    dev.log('[LocalAudioProxyServer] LAN cast listener stopped');
   }
 
   /// Disposes and clears all active SABR proxy sessions.
@@ -107,13 +186,15 @@ class LocalAudioProxyServer {
   Future<void> stop() async {
     _streamDatasource.removeSessionInvalidationListener(_onSessionInvalidated);
     await clearSabrSessions();
+    await disableLanCast();
     if (_server == null) return;
     await _server?.close(force: true);
     _server = null;
+    _handler = null;
     dev.log('[LocalAudioProxyServer] Server stopped');
   }
 
-  /// Constructs a local proxy stream URL for a given [videoId].
+  /// Constructs a signed local proxy stream URL for a given [videoId].
   ///
   /// [audioQuality] is forwarded as `qa` so the handler can resolve the
   /// correct YouTube audio stream when the engine requests it.
@@ -131,6 +212,7 @@ class LocalAudioProxyServer {
           queryParameters: {
             'videoId': videoId,
             'qa': audioQuality.storageValue,
+            'sig': signStreamParams(videoId, audioQuality: audioQuality),
           },
         )
         .toString();
@@ -162,16 +244,22 @@ class LocalAudioProxyServer {
   }
 
   /// Same path as [getStreamUrlForVideo] but advertised with the phone's LAN
-  /// IP so a cast device can fetch it. Null if the server is down or no LAN IP.
+  /// IP and cast listener port so a cast device can fetch it. Null if the
+  /// server is down or no LAN IP is available.
   Future<String?> getCastStreamUrlForVideo(
     String videoId, {
     MediaQuality audioQuality = MediaQuality.high,
   }) async {
     if (!isRunning || videoId.isEmpty) return null;
+    if (_castServer == null) {
+      await enableLanCast();
+    }
+    final activeCastServer = _castServer;
+    if (activeCastServer == null) return null;
     final ip = await lookupLanIPv4();
     if (ip == null) return null;
     return Uri.parse(getStreamUrlForVideo(videoId, audioQuality: audioQuality))
-        .replace(host: ip)
+        .replace(host: ip, port: activeCastServer.port)
         .toString();
   }
 
@@ -180,7 +268,7 @@ class LocalAudioProxyServer {
     return MediaQuality.fromStorage(params['qa'] ?? params['q']);
   }
 
-  /// Route handler for `/stream?videoId=...&qa=...`
+  /// Route handler for `/stream?videoId=...&qa=...&sig=...`
   Future<Response> _handleStream(Request request) async {
     final videoId = request.url.queryParameters['videoId'];
     if (videoId == null || videoId.isEmpty) {
@@ -188,6 +276,10 @@ class LocalAudioProxyServer {
     }
 
     final audioQuality = _audioQualityFromQuery(request.url.queryParameters);
+    final sig = request.url.queryParameters['sig'];
+    if (!_verifySignature(videoId, audioQuality, sig)) {
+      return Response.forbidden('Invalid or missing stream signature');
+    }
     final rangeHeaderStr = request.headers['range'];
 
     if (_isForcedOffline()) {

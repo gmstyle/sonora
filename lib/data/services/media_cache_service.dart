@@ -65,6 +65,7 @@ class MediaCacheService {
   static bool isPlayableCacheUri(String? url) => isAudioOnlyCacheUri(url);
 
   final Map<String, CancelToken> _activeDownloads = {};
+  int _tempFileSeq = 0;
 
   /// Maximum total size of the cache in bytes (default: 1 GB).
   /// When exceeded, the least recently modified files are deleted.
@@ -158,22 +159,33 @@ class MediaCacheService {
     write,
   }) async {
     if (_activeDownloads.containsKey(videoId)) return;
-    final existing = await getCachedFileUri(videoId);
-    if (existing != null) return;
-
     final cancelToken = CancelToken();
+    // Register synchronously before any `await` so concurrent callers for the
+    // same videoId cannot both pass the guard and race on the same cache entry.
     _activeDownloads[videoId] = cancelToken;
 
+    String? tempFilePath;
     try {
+      final existing = await getCachedFileUri(videoId);
+      if (existing != null || cancelToken.isCancelled) return;
+
       final cacheDir = await _getCacheDir();
+      if (cancelToken.isCancelled) return;
       final ext = _sanitizeAudioExt(extension);
-      final tempFilePath = '${cacheDir.path}/$videoId.tmp';
+      final seq = ++_tempFileSeq;
+      tempFilePath = '${cacheDir.path}/$videoId.$seq.tmp';
       final finalFilePath = '${cacheDir.path}/$videoId.$ext';
 
       debugPrint('[MediaCacheService] Starting cache download for $videoId...');
       await write(tempFilePath, cancelToken);
 
       final tempFile = File(tempFilePath);
+      if (cancelToken.isCancelled) {
+        if (await tempFile.exists()) {
+          await tempFile.delete();
+        }
+        return;
+      }
       if (await tempFile.exists()) {
         await tempFile.rename(finalFilePath);
         debugPrint('[MediaCacheService] Cache download complete for $videoId');
@@ -181,15 +193,18 @@ class MediaCacheService {
       }
     } catch (e) {
       debugPrint('[MediaCacheService] Cache download failed for $videoId: $e');
-      try {
-        final cacheDir = await _getCacheDir();
-        final tempFile = File('${cacheDir.path}/$videoId.tmp');
-        if (await tempFile.exists()) {
-          await tempFile.delete();
-        }
-      } catch (_) {}
+      if (tempFilePath != null) {
+        try {
+          final tempFile = File(tempFilePath);
+          if (await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {}
+      }
     } finally {
-      _activeDownloads.remove(videoId);
+      if (identical(_activeDownloads[videoId], cancelToken)) {
+        _activeDownloads.remove(videoId);
+      }
     }
   }
 
@@ -201,17 +216,33 @@ class MediaCacheService {
     required File sourceFile,
   }) async {
     if (_activeDownloads.containsKey(videoId)) return;
-    if (await getCachedFileUri(videoId) != null) return;
-    if (!await sourceFile.exists()) return;
+    final cancelToken = CancelToken();
+    // Register synchronously before any `await` so concurrent promotions or
+    // downloads for the same videoId cannot race.
+    _activeDownloads[videoId] = cancelToken;
 
+    String? tempFilePath;
     try {
+      if (await getCachedFileUri(videoId) != null || cancelToken.isCancelled) {
+        return;
+      }
+      if (!await sourceFile.exists() || cancelToken.isCancelled) return;
+
       final cacheDir = await _getCacheDir();
+      if (cancelToken.isCancelled) return;
       final ext = _sanitizeAudioExt(extension);
-      final tempFilePath = '${cacheDir.path}/$videoId.promote.tmp';
+      final seq = ++_tempFileSeq;
+      tempFilePath = '${cacheDir.path}/$videoId.promote.$seq.tmp';
       final finalFilePath = '${cacheDir.path}/$videoId.$ext';
 
       final tempFile = File(tempFilePath);
       await sourceFile.copy(tempFilePath);
+      if (cancelToken.isCancelled) {
+        if (await tempFile.exists()) {
+          await tempFile.delete();
+        }
+        return;
+      }
       if (await tempFile.exists()) {
         await tempFile.rename(finalFilePath);
         await _enforceSizeLimit();
@@ -220,13 +251,18 @@ class MediaCacheService {
       debugPrint(
         '[MediaCacheService] promoteFileToCache failed for $videoId: $e',
       );
-      try {
-        final cacheDir = await _getCacheDir();
-        final tempFile = File('${cacheDir.path}/$videoId.promote.tmp');
-        if (await tempFile.exists()) {
-          await tempFile.delete();
-        }
-      } catch (_) {}
+      if (tempFilePath != null) {
+        try {
+          final tempFile = File(tempFilePath);
+          if (await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {}
+      }
+    } finally {
+      if (identical(_activeDownloads[videoId], cancelToken)) {
+        _activeDownloads.remove(videoId);
+      }
     }
   }
 

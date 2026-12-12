@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonora/data/services/media_cache_service.dart';
 
@@ -138,6 +140,180 @@ void main() {
         expect(await old.exists(), isFalse);
         expect(await keep.exists(), isTrue);
         expect(cache.maxCacheSizeBytes, 150);
+      },
+    );
+  });
+
+  group('concurrency & cancellation', () {
+    test(
+      'deduplicates concurrent downloadAudioToCache calls for same videoId',
+      () async {
+        final gate = Completer<void>();
+        var writeCalls = 0;
+
+        final first = cache.downloadAudioToCache(
+          videoId: 'race1',
+          extension: 'webm',
+          write: (tempPath, token) async {
+            writeCalls++;
+            await gate.future;
+            await File(tempPath).writeAsBytes([1, 2, 3, 4]);
+          },
+        );
+
+        // Registered synchronously before any await.
+        expect(cache.inFlightDownloads, contains('race1'));
+
+        final second = cache.downloadAudioToCache(
+          videoId: 'race1',
+          extension: 'webm',
+          write: (tempPath, token) async {
+            writeCalls++;
+            await File(tempPath).writeAsBytes([9, 9, 9, 9]);
+          },
+        );
+
+        await second;
+        gate.complete();
+        await first;
+
+        expect(writeCalls, 1);
+        expect(cache.inFlightDownloads, isNot(contains('race1')));
+        final finalFile = File('${cacheDir.path}/race1.webm');
+        expect(await finalFile.exists(), isTrue);
+        expect(await finalFile.readAsBytes(), orderedEquals([1, 2, 3, 4]));
+      },
+    );
+
+    test(
+      'cancelDownload cancels original download even after duplicate attempt',
+      () async {
+        final started = Completer<void>();
+        final gate = Completer<void>();
+        CancelToken? observedToken;
+
+        final first = cache.downloadAudioToCache(
+          videoId: 'cancel1',
+          extension: 'webm',
+          write: (tempPath, token) async {
+            observedToken = token;
+            await File(tempPath).writeAsBytes([5, 6]);
+            started.complete();
+            await gate.future;
+          },
+        );
+
+        // Duplicate call must not overwrite the original cancel token.
+        await cache.downloadAudioToCache(
+          videoId: 'cancel1',
+          extension: 'webm',
+          write: (_, _) async {},
+        );
+
+        await started.future;
+        cache.cancelDownload('cancel1');
+        expect(observedToken?.isCancelled, isTrue);
+
+        gate.complete();
+        await first;
+
+        expect(await File('${cacheDir.path}/cancel1.webm').exists(), isFalse);
+        final leftovers = cacheDir
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.contains('cancel1'))
+            .toList();
+        expect(leftovers, isEmpty);
+      },
+    );
+
+    test('promoteFileToCache guards against concurrent promotions and downloads', () async {
+      final sourceDir = await Directory.systemTemp.createTemp('sonora_src_');
+      addTearDown(() async {
+        if (await sourceDir.exists()) await sourceDir.delete(recursive: true);
+      });
+      final source1 = File('${sourceDir.path}/s1.webm');
+      final source2 = File('${sourceDir.path}/s2.webm');
+      await source1.writeAsBytes([10, 20, 30]);
+      await source2.writeAsBytes([99, 99, 99]);
+
+      // Two concurrent promoteFileToCache calls: first registers synchronously.
+      final p1 = cache.promoteFileToCache(
+        videoId: 'promo1',
+        extension: 'webm',
+        sourceFile: source1,
+      );
+      expect(cache.inFlightDownloads, contains('promo1'));
+
+      final p2 = cache.promoteFileToCache(
+        videoId: 'promo1',
+        extension: 'webm',
+        sourceFile: source2,
+      );
+      var downloadCalled = false;
+      final dl = cache.downloadAudioToCache(
+        videoId: 'promo1',
+        extension: 'webm',
+        write: (_, _) async {
+          downloadCalled = true;
+        },
+      );
+
+      await Future.wait([p1, p2, dl]);
+      expect(downloadCalled, isFalse);
+      expect(cache.inFlightDownloads, isNot(contains('promo1')));
+      final finalFile = File('${cacheDir.path}/promo1.webm');
+      expect(await finalFile.exists(), isTrue);
+      expect(await finalFile.readAsBytes(), orderedEquals([10, 20, 30]));
+    });
+
+    test(
+      'clearCache cancels in-flight download without breaking a subsequent one',
+      () async {
+        final firstStarted = Completer<void>();
+        final firstRelease = Completer<void>();
+        final secondStarted = Completer<void>();
+        final secondRelease = Completer<void>();
+
+        final first = cache.downloadAudioToCache(
+          videoId: 'clear1',
+          extension: 'webm',
+          write: (tempPath, token) async {
+            await File(tempPath).writeAsBytes([1, 1, 1]);
+            firstStarted.complete();
+            await firstRelease.future;
+          },
+        );
+
+        await firstStarted.future;
+        await cache.clearCache();
+
+        // Start a fresh download for the same videoId while the cancelled one
+        // has not yet exited its finally block.
+        final second = cache.downloadAudioToCache(
+          videoId: 'clear1',
+          extension: 'webm',
+          write: (tempPath, token) async {
+            secondStarted.complete();
+            await secondRelease.future;
+            await File(tempPath).writeAsBytes([2, 2, 2, 2]);
+          },
+        );
+
+        await secondStarted.future;
+        firstRelease.complete();
+        await first;
+
+        // Old finally must NOT have removed the new download's entry.
+        expect(cache.inFlightDownloads, contains('clear1'));
+
+        secondRelease.complete();
+        await second;
+
+        expect(cache.inFlightDownloads, isNot(contains('clear1')));
+        final finalFile = File('${cacheDir.path}/clear1.webm');
+        expect(await finalFile.exists(), isTrue);
+        expect(await finalFile.readAsBytes(), orderedEquals([2, 2, 2, 2]));
       },
     );
   });

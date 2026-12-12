@@ -207,51 +207,59 @@ void main() {
       await proxyServer.stop();
     });
 
-    test('Server starts on ephemeral loopback port', () {
+    test('Server starts on ephemeral loopback port with LAN cast disabled', () {
       expect(proxyServer.isRunning, isTrue);
       expect(proxyServer.port, greaterThan(0));
+      expect(proxyServer.isLanCastEnabled, isFalse);
+      expect(proxyServer.castPort, 0);
       expect(
         proxyServer.streamBaseUrl,
         equals('http://127.0.0.1:${proxyServer.port}'),
       );
     });
 
-    test('getStreamUrlForVideo generates valid local URL', () {
+    test('getStreamUrlForVideo generates signed local URL', () {
       final videoId = 'test_vid_123';
       final url = proxyServer.getStreamUrlForVideo(videoId);
-      expect(
-        url,
-        equals(
-          'http://127.0.0.1:${proxyServer.port}/stream?videoId=$videoId&qa=high',
-        ),
-      );
+      final uri = Uri.parse(url);
+      expect(uri.scheme, 'http');
+      expect(uri.host, '127.0.0.1');
+      expect(uri.port, proxyServer.port);
+      expect(uri.path, '/stream');
+      expect(uri.queryParameters['videoId'], videoId);
+      expect(uri.queryParameters['qa'], 'high');
+      expect(uri.queryParameters['sig'], isNotEmpty);
+      expect(url, contains('/stream?videoId=$videoId&qa=high&sig='));
     });
 
-    test('getStreamUrlForVideo includes audio quality only', () {
+    test('getStreamUrlForVideo includes audio quality and signature only', () {
       final url = proxyServer.getStreamUrlForVideo(
         'vid',
         audioQuality: MediaQuality.mid,
       );
-      expect(
-        url,
-        equals(
-          'http://127.0.0.1:${proxyServer.port}/stream?videoId=vid&qa=mid',
-        ),
-      );
+      final uri = Uri.parse(url);
+      expect(uri.queryParameters['videoId'], 'vid');
+      expect(uri.queryParameters['qa'], 'mid');
+      expect(uri.queryParameters['sig'], isNotEmpty);
       expect(url, isNot(contains('v=')));
       expect(url, isNot(contains('qv=')));
       expect(url, isNot(contains('kind=')));
     });
 
-    test('legacy q query maps to audio quality', () async {
+    test('legacy q query maps to audio quality when signed', () async {
+      final sig = proxyServer.signStreamParams(
+        'vid',
+        audioQuality: MediaQuality.mid,
+      );
       final req = await httpClient.getUrl(
         Uri.parse(
-          'http://127.0.0.1:${proxyServer.port}/stream?videoId=vid&q=mid',
+          'http://127.0.0.1:${proxyServer.port}/stream?videoId=vid&q=mid&sig=$sig',
         ),
       );
       final res = await req.close();
       await res.drain();
       expect(res.statusCode, isNot(400));
+      expect(res.statusCode, isNot(403));
       expect(mockStreamDs.lastAudioQuality, MediaQuality.mid);
     });
 
@@ -265,6 +273,96 @@ void main() {
       expect(body, contains('Missing videoId parameter'));
     });
 
+    test('Unsigned or tampered stream requests return 403 without touching YouTube or cache', () async {
+      final tempDir = await Directory.systemTemp.createTemp('sonora_sig_');
+      MediaCacheService.instance.debugCacheDir = tempDir;
+      addTearDown(() async {
+        MediaCacheService.instance.debugCacheDir = null;
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+      await File('${tempDir.path}/cachedVid.webm').writeAsBytes([1, 2, 3, 4]);
+
+      final validSig = proxyServer.signStreamParams(
+        'cachedVid',
+        audioQuality: MediaQuality.high,
+      );
+      final invalidUris = [
+        // Missing signature
+        Uri.parse(
+          'http://127.0.0.1:${proxyServer.port}/stream?videoId=cachedVid&qa=high',
+        ),
+        // Wrong signature
+        Uri.parse(
+          'http://127.0.0.1:${proxyServer.port}/stream?videoId=cachedVid&qa=high&sig=bad-signature',
+        ),
+        // Valid signature for cachedVid reused with another videoId
+        Uri.parse(
+          'http://127.0.0.1:${proxyServer.port}/stream?videoId=otherVid&qa=high&sig=$validSig',
+        ),
+        // Valid signature for high quality reused with low quality
+        Uri.parse(
+          'http://127.0.0.1:${proxyServer.port}/stream?videoId=cachedVid&qa=low&sig=$validSig',
+        ),
+      ];
+
+      for (final uri in invalidUris) {
+        final req = await httpClient.getUrl(uri);
+        final res = await req.close();
+        await res.drain<void>();
+        expect(res.statusCode, HttpStatus.forbidden, reason: 'URI: $uri');
+      }
+      expect(mockStreamDs.lastAudioQuality, isNull);
+    });
+
+    test('enableLanCast and disableLanCast manage the LAN cast listener independently', () async {
+      final tempDir = await Directory.systemTemp.createTemp('sonora_cast_');
+      MediaCacheService.instance.debugCacheDir = tempDir;
+      addTearDown(() async {
+        MediaCacheService.instance.debugCacheDir = null;
+        if (await tempDir.exists()) await tempDir.delete(recursive: true);
+      });
+      final payload = [9, 8, 7, 6];
+      await File('${tempDir.path}/castVid.webm').writeAsBytes(payload);
+
+      expect(proxyServer.isLanCastEnabled, isFalse);
+      await proxyServer.enableLanCast();
+      expect(proxyServer.isLanCastEnabled, isTrue);
+      expect(proxyServer.castPort, greaterThan(0));
+      expect(proxyServer.castPort, isNot(proxyServer.port));
+
+      // Signed request on the cast port serves the cached file.
+      final signedLoopback = Uri.parse(
+        proxyServer.getStreamUrlForVideo('castVid'),
+      );
+      final castUri = signedLoopback.replace(port: proxyServer.castPort);
+      final okReq = await httpClient.getUrl(castUri);
+      final okRes = await okReq.close();
+      expect(okRes.statusCode, HttpStatus.ok);
+      expect(await okRes.expand((e) => e).toList(), orderedEquals(payload));
+
+      // Unsigned request on the cast port is still rejected with 403.
+      final unsignedCast = Uri.parse(
+        'http://127.0.0.1:${proxyServer.castPort}/stream?videoId=castVid&qa=high',
+      );
+      final deniedReq = await httpClient.getUrl(unsignedCast);
+      final deniedRes = await deniedReq.close();
+      await deniedRes.drain<void>();
+      expect(deniedRes.statusCode, HttpStatus.forbidden);
+
+      // Disabling LAN cast closes castPort while loopback stays active.
+      await proxyServer.disableLanCast();
+      expect(proxyServer.isLanCastEnabled, isFalse);
+      expect(proxyServer.castPort, 0);
+
+      final loopbackReq = await httpClient.getUrl(signedLoopback);
+      final loopbackRes = await loopbackReq.close();
+      expect(loopbackRes.statusCode, HttpStatus.ok);
+      expect(
+        await loopbackRes.expand((e) => e).toList(),
+        orderedEquals(payload),
+      );
+    });
+
     test(
       'offline mode refuses remote stream without contacting YouTube',
       () async {
@@ -276,9 +374,7 @@ void main() {
         await proxyServer.start();
 
         final req = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${proxyServer.port}/stream?videoId=offlineVid',
-          ),
+          Uri.parse(proxyServer.getStreamUrlForVideo('offlineVid')),
         );
         final res = await req.close();
         final body = await res.transform(utf8.decoder).join();
@@ -313,71 +409,72 @@ void main() {
         }
       });
 
-      test('refreshes PO token inline when WEB_REMIX SABR fails with HTTP 403', () async {
-        final payload = Uint8List.fromList([10, 20, 30, 40, 50, 60]);
-        final stream1 = _makeSabrStream(
-          videoId: 'sabr403Vid1',
-          clientNameId: 67, // WEB_REMIX
-          totalBytes: payload.length,
-          url: 'https://rr1.googlevideo.com/videoplayback?id=attempt1',
-        );
-        final stream2 = _makeSabrStream(
-          videoId: 'sabr403Vid1',
-          clientNameId: 67,
-          totalBytes: payload.length,
-          url: 'https://rr1.googlevideo.com/videoplayback?id=attempt2',
-        );
-        var resolveCount = 0;
-        sabrDs.onEnsureSelection =
-            (
-              videoId, {
-              audioQuality,
-              bypassCache = false,
-              skipWebRemix = false,
-              skipSabr = false,
-            }) async {
-              resolveCount++;
-              final s = resolveCount == 1 ? stream1 : stream2;
-              return PlaybackUrlPlan(
-                primaryUrl: s.url.toString(),
-                sabrStream: s,
-              );
-            };
-        sabrDs.onOpenSabrStream = (stream) {
-          if (stream == stream1) {
-            return _FakeSabrStream(
-              () => Stream.error(
-                SabrProtocolException(
-                  'SABR request failed with HTTP 403',
-                  kind: SabrFailureKind.attestationRequired,
-                  httpStatusCode: 403,
-                ),
-              ),
-            );
-          }
-          return _FakeSabrStream(
-            () => Stream.fromIterable([
-              SabrChunk(data: payload, startRange: 0, isInitialization: true),
-            ]),
+      test(
+        'refreshes PO token inline when WEB_REMIX SABR fails with HTTP 403',
+        () async {
+          final payload = Uint8List.fromList([10, 20, 30, 40, 50, 60]);
+          final stream1 = _makeSabrStream(
+            videoId: 'sabr403Vid1',
+            clientNameId: 67, // WEB_REMIX
+            totalBytes: payload.length,
+            url: 'https://rr1.googlevideo.com/videoplayback?id=attempt1',
           );
-        };
+          final stream2 = _makeSabrStream(
+            videoId: 'sabr403Vid1',
+            clientNameId: 67,
+            totalBytes: payload.length,
+            url: 'https://rr1.googlevideo.com/videoplayback?id=attempt2',
+          );
+          var resolveCount = 0;
+          sabrDs.onEnsureSelection =
+              (
+                videoId, {
+                audioQuality,
+                bypassCache = false,
+                skipWebRemix = false,
+                skipSabr = false,
+              }) async {
+                resolveCount++;
+                final s = resolveCount == 1 ? stream1 : stream2;
+                return PlaybackUrlPlan(
+                  primaryUrl: s.url.toString(),
+                  sabrStream: s,
+                );
+              };
+          sabrDs.onOpenSabrStream = (stream) {
+            if (stream == stream1) {
+              return _FakeSabrStream(
+                () => Stream.error(
+                  SabrProtocolException(
+                    'SABR request failed with HTTP 403',
+                    kind: SabrFailureKind.attestationRequired,
+                    httpStatusCode: 403,
+                  ),
+                ),
+              );
+            }
+            return _FakeSabrStream(
+              () => Stream.fromIterable([
+                SabrChunk(data: payload, startRange: 0, isInitialization: true),
+              ]),
+            );
+          };
 
-        final req = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabr403Vid1&qa=high',
-          ),
-        );
-        final res = await req.close();
-        final body = await res.expand((e) => e).toList();
+          final req = await httpClient.getUrl(
+            Uri.parse(sabrProxy.getStreamUrlForVideo('sabr403Vid1')),
+          );
+          final res = await req.close();
+          final body = await res.expand((e) => e).toList();
 
-        expect(res.statusCode, 200);
-        expect(body, orderedEquals(payload));
-        expect(sabrDs.invalidatePoTokenCalls, 1);
-        expect(sabrDs.selectionCalls.length, 2);
-        expect(sabrDs.selectionCalls[1].bypassCache, isTrue);
-        expect(sabrDs.selectionCalls[1].refreshPoToken, isTrue);
-        expect(sabrDs.selectionCalls[1].skipWebRemix, isFalse);
-      });
+          expect(res.statusCode, 200);
+          expect(body, orderedEquals(payload));
+          expect(sabrDs.invalidatePoTokenCalls, 1);
+          expect(sabrDs.selectionCalls.length, 2);
+          expect(sabrDs.selectionCalls[1].bypassCache, isTrue);
+          expect(sabrDs.selectionCalls[1].refreshPoToken, isTrue);
+          expect(sabrDs.selectionCalls[1].skipWebRemix, isFalse);
+        },
+      );
 
       test('falls back to skipWebRemix when WEB_REMIX keeps returning 403 after PO refresh', () async {
         final payload = Uint8List.fromList([1, 3, 5, 7, 9]);
@@ -438,9 +535,7 @@ void main() {
         };
 
         final req = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabr403Vid2&qa=high',
-          ),
+          Uri.parse(sabrProxy.getStreamUrlForVideo('sabr403Vid2')),
         );
         final res = await req.close();
         final body = await res.expand((e) => e).toList();
@@ -499,9 +594,7 @@ void main() {
         );
 
         final req = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrFail001&qa=high',
-          ),
+          Uri.parse(sabrProxy.getStreamUrlForVideo('sabrFail001')),
         );
         final res = await req.close();
         final body = await res.expand((e) => e).toList();
@@ -526,73 +619,70 @@ void main() {
               );
             };
         final failReq = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrFail002&qa=high',
-          ),
+          Uri.parse(sabrProxy.getStreamUrlForVideo('sabrFail002')),
         );
         final failRes = await failReq.close();
         await failRes.drain<void>();
         expect(failRes.statusCode, HttpStatus.badGateway);
       });
 
-      test('coalesces concurrent SABR requests while prime is in flight', () async {
-        final payload = Uint8List.fromList([7, 8, 9, 10, 11, 12]);
-        final stream = _makeSabrStream(
-          videoId: 'sabrCoales1',
-          clientNameId: 101,
-          totalBytes: payload.length,
-        );
-        var openCalls = 0;
-        final controller = StreamController<SabrChunk>();
+      test(
+        'coalesces concurrent SABR requests while prime is in flight',
+        () async {
+          final payload = Uint8List.fromList([7, 8, 9, 10, 11, 12]);
+          final stream = _makeSabrStream(
+            videoId: 'sabrCoales1',
+            clientNameId: 101,
+            totalBytes: payload.length,
+          );
+          var openCalls = 0;
+          final controller = StreamController<SabrChunk>();
 
-        sabrDs.onEnsureSelection =
-            (
-              videoId, {
-              audioQuality,
-              bypassCache = false,
-              skipWebRemix = false,
-              skipSabr = false,
-            }) async {
-              return PlaybackUrlPlan(
-                primaryUrl: stream.url.toString(),
-                sabrStream: stream,
-              );
-            };
-        sabrDs.onOpenSabrStream = (_) {
-          openCalls++;
-          return _FakeSabrStream(() => controller.stream);
-        };
+          sabrDs.onEnsureSelection =
+              (
+                videoId, {
+                audioQuality,
+                bypassCache = false,
+                skipWebRemix = false,
+                skipSabr = false,
+              }) async {
+                return PlaybackUrlPlan(
+                  primaryUrl: stream.url.toString(),
+                  sabrStream: stream,
+                );
+              };
+          sabrDs.onOpenSabrStream = (_) {
+            openCalls++;
+            return _FakeSabrStream(() => controller.stream);
+          };
 
-        final req1 = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrCoales1&qa=high',
-          ),
-        );
-        final res1Future = req1.close();
-        // Wait until first request has started openSabrStream and is priming.
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+          final req1 = await httpClient.getUrl(
+            Uri.parse(sabrProxy.getStreamUrlForVideo('sabrCoales1')),
+          );
+          final res1Future = req1.close();
+          // Wait until first request has started openSabrStream and is priming.
+          await Future<void>.delayed(const Duration(milliseconds: 25));
 
-        final req2 = await httpClient.getUrl(
-          Uri.parse(
-            'http://127.0.0.1:${sabrProxy.port}/stream?videoId=sabrCoales1&qa=high',
-          ),
-        );
-        final res2Future = req2.close();
-        await Future<void>.delayed(const Duration(milliseconds: 25));
+          final req2 = await httpClient.getUrl(
+            Uri.parse(sabrProxy.getStreamUrlForVideo('sabrCoales1')),
+          );
+          final res2Future = req2.close();
+          await Future<void>.delayed(const Duration(milliseconds: 25));
 
-        controller.add(
-          SabrChunk(data: payload, startRange: 0, isInitialization: true),
-        );
-        await controller.close();
+          controller.add(
+            SabrChunk(data: payload, startRange: 0, isInitialization: true),
+          );
+          await controller.close();
 
-        final res1 = await res1Future;
-        final res2 = await res2Future;
-        expect(res1.statusCode, 200);
-        expect(res2.statusCode, 200);
-        expect(await res1.expand((e) => e).toList(), orderedEquals(payload));
-        expect(await res2.expand((e) => e).toList(), orderedEquals(payload));
-        expect(openCalls, 1);
-      });
+          final res1 = await res1Future;
+          final res2 = await res2Future;
+          expect(res1.statusCode, 200);
+          expect(res2.statusCode, 200);
+          expect(await res1.expand((e) => e).toList(), orderedEquals(payload));
+          expect(await res2.expand((e) => e).toList(), orderedEquals(payload));
+          expect(openCalls, 1);
+        },
+      );
     });
   });
 }
