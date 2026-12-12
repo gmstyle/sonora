@@ -1520,6 +1520,7 @@ class SonoraAudioHandler extends BaseAudioHandler {
         .firstOrNull;
     final resolved = current ?? item;
     final track = QueueTrack.fromMediaItem(resolved);
+    final previousLiked = _likeController.isCurrentSongLiked;
     _likeController.toggleOptimistic();
     try {
       if (track.isEpisode) {
@@ -1552,7 +1553,16 @@ class SonoraAudioHandler extends BaseAudioHandler {
           ),
         );
       }
-    } catch (_) {}
+    } catch (e, st) {
+      dev.log(
+        '[AudioHandler] Failed to persist local like for ${track.videoId}: $e\n$st',
+      );
+      _likeController.rollbackOptimistic(
+        videoId: track.videoId,
+        isEpisode: track.isEpisode,
+        previousValue: previousLiked,
+      );
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════

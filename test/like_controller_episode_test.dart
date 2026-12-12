@@ -88,4 +88,48 @@ void main() {
     expect(controller.isCurrentSongLiked, isTrue);
     expect(notifyCount, 1);
   });
+
+  test(
+    'rollbackOptimistic reverts state when same track is still active',
+    () async {
+      await controller.checkCurrentSongLiked('song1', isEpisode: false);
+      expect(controller.isCurrentSongLiked, isFalse);
+      final before = notifyCount;
+
+      controller.toggleOptimistic();
+      expect(controller.isCurrentSongLiked, isTrue);
+      expect(notifyCount, before + 1);
+
+      controller.rollbackOptimistic(
+        videoId: 'song1',
+        isEpisode: false,
+        previousValue: false,
+      );
+      expect(controller.isCurrentSongLiked, isFalse);
+      expect(notifyCount, before + 2);
+    },
+  );
+
+  test('rollbackOptimistic is ignored when active track changed', () async {
+    await controller.checkCurrentSongLiked('song1', isEpisode: false);
+    controller.toggleOptimistic();
+
+    repo.songs['song2'] = LikedSongModel(
+      videoId: 'song2',
+      title: 'Song 2',
+      artist: 'Artist',
+      addedAt: DateTime(2026, 3, 1),
+    );
+    await controller.checkCurrentSongLiked('song2', isEpisode: false);
+    expect(controller.isCurrentSongLiked, isTrue);
+    final before = notifyCount;
+
+    controller.rollbackOptimistic(
+      videoId: 'song1',
+      isEpisode: false,
+      previousValue: false,
+    );
+    expect(controller.isCurrentSongLiked, isTrue);
+    expect(notifyCount, before);
+  });
 }

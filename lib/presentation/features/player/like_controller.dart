@@ -43,6 +43,22 @@ class LikeController {
     _onLikeChanged();
   }
 
+  /// Reverts an optimistic flip when persistence fails, provided the active
+  /// track has not changed in the meantime.
+  void rollbackOptimistic({
+    required String videoId,
+    required bool isEpisode,
+    required bool previousValue,
+  }) {
+    if (_currentVideoId != null &&
+        (_currentVideoId != videoId || _currentIsEpisode != isEpisode)) {
+      return;
+    }
+    if (_isCurrentSongLiked == previousValue) return;
+    _isCurrentSongLiked = previousValue;
+    _onLikeChanged();
+  }
+
   Future<void> toggleLikedSong(LikedSongModel song) =>
       _libraryRepo.toggleLikedSong(song);
 

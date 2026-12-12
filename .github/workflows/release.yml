@@ -7,7 +7,11 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
@@ -285,8 +289,12 @@ jobs:
     needs: [prepare, build-android, build-linux]
     if: needs.prepare.outputs.SKIP_RELEASE == 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Download Android Artifacts
         uses: actions/download-artifact@v8
@@ -350,7 +358,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Update CHANGELOG.md
-        continue-on-error: true
         run: |
           python3 scripts/insert_changelog_entry.py \
             "${{ needs.prepare.outputs.APP_VERSION }}+${{ needs.prepare.outputs.BUILD_NUMBER }}" \
@@ -364,5 +371,6 @@ jobs:
             echo "CHANGELOG.md unchanged"
           else
             git commit -m "docs(release): update CHANGELOG for v${{ needs.prepare.outputs.APP_VERSION }} [skip ci]"
+            git pull --rebase origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           fi

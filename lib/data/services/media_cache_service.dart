@@ -108,27 +108,28 @@ class MediaCacheService {
 
   /// Audio-only cache lookup. Muxed / video-only leftovers are ignored.
   Future<MediaCacheHit?> getCachedHit(String videoId) async {
+    if (videoId.isEmpty ||
+        videoId.contains('/') ||
+        videoId.contains('\\') ||
+        videoId.contains('..')) {
+      return null;
+    }
     try {
       final cacheDir = await _getCacheDir();
-      final files = cacheDir.listSync().whereType<File>().toList();
       File? audioHit;
-      for (final entity in files) {
-        final name = _fileNameOf(entity.path);
-        if (!name.startsWith('$videoId.') || _isTempCacheFileName(name)) {
+      for (final ext in const ['webm', 'mp3']) {
+        final candidate = File('${cacheDir.path}/$videoId.$ext');
+        if (!await candidate.exists()) continue;
+        if (await _isPoisonedPlaylistFile(candidate)) {
+          try {
+            await candidate.delete();
+          } catch (_) {}
           continue;
         }
-        if (_isAudioOnlyFileName(name)) {
-          audioHit = entity;
-          break;
-        }
+        audioHit = candidate;
+        break;
       }
 
-      if (audioHit != null && await _isPoisonedPlaylistFile(audioHit)) {
-        try {
-          await audioHit.delete();
-        } catch (_) {}
-        audioHit = null;
-      }
       if (audioHit == null) {
         return null;
       }
@@ -274,7 +275,10 @@ class MediaCacheService {
   Future<void> _enforceSizeLimit() async {
     try {
       final cacheDir = await _getCacheDir();
-      final files = cacheDir.listSync().whereType<File>().toList();
+      final files = <File>[];
+      await for (final entity in cacheDir.list()) {
+        if (entity is File) files.add(entity);
+      }
 
       int totalSize = 0;
       final fileInfos = <_FileInfo>[];

@@ -69,6 +69,31 @@ void main() {
       final hit = await cache.getCachedHit('song');
       expect(hit!.primaryUri, contains('song.webm'));
     });
+
+    test(
+      'deletes poisoned playlist file and falls back to valid mp3 sibling',
+      () async {
+        final poisoned = File('${cacheDir.path}/pois.webm');
+        await poisoned.writeAsString('#EXTM3U\n#EXT-X-VERSION:3\n');
+        await writeCache('pois.mp3');
+
+        final hit = await cache.getCachedHit('pois');
+        expect(await poisoned.exists(), isFalse);
+        expect(hit, isNotNull);
+        expect(hit!.primaryUri, contains('pois.mp3'));
+      },
+    );
+
+    test(
+      'rejects invalid videoId containing path separators or traversal',
+      () async {
+        await writeCache('safe.webm');
+        expect(await cache.getCachedHit('../safe'), isNull);
+        expect(await cache.getCachedHit('a/b'), isNull);
+        expect(await cache.getCachedHit(r'a\b'), isNull);
+        expect(await cache.getCachedHit(''), isNull);
+      },
+    );
   });
 
   group('LRU sibling rules', () {

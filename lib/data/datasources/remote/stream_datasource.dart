@@ -28,10 +28,14 @@ class PlaybackUrlPlan {
 }
 
 class StreamDatasource {
+  /// Default upper bound for the in-memory [_playbackCache] LRU map.
+  static const int defaultMaxPlaybackCacheEntries = 128;
+
   final YoutubeExplode _yt;
   final BasePoTokenProvider? _poTokenProvider;
   final Future<bool> Function() _isSignedIn;
   final void Function()? _onDispose;
+  final int _maxPlaybackCacheEntries;
 
   /// Shared gate for every outbound request this datasource makes to
   /// YouTube (manifest fetches for both playback and downloads). See
@@ -57,7 +61,11 @@ class StreamDatasource {
     MediaQuality Function()? getDefaultAudioQuality,
     @Deprecated('Use getDefaultAudioQuality')
     MediaQuality Function()? getDefaultQuality,
+    int maxPlaybackCacheEntries = defaultMaxPlaybackCacheEntries,
   }) : _poTokenProvider = poTokenProvider,
+       _maxPlaybackCacheEntries = maxPlaybackCacheEntries < 1
+           ? 1
+           : maxPlaybackCacheEntries,
        _isSignedIn =
            isSignedIn ?? (() => ytm.isSignedIn(ytm.YTMusic().cookieJar)),
        _yt =
@@ -75,9 +83,32 @@ class StreamDatasource {
            getDefaultQuality ??
            (() => MediaQuality.high);
 
-  /// In-memory playback plans: `videoId|audioQ` → URL.
+  /// In-memory playback plans (LRU-bounded): `videoId|audioQ` → URL.
   final Map<String, PlaybackUrlPlan> _playbackCache = {};
   final List<void Function()> _sessionInvalidationListeners = [];
+
+  /// Number of entries currently stored in the in-memory playback URL cache.
+  int get playbackCacheLength => _playbackCache.length;
+
+  PlaybackUrlPlan? _getCachedPlaybackPlan(String key) {
+    final cached = _playbackCache.remove(key);
+    if (cached == null) return null;
+    if (cached.isStale) return null;
+    // Re-insert to mark as most-recently-used.
+    _playbackCache[key] = cached;
+    return cached;
+  }
+
+  void _putCachedPlaybackPlan(String key, PlaybackUrlPlan plan) {
+    _playbackCache.remove(key);
+    _playbackCache[key] = plan;
+    if (_playbackCache.length > _maxPlaybackCacheEntries) {
+      _playbackCache.removeWhere((_, value) => value.isStale);
+      while (_playbackCache.length > _maxPlaybackCacheEntries) {
+        _playbackCache.remove(_playbackCache.keys.first);
+      }
+    }
+  }
 
   void addSessionInvalidationListener(void Function() listener) {
     if (!_sessionInvalidationListeners.contains(listener)) {
@@ -121,11 +152,8 @@ class StreamDatasource {
     final resolvedAudio = audioQuality ?? getDefaultAudioQuality();
     final key = playbackKey(videoId, audioQuality: resolvedAudio);
 
-    final cached = _playbackCache[key];
-    if (!bypassCache &&
-        cached != null &&
-        !cached.isStale &&
-        (!skipSabr || !cached.isSabr)) {
+    final cached = bypassCache ? null : _getCachedPlaybackPlan(key);
+    if (cached != null && (!skipSabr || !cached.isSabr)) {
       return cached;
     }
 
@@ -165,7 +193,7 @@ class StreamDatasource {
         primaryUrl: primaryUrl,
         sabrStream: selection is SabrAudioStreamInfo ? selection : null,
       );
-      _playbackCache[key] = plan;
+      _putCachedPlaybackPlan(key, plan);
       return plan;
     } on YoutubeRateLimitedException {
       rethrow;
@@ -437,9 +465,7 @@ class StreamDatasource {
       videoId,
       audioQuality: audioQuality ?? getDefaultAudioQuality(),
     );
-    final cached = _playbackCache[key];
-    if (cached == null || cached.isStale) return null;
-    return cached.sabrStream;
+    return _getCachedPlaybackPlan(key)?.sabrStream;
   }
 
   /// Opens a controllable [SabrStream] for [stream].
