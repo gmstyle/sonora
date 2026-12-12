@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.5+90] - 2026-12-12
+
+### Features
+
+- **library**: Show all local library tabs on one level without More overflow menu
+- **navigation**: Promote Stats to top-level, unify Library sources, and consolidate Profile Hub
+- **history**: Add selective removal, pagination, range clear, and full search
+- **player**: Refine vinyl tonearm geometry and play/pause animation
+- **settings**: Integrate settings into shell with shared mobile top bar
+
+### Bug Fixes
+
+- **l10n**: Avoid duplicate accountGuest key by using profileGuestLabel
+- **player**: Bound playback URL cache, use async cache I/O, rollback failed likes, and harden release CI
+- **security**: Sign proxy URLs, encrypt YouTube session, and fix cache races
+- **ask**: Sanitize pulse drop text and keep discursive replies conversational
+
 ## [2.1.4+89] - 2026-12-07
 
 ### Features
