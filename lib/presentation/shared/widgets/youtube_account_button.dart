@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -116,22 +117,26 @@ class _FallbackSignedInIcon extends StatelessWidget {
   }
 }
 
-/// Mobile AppBar action for YouTube Music account status and details.
+/// Mobile AppBar action for Profile, YouTube Music account, and Settings.
 class YoutubeAccountIconButton extends ConsumerWidget {
-  const YoutubeAccountIconButton({super.key});
+  const YoutubeAccountIconButton({super.key, this.isSelected = false});
+
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tooltip = resolveYoutubeAccountLabel(
-      context,
-      ref,
-      signInPromptWhenGuest: true,
-    );
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
 
     return IconButton(
       key: const Key('youtube-account-appbar-button'),
-      tooltip: tooltip,
-      onPressed: () => unawaited(handleYoutubeAccountTap(context, ref)),
+      tooltip: l10n.profileAndSettings,
+      style: isSelected
+          ? IconButton.styleFrom(
+              backgroundColor: cs.secondaryContainer.withValues(alpha: 0.5),
+            )
+          : null,
+      onPressed: () => unawaited(YoutubeAccountSheet.show(context)),
       icon: const YoutubeAccountAvatar(size: 26),
     );
   }
@@ -139,18 +144,24 @@ class YoutubeAccountIconButton extends ConsumerWidget {
 
 /// Compact 48px rail button used in [TabletShell] and collapsed [WideShell].
 class YoutubeAccountRailButton extends ConsumerWidget {
-  const YoutubeAccountRailButton({super.key, this.buttonKey});
+  const YoutubeAccountRailButton({
+    super.key,
+    this.buttonKey,
+    this.isSelected = false,
+  });
 
   final Key? buttonKey;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final label = resolveYoutubeAccountLabel(context, ref);
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
       child: Tooltip(
-        message: label,
+        message: l10n.profileAndSettings,
         child: SizedBox(
           height: 48,
           width: double.infinity,
@@ -160,10 +171,13 @@ class YoutubeAccountRailButton extends ConsumerWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              foregroundColor: Theme.of(context).colorScheme.onSurface,
+              backgroundColor: isSelected
+                  ? cs.secondaryContainer.withValues(alpha: 0.5)
+                  : null,
+              foregroundColor: isSelected ? cs.primary : cs.onSurface,
               padding: EdgeInsets.zero,
             ),
-            onPressed: () => unawaited(handleYoutubeAccountTap(context, ref)),
+            onPressed: () => unawaited(YoutubeAccountSheet.show(context)),
             child: const YoutubeAccountAvatar(size: 24),
           ),
         ),
@@ -175,11 +189,9 @@ class YoutubeAccountRailButton extends ConsumerWidget {
 /// Sign-in method chosen on Linux before opening WebKitGTK or the QR dialog.
 enum LinuxSignInMethod { webview, deviceLink }
 
-/// Opens the platform-native YouTube sign-in flow (Android WebView or Linux
-/// WebKitGTK) and reports feedback on completion.
-Future<bool> openYoutubeDirectSignIn(
+Future<bool> _openYoutubeDirectSignInWithContainer(
   BuildContext context,
-  WidgetRef ref,
+  ProviderContainer container,
 ) async {
   final l10n = AppLocalizations.of(context)!;
   final bool? ok;
@@ -188,17 +200,69 @@ Future<bool> openYoutubeDirectSignIn(
   } else if (isAndroid) {
     ok = await YoutubeLoginWebView.open(context);
   } else {
-    ref
+    container
         .read(actionFeedbackProvider.notifier)
         .report(l10n.accountSignInUnavailable);
     return false;
   }
   if (ok == true && context.mounted) {
-    ref.read(actionFeedbackProvider.notifier).report(l10n.accountSignedIn);
+    container
+        .read(actionFeedbackProvider.notifier)
+        .report(l10n.accountSignedIn);
     return true;
   }
   return false;
 }
+
+/// Opens the platform-native YouTube sign-in flow (Android WebView or Linux
+/// WebKitGTK) and reports feedback on completion.
+Future<bool> openYoutubeDirectSignIn(BuildContext context, WidgetRef ref) =>
+    _openYoutubeDirectSignInWithContainer(
+      context,
+      ProviderScope.containerOf(context, listen: false),
+    );
+
+/// Launches the platform-appropriate YouTube sign-in flow using a
+/// [ProviderContainer] that outlives transient sheets or dialogs.
+Future<void> startYoutubeSignInWithContainer(
+  BuildContext context,
+  ProviderContainer container,
+) async {
+  final l10n = AppLocalizations.of(context)!;
+  if (container.read(isOfflineProvider)) {
+    container
+        .read(actionFeedbackProvider.notifier)
+        .report(l10n.offlineNotification);
+    return;
+  }
+
+  final isTv = container.read(isAndroidTvProvider);
+  if (isTv) {
+    await DeviceLinkQrPanel.showAsDialog(context);
+    return;
+  }
+
+  if (isLinux) {
+    final method = await YoutubeSignInMethodSheet.show(context);
+    if (method == null || !context.mounted) return;
+    switch (method) {
+      case LinuxSignInMethod.webview:
+        await _openYoutubeDirectSignInWithContainer(context, container);
+      case LinuxSignInMethod.deviceLink:
+        await DeviceLinkQrPanel.showAsDialog(context);
+    }
+    return;
+  }
+
+  await _openYoutubeDirectSignInWithContainer(context, container);
+}
+
+/// Launches the platform-appropriate YouTube sign-in flow.
+Future<void> startYoutubeSignIn(BuildContext context, WidgetRef ref) =>
+    startYoutubeSignInWithContainer(
+      context,
+      ProviderScope.containerOf(context, listen: false),
+    );
 
 /// Runs platform sign-in when guest, or opens the account details panel.
 Future<void> handleYoutubeAccountTap(
@@ -211,31 +275,7 @@ Future<void> handleYoutubeAccountTap(
     return;
   }
 
-  final l10n = AppLocalizations.of(context)!;
-  if (ref.read(isOfflineProvider)) {
-    ref.read(actionFeedbackProvider.notifier).report(l10n.offlineNotification);
-    return;
-  }
-
-  final isTv = ref.read(isAndroidTvProvider);
-  if (isTv) {
-    await DeviceLinkQrPanel.showAsDialog(context);
-    return;
-  }
-
-  if (isLinux) {
-    final method = await YoutubeSignInMethodSheet.show(context);
-    if (method == null || !context.mounted) return;
-    switch (method) {
-      case LinuxSignInMethod.webview:
-        await openYoutubeDirectSignIn(context, ref);
-      case LinuxSignInMethod.deviceLink:
-        await DeviceLinkQrPanel.showAsDialog(context);
-    }
-    return;
-  }
-
-  await openYoutubeDirectSignIn(context, ref);
+  await startYoutubeSignIn(context, ref);
 }
 
 /// Prompts for sign-out confirmation and signs out when confirmed.
@@ -434,6 +474,7 @@ class YoutubeAccountSheet extends ConsumerWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isOffline = ref.watch(isOfflineProvider);
+    final signedIn = ref.watch(youtubeAccountProvider).signedIn;
     final info = ref.watch(youtubeAccountInfoProvider).asData?.value;
     final displayName = info?.name ?? l10n.accountSignedIn;
     final handle = info?.channelHandle;
@@ -462,7 +503,7 @@ class YoutubeAccountSheet extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  l10n.account,
+                  l10n.profileAndSettings,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -476,80 +517,33 @@ class YoutubeAccountSheet extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                const YoutubeAccountAvatar(size: 52),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (handle != null && handle.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          handle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      if (email != null && email.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.check,
-                            size: 14,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              l10n.accountSignedIn,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          if (signedIn)
+            _SignedInProfileCard(
+              displayName: displayName,
+              handle: handle,
+              email: email,
+            )
+          else
+            _GuestProfileCard(isOffline: isOffline),
           const SizedBox(height: 12),
-          if (isAndroid)
+          ListTile(
+            key: const Key('profile-hub-settings-tile'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            leading: Icon(LucideIcons.settings, color: colorScheme.primary),
+            title: Text(l10n.settingsLabel),
+            trailing: Icon(
+              LucideIcons.chevronRight,
+              color: colorScheme.onSurfaceVariant,
+            ),
+            onTap: () {
+              final router = GoRouter.maybeOf(context);
+              Navigator.of(context).pop();
+              router?.go('/settings');
+            },
+          ),
+          if (signedIn && isAndroid)
             ListTile(
               enabled: !isOffline,
               shape: RoundedRectangleBorder(
@@ -569,21 +563,188 @@ class YoutubeAccountSheet extends ConsumerWidget {
                 DeviceLinkScannerScreen.open(navigator.context);
               },
             ),
-          ListTile(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+          if (signedIn)
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              leading: Icon(LucideIcons.logOut, color: colorScheme.error),
+              title: Text(
+                l10n.accountSignOut,
+                style: TextStyle(color: colorScheme.error),
+              ),
+              onTap: () async {
+                if (await confirmYoutubeSignOut(context, ref) &&
+                    context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
             ),
-            leading: Icon(LucideIcons.logOut, color: colorScheme.error),
-            title: Text(
-              l10n.accountSignOut,
-              style: TextStyle(color: colorScheme.error),
+        ],
+      ),
+    );
+  }
+}
+
+class _SignedInProfileCard extends StatelessWidget {
+  const _SignedInProfileCard({
+    required this.displayName,
+    required this.handle,
+    required this.email,
+  });
+
+  final String displayName;
+  final String? handle;
+  final String? email;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          const YoutubeAccountAvatar(size: 52),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (handle != null && handle!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    handle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (email != null && email!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    email!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Icon(
+                      LucideIcons.check,
+                      size: 14,
+                      color: colorScheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.accountSignedIn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            onTap: () async {
-              if (await confirmYoutubeSignOut(context, ref) &&
-                  context.mounted) {
-                Navigator.of(context).pop();
-              }
-            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuestProfileCard extends StatelessWidget {
+  const _GuestProfileCard({required this.isOffline});
+
+  final bool isOffline;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const YoutubeAccountAvatar(size: 48),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.accountGuest,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.accountGuestHint,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const Key('profile-hub-signin-button'),
+            onPressed: isOffline
+                ? null
+                : () async {
+                    final nav = Navigator.of(context);
+                    final container = ProviderScope.containerOf(
+                      nav.context,
+                      listen: false,
+                    );
+                    nav.pop();
+                    await startYoutubeSignInWithContainer(
+                      nav.context,
+                      container,
+                    );
+                  },
+            icon: const Icon(LucideIcons.logIn, size: 18),
+            label: Text(l10n.accountSignIn),
           ),
         ],
       ),

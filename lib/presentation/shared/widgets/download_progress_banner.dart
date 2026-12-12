@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../features/library/providers/library_provider.dart';
+import '../../providers/android_tv_provider.dart';
 import '../../providers/download_provider.dart';
 import 'dock_progress_banner.dart';
 
@@ -14,7 +16,10 @@ class DownloadProgressBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final path = GoRouterState.of(context).uri.path;
-    if (path.startsWith('/downloads')) {
+    final isLibraryDownloads =
+        path.startsWith('/library') &&
+        ref.watch(librarySourceProvider) == LibrarySource.downloads;
+    if (path.startsWith('/downloads') || isLibraryDownloads) {
       return const SizedBox.shrink();
     }
 
@@ -47,7 +52,16 @@ class DownloadProgressBanner extends ConsumerWidget {
             notifier.cancelAll();
         }
       },
-      onTap: () => context.go('/downloads'),
+      onTap: () {
+        if (ref.read(isAndroidTvProvider)) {
+          context.go('/downloads');
+        } else {
+          ref
+              .read(librarySourceProvider.notifier)
+              .update(LibrarySource.downloads);
+          context.go('/library');
+        }
+      },
     );
   }
 }

@@ -1503,5 +1503,11 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "librarySourceLocal": "Local",
+  "profileAndSettings": "Profile & Settings",
+  "accountGuest": "Guest",
+  "accountGuestHint": "Sign in to sync your YouTube Music library",
+  "statsHourlyDistribution": "Hourly distribution (24h)",
+  "statsWeeklyDistribution": "Weekly distribution"
 }

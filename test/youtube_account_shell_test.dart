@@ -194,7 +194,7 @@ void main() {
   }
 
   testWidgets(
-    'mobile HomeFeedLayout shows Account beside Settings and opens bottom sheet when signed in',
+    'mobile HomeFeedLayout shows single Account action in AppBar and opens Profile & Settings sheet',
     (tester) async {
       final accountNotifier = _FakeYoutubeAccount(true);
       await pumpHomeLayout(
@@ -209,13 +209,8 @@ void main() {
       final accountFinder = find.byKey(
         const Key('youtube-account-appbar-button'),
       );
-      final settingsFinder = find.byIcon(LucideIcons.settings);
       expect(accountFinder, findsOneWidget);
-      expect(settingsFinder, findsOneWidget);
-      expect(
-        tester.getTopLeft(accountFinder).dx,
-        lessThan(tester.getTopLeft(settingsFinder).dx),
-      );
+      expect(find.byIcon(LucideIcons.settings), findsNothing);
 
       await tester.tap(accountFinder);
       await tester.pumpAndSettle();
@@ -223,6 +218,10 @@ void main() {
       expect(find.text('Gabriele'), findsOneWidget);
       expect(find.text('@gmstyle'), findsOneWidget);
       expect(find.text('g@example.com'), findsOneWidget);
+      expect(
+        find.byKey(const Key('profile-hub-settings-tile')),
+        findsOneWidget,
+      );
       expect(find.text('Sign out'), findsOneWidget);
 
       await tester.tap(find.text('Sign out'));
@@ -232,6 +231,30 @@ void main() {
 
       expect(accountNotifier.signOutCalls, 1);
       expect(find.text('@gmstyle'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'mobile HomeFeedLayout guest tap on Account opens Profile Hub with Sign in and Settings',
+    (tester) async {
+      await pumpHomeLayout(
+        tester,
+        view: const Size(390, 844),
+        shortestSide: 390,
+        signedIn: false,
+      );
+
+      await tester.tap(find.byKey(const Key('youtube-account-appbar-button')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('profile-hub-signin-button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('profile-hub-settings-tile')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -252,7 +275,7 @@ void main() {
     expect(find.byIcon(LucideIcons.settings), findsNothing);
   });
 
-  testWidgets('TabletShell shows Account above Settings in the rail', (
+  testWidgets('TabletShell shows unified Profile & Settings button in rail', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(900, 700);
@@ -275,6 +298,7 @@ void main() {
           playerStateProvider.overrideWith(_FakePlayer.new),
           downloadBannerSummaryProvider.overrideWithValue(null),
           askUnreadDropsCountProvider.overrideWithValue(0),
+          statsWrappedBadgeProvider.overrideWithValue(false),
           youtubeAccountProvider.overrideWith(() => _FakeYoutubeAccount(true)),
           youtubeAccountInfoProvider.overrideWith((_) async => sampleAccount),
         ],
@@ -292,22 +316,18 @@ void main() {
     await tester.pumpAndSettle();
 
     final accountBtn = find.byKey(const Key('tablet-account-button'));
-    final settingsBtn = find.byIcon(LucideIcons.settings);
     expect(accountBtn, findsOneWidget);
-    expect(settingsBtn, findsOneWidget);
-    expect(
-      tester.getTopLeft(accountBtn).dy,
-      lessThan(tester.getTopLeft(settingsBtn).dy),
-    );
+    expect(find.byIcon(LucideIcons.settings), findsNothing);
 
     await tester.tap(accountBtn);
     await tester.pumpAndSettle();
     expect(find.text('Gabriele'), findsOneWidget);
     expect(find.text('@gmstyle'), findsOneWidget);
+    expect(find.byKey(const Key('profile-hub-settings-tile')), findsOneWidget);
   });
 
   testWidgets(
-    'WideShell shows Account above Settings and opens centered dialog when signed in',
+    'WideShell shows unified Profile & Settings footer and opens centered dialog',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1.0;
@@ -329,6 +349,7 @@ void main() {
             playerStateProvider.overrideWith(_FakePlayer.new),
             downloadBannerSummaryProvider.overrideWithValue(null),
             askUnreadDropsCountProvider.overrideWithValue(0),
+            statsWrappedBadgeProvider.overrideWithValue(false),
             youtubeAccountProvider.overrideWith(
               () => _FakeYoutubeAccount(true),
             ),
@@ -348,28 +369,23 @@ void main() {
       await tester.pumpAndSettle();
 
       final accountBtn = find.byKey(const Key('wide-account-button'));
-      final settingsBtn = find.byIcon(LucideIcons.settings);
       expect(accountBtn, findsOneWidget);
-      expect(settingsBtn, findsOneWidget);
-      expect(
-        tester.getTopLeft(accountBtn).dy,
-        lessThan(tester.getTopLeft(settingsBtn).dy),
-      );
 
-      // Expand sidebar and verify the account name renders beside the avatar.
+      // Expand sidebar and verify the unified profile & settings card renders.
       await tester.tap(find.byIcon(LucideIcons.menu));
       await tester.pumpAndSettle();
       expect(find.text('Gabriele'), findsOneWidget);
-      expect(
-        tester.getTopLeft(accountBtn).dy,
-        lessThan(tester.getTopLeft(find.text('Settings')).dy),
-      );
+      expect(find.text('Profile & Settings'), findsOneWidget);
 
       await tester.tap(accountBtn);
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('@gmstyle'), findsOneWidget);
       expect(find.text('g@example.com'), findsOneWidget);
+      expect(
+        find.byKey(const Key('profile-hub-settings-tile')),
+        findsOneWidget,
+      );
     },
   );
 

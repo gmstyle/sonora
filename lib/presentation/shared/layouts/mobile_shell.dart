@@ -11,8 +11,8 @@ import '../../features/player/player_sheet_mobile.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/playlist_import_job_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/stats_provider.dart';
 import '../widgets/action_feedback_listener.dart';
-import '../widgets/ask_icon.dart';
 import '../widgets/branch_fade_transition.dart';
 import '../widgets/dock_status_banners.dart';
 import '../widgets/mobile_shared_top_bar.dart';
@@ -125,9 +125,12 @@ class _MobileShellState extends ConsumerState<MobileShell>
     final isKeyboardVisible = MediaQuery.of(context).viewInsets.bottom > 100;
     final showPlayer = isPlayerActive && !isKeyboardVisible;
     final branchCount = navigationShell.route.branches.length;
-    final hasYtmBranch = branchCount > kYtmLibraryBranchIndex;
+    final hasStatsBranch = branchCount > kStatsBranchIndex;
     final hasAskBranch = branchCount > kAskBranchIndex;
-    final destinations = mobilePrimaryDestinations(hasYtmBranch: hasYtmBranch);
+    final destinations = primaryShellDestinations(
+      hasStatsBranch: hasStatsBranch,
+      hasAskBranch: hasAskBranch,
+    );
     final isOnAsk = navigationShell.currentIndex == kAskBranchIndex;
     final isOnSettings = navigationShell.currentIndex == kSettingsBranchIndex;
     final branchHasSubRoute = ref.watch(
@@ -144,10 +147,20 @@ class _MobileShellState extends ConsumerState<MobileShell>
     );
     final cs = Theme.of(context).colorScheme;
     final unreadDrops = ref.watch(askUnreadDropsCountProvider);
+    final hasWrappedBadge = ref.watch(statsWrappedBadgeProvider);
     final rawSelectedIndex = destinations.indexWhere(
       (d) => d.branchIndex == navigationShell.currentIndex,
     );
     final selectedIndex = rawSelectedIndex >= 0 ? rawSelectedIndex : 0;
+
+    Widget buildDestIcon(ShellDestination dest, {required bool selected}) {
+      final icon = dest.iconBuilder(context, selected: selected);
+      final showBadge = dest.hasBadge(
+        unreadDrops: unreadDrops,
+        hasWrappedBadge: hasWrappedBadge,
+      );
+      return showBadge ? Badge(child: icon) : icon;
+    }
 
     final Widget navBarWidget = NavigationBar(
       backgroundColor: Colors.transparent,
@@ -159,15 +172,15 @@ class _MobileShellState extends ConsumerState<MobileShell>
           : NavigationDestinationLabelBehavior.onlyShowSelected,
       onDestinationSelected: (index) {
         final targetBranch = destinations[index].branchIndex;
-        ref.read(mobileLastNonAskBranchProvider.notifier).record(targetBranch);
+        ref.read(mobileLastPrimaryBranchProvider.notifier).record(targetBranch);
         navigationShell.goBranch(targetBranch);
       },
       destinations: [
         for (var i = 0; i < destinations.length; i++)
           NavigationDestination(
-            icon: destinations[i].iconBuilder(context, selected: false),
-            selectedIcon: destinations[i].iconBuilder(
-              context,
+            icon: buildDestIcon(destinations[i], selected: false),
+            selectedIcon: buildDestIcon(
+              destinations[i],
               selected: !isOnSettings,
             ),
             label: destinations[i].label(l10n),
@@ -216,13 +229,9 @@ class _MobileShellState extends ConsumerState<MobileShell>
             ),
             child: PlayerSheetMobile(),
           ),
-        if (!isOnAsk) navChrome,
+        navChrome,
       ],
     );
-
-    final showAskFab =
-        hasAskBranch && !isOnAsk && !isOnSettings && !isKeyboardVisible;
-    final hasAnyDockWidget = hasDockBanners || showPlayer || !isOnAsk;
 
     return Scaffold(
       extendBody: true,
@@ -270,21 +279,6 @@ class _MobileShellState extends ConsumerState<MobileShell>
                       isOnSettings: isOnSettings,
                     ),
                   ),
-                if (showAskFab)
-                  Positioned(
-                    right: kCompactContentPadding,
-                    bottom: dockHeight + 12,
-                    child: _MobileAskMiniFab(
-                      unreadDrops: unreadDrops,
-                      tooltip: l10n.askNavLabel,
-                      onPressed: () {
-                        ref
-                            .read(mobileLastNonAskBranchProvider.notifier)
-                            .record(navigationShell.currentIndex);
-                        navigationShell.goBranch(kAskBranchIndex);
-                      },
-                    ),
-                  ),
                 const PlayerErrorListener(),
                 const ActionFeedbackListener(),
                 const PlaylistImportJobHost(),
@@ -293,44 +287,7 @@ class _MobileShellState extends ConsumerState<MobileShell>
           );
         },
       ),
-      bottomNavigationBar: isKeyboardVisible || !hasAnyDockWidget ? null : dock,
-    );
-  }
-}
-
-class _MobileAskMiniFab extends StatelessWidget {
-  final int unreadDrops;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  const _MobileAskMiniFab({
-    required this.unreadDrops,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final icon = AskIcon(size: 20, color: cs.onPrimaryContainer);
-    return Tooltip(
-      message: tooltip,
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: FloatingActionButton.small(
-          key: const Key('mobile-ask-fab'),
-          heroTag: null,
-          elevation: 3,
-          backgroundColor: cs.primaryContainer,
-          foregroundColor: cs.onPrimaryContainer,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          onPressed: onPressed,
-          child: unreadDrops > 0 ? Badge(child: icon) : icon,
-        ),
-      ),
+      bottomNavigationBar: isKeyboardVisible ? null : dock,
     );
   }
 }

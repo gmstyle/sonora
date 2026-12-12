@@ -10,6 +10,7 @@ import 'package:sonora/presentation/providers/android_tv_provider.dart';
 import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
+import 'package:sonora/presentation/providers/stats_provider.dart';
 import 'package:sonora/presentation/providers/youtube_account_provider.dart';
 import 'package:sonora/presentation/shared/layouts/mobile_shell.dart';
 import 'package:sonora/presentation/shared/widgets/mobile_shared_top_bar.dart';
@@ -26,7 +27,7 @@ class _FakePlayer extends PlayerNotifier {
 
 void main() {
   testWidgets(
-    'MobileShell keeps shared top bar across root tabs, collapses on scroll, clears bottom highlight on settings, and hides on sub-routes',
+    'MobileShell keeps 1-action shared top bar, collapses on scroll, navigates to Settings via Profile Hub, and hides on sub-routes',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
@@ -125,6 +126,14 @@ void main() {
                   ),
                 ],
               ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/stats',
+                    builder: (_, _) => const Scaffold(body: Text('StatsTab')),
+                  ),
+                ],
+              ),
             ],
           ),
         ],
@@ -140,6 +149,7 @@ void main() {
             youtubeAccountInfoProvider.overrideWith((_) async => null),
             playerStateProvider.overrideWith(_FakePlayer.new),
             askUnreadDropsCountProvider.overrideWithValue(0),
+            statsWrappedBadgeProvider.overrideWithValue(false),
           ],
           child: Builder(
             builder: (context) {
@@ -159,10 +169,22 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Shared top bar is visible on Home.
+      // Shared top bar is visible on Home with strictly 1 action icon (Avatar).
       expect(find.byType(MobileSharedTopBar), findsOneWidget);
-      expect(find.byIcon(LucideIcons.settings), findsOneWidget);
+      expect(
+        find.byKey(const Key('youtube-account-appbar-button')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(MobileSharedTopBar),
+          matching: find.byIcon(LucideIcons.settings),
+        ),
+        findsNothing,
+      );
+      // 5 unified bottom destinations (Home, Search, Library, Stats, Ask) & no FAB.
       expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.byKey(const Key('mobile-ask-fab')), findsNothing);
 
       // Scrolling down collapses the shared top bar.
       await tester.drag(find.byType(ListView), const Offset(0, -300));
@@ -179,8 +201,17 @@ void main() {
         greaterThanOrEqualTo(kToolbarHeight),
       );
 
+      // Tapping Avatar (even as guest) opens Profile & Settings Hub.
+      await tester.tap(find.byKey(const Key('youtube-account-appbar-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile & Settings'), findsOneWidget);
+      expect(
+        find.byKey(const Key('profile-hub-settings-tile')),
+        findsOneWidget,
+      );
+
       // Navigating to Settings keeps the top bar and clears bottom bar highlight.
-      await tester.tap(find.byIcon(LucideIcons.settings));
+      await tester.tap(find.byKey(const Key('profile-hub-settings-tile')));
       await tester.pumpAndSettle();
       expect(find.text('SettingsRoot'), findsOneWidget);
       expect(find.byType(MobileSharedTopBar), findsOneWidget);

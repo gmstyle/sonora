@@ -28,7 +28,9 @@ IconData _chipIconFor(String browseId) {
 
 /// Shared Tablet (600-1199) and Wide (>= 1200) split facet layout for YT Music.
 class YtmLibrarySplitLayout extends ConsumerStatefulWidget {
-  const YtmLibrarySplitLayout({super.key});
+  const YtmLibrarySplitLayout({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<YtmLibrarySplitLayout> createState() =>
@@ -103,29 +105,33 @@ class _YtmLibrarySplitLayoutState extends ConsumerState<YtmLibrarySplitLayout> {
     final hasSelectedChip = feed.chips.any((c) => c.isSelected);
 
     return SafeArea(
+      top: !widget.embedded,
       bottom: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
-            child: Row(
-              children: [
-                const YtmLogoIcon(size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.ytmLibraryTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+          if (!widget.embedded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 16, 12),
+              child: Row(
+                children: [
+                  const YtmLogoIcon(size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.ytmLibraryTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            )
+          else
+            const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: FilledButton.tonalIcon(
@@ -308,24 +314,25 @@ class _YtmLibrarySplitLayoutState extends ConsumerState<YtmLibrarySplitLayout> {
       isOffline: isOffline,
     );
 
+    final Widget content;
     if (!isWide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            SizedBox(width: kFacetFilterRailWidth, child: filterRail),
-            VerticalDivider(
-              width: 1,
-              color: Theme.of(context).colorScheme.outlineVariant
-                  .withValues(alpha: 0.4),
-            ),
-            Expanded(child: detail),
-          ],
-        ),
+      content = Row(
+        children: [
+          SizedBox(width: kFacetFilterRailWidth, child: filterRail),
+          VerticalDivider(
+            width: 1,
+            color: Theme.of(context).colorScheme.outlineVariant
+                .withValues(alpha: 0.4),
+          ),
+          Expanded(child: detail),
+        ],
       );
+    } else {
+      content = FacetWideScaffold(filterRail: filterRail, child: detail);
     }
 
-    return Scaffold(
-      body: FacetWideScaffold(filterRail: filterRail, child: detail),
-    );
+    if (widget.embedded) return content;
+
+    return Scaffold(body: content);
   }
 }

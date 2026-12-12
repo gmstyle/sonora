@@ -948,7 +948,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get accountSignedIn => 'Accesso effettuato';
 
   @override
-  String get accountGuest => 'Non autenticato';
+  String get accountGuest => 'Ospite';
 
   @override
   String get accountSignIn => 'Accedi con YouTube';
@@ -3447,4 +3447,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String clearHistoryAll(int count) {
     return 'Tutta la cronologia ($count)';
   }
+
+  @override
+  String get librarySourceLocal => 'Locale';
+
+  @override
+  String get profileAndSettings => 'Profilo e impostazioni';
+
+  @override
+  String get accountGuestHint =>
+      'Accedi per sincronizzare la tua libreria YouTube Music';
+
+  @override
+  String get statsHourlyDistribution => 'Distribuzione oraria (24h)';
+
+  @override
+  String get statsWeeklyDistribution => 'Distribuzione settimanale';
 }

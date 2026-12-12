@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../../data/datasources/local/database.dart';
 import 'database_provider.dart';
+import 'settings_provider.dart';
 
 class ArtistStats {
   final String name;
@@ -236,4 +237,14 @@ class StatsNotifier extends Notifier<StatsState> {
 
 final statsProvider = NotifierProvider<StatsNotifier, StatsState>(() {
   return StatsNotifier();
+});
+
+/// Whether the Stats shell destination should display an unseen Wrapped dot.
+final statsWrappedBadgeProvider = Provider<bool>((ref) {
+  final isAvailable = ref.watch(
+    statsProvider.select((s) => s.isWrappedAvailable),
+  );
+  if (!isAvailable) return false;
+  final seen = ref.watch(settingsProvider.select((s) => s.wrappedSeen));
+  return !seen;
 });

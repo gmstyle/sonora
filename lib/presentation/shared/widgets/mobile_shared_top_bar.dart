@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
@@ -165,7 +163,6 @@ class MobileSharedTopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(appLifecycleProvider);
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final reduceEffects = ref.watch(
       settingsProvider.select((s) => s.reduceEffects),
@@ -216,23 +213,7 @@ class MobileSharedTopBar extends ConsumerWidget {
                                 style: theme.textTheme.headlineSmall,
                               ),
                             ),
-                            const YoutubeAccountIconButton(),
-                            IconButton(
-                              icon: Icon(
-                                LucideIcons.settings,
-                                color: isOnSettings ? cs.primary : null,
-                              ),
-                              style: isOnSettings
-                                  ? IconButton.styleFrom(
-                                      backgroundColor: cs.secondaryContainer
-                                          .withValues(alpha: 0.5),
-                                    )
-                                  : null,
-                              tooltip: l10n.settingsLabel,
-                              onPressed: () {
-                                if (!isOnSettings) context.go('/settings');
-                              },
-                            ),
+                            YoutubeAccountIconButton(isSelected: isOnSettings),
                           ],
                         ),
                       ),

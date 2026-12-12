@@ -1,20 +1,24 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../features/ask/providers/ask_chat_provider.dart';
+import '../../features/library/providers/library_provider.dart';
 import '../../features/player/player_sheet.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/stats_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../widgets/action_feedback_listener.dart';
 import '../widgets/branch_fade_transition.dart';
 import '../widgets/dock_status_banners.dart';
-import '../widgets/playlist_import_job_host.dart';
 import '../widgets/player_error_listener.dart';
-import '../widgets/sonora_logo.dart';
+import '../widgets/playlist_import_job_host.dart';
 import '../widgets/scale_button.dart';
+import '../widgets/sonora_logo.dart';
 import '../widgets/youtube_account_button.dart';
 import 'shell_destinations.dart';
 
@@ -33,6 +37,11 @@ class _WideShellState extends ConsumerState<WideShell> {
     final isCollapsed = ref.watch(sidebarCollapsedProvider);
     final colorScheme = Theme.of(context).colorScheme;
     final targetWidth = isCollapsed ? 72.0 : 240.0;
+    final branchCount = widget.navigationShell.route.branches.length;
+    final destinations = primaryShellDestinations(
+      hasStatsBranch: branchCount > kStatsBranchIndex,
+      hasAskBranch: branchCount > kAskBranchIndex,
+    );
 
     return Scaffold(
       body: Column(
@@ -114,22 +123,17 @@ class _WideShellState extends ConsumerState<WideShell> {
                                 child: ListView(
                                   padding: EdgeInsets.zero,
                                   children: [
-                                    for (final dest
-                                        in railAndDrawerDestinations(
-                                          hasYtmBranch:
-                                              widget
-                                                  .navigationShell
-                                                  .route
-                                                  .branches
-                                                  .length >
-                                              kYtmLibraryBranchIndex,
-                                        ))
+                                    for (final dest in destinations) ...[
                                       _buildNavItem(dest, context),
+                                      if (!isCollapsed &&
+                                          dest.branchIndex ==
+                                              kLibraryBranchIndex)
+                                        _buildLibraryQuickSources(context),
+                                    ],
                                   ],
                                 ),
                               ),
-                              _buildAccountEntry(context, isCollapsed),
-                              _buildSettingsEntry(context, isCollapsed),
+                              _buildProfileFooter(context, isCollapsed),
                             ],
                           ),
                         ),
@@ -164,82 +168,36 @@ class _WideShellState extends ConsumerState<WideShell> {
     );
   }
 
-  Widget _buildAccountEntry(BuildContext context, bool isCollapsed) {
-    if (isCollapsed) {
-      return const YoutubeAccountRailButton(
-        buttonKey: Key('wide-account-button'),
-      );
-    }
+  Widget _buildLibraryQuickSources(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final isOnLibrary =
+        widget.navigationShell.currentIndex == kLibraryBranchIndex;
+    final currentSource = ref.watch(librarySourceProvider);
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final signedIn = ref.watch(youtubeAccountProvider).signedIn;
-    final label = resolveYoutubeAccountLabel(context, ref);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-      child: ScaleButton(
-        key: const Key('wide-account-button'),
-        onTap: () => handleYoutubeAccountTap(context, ref),
-        child: Container(
-          height: 48,
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              YoutubeAccountAvatar(
-                size: 24,
-                iconColor: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: signedIn ? FontWeight.w600 : FontWeight.normal,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsEntry(BuildContext context, bool isCollapsed) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final label = AppLocalizations.of(context)!.settingsLabel;
-    final isSelected = GoRouterState.of(context).uri.path == '/settings';
-
-    if (isCollapsed) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-        child: Tooltip(
-          message: label,
-          child: SizedBox(
-            height: 48,
-            width: double.infinity,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                backgroundColor: isSelected
-                    ? colorScheme.secondaryContainer.withValues(alpha: 0.5)
-                    : null,
-                foregroundColor: isSelected
-                    ? colorScheme.primary
-                    : colorScheme.onSurface,
-                padding: EdgeInsets.zero,
-              ),
-              onPressed: () => context.go('/settings'),
-              child: const Icon(LucideIcons.settings),
+    Widget subItem({
+      required Key key,
+      required LibrarySource source,
+      required String label,
+    }) {
+      final selected = isOnLibrary && currentSource == source;
+      return InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {
+          ref.read(librarySourceProvider.notifier).update(source);
+          widget.navigationShell.goBranch(kLibraryBranchIndex);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? cs.primary : cs.onSurfaceVariant,
             ),
           ),
         ),
@@ -247,41 +205,114 @@ class _WideShellState extends ConsumerState<WideShell> {
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-      child: ScaleButton(
-        onTap: () => context.go('/settings'),
-        child: Container(
-          height: 48,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colorScheme.secondaryContainer.withValues(alpha: 0.4)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+      padding: const EdgeInsets.fromLTRB(36, 0, 16, 6),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: cs.outlineVariant.withValues(alpha: 0.45),
+              width: 1.5,
+            ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+        ),
+        padding: const EdgeInsets.only(left: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            subItem(
+              key: const Key('wide-library-source-local'),
+              source: LibrarySource.local,
+              label: l10n.librarySourceLocal,
+            ),
+            subItem(
+              key: const Key('wide-library-source-ytmusic'),
+              source: LibrarySource.ytMusic,
+              label: l10n.navYtMusic,
+            ),
+            subItem(
+              key: const Key('wide-library-source-downloads'),
+              source: LibrarySource.downloads,
+              label: l10n.downloads,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileFooter(BuildContext context, bool isCollapsed) {
+    final isOnSettings =
+        widget.navigationShell.currentIndex == kSettingsBranchIndex ||
+        GoRouterState.of(context).uri.path == '/settings';
+
+    if (isCollapsed) {
+      return YoutubeAccountRailButton(
+        buttonKey: const Key('wide-account-button'),
+        isSelected: isOnSettings,
+      );
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final signedIn = ref.watch(youtubeAccountProvider).signedIn;
+    final label = signedIn
+        ? resolveYoutubeAccountLabel(context, ref)
+        : l10n.accountGuest;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      child: ScaleButton(
+        key: const Key('wide-account-button'),
+        onTap: () => unawaited(YoutubeAccountSheet.show(context)),
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            color: isOnSettings
+                ? colorScheme.secondaryContainer.withValues(alpha: 0.4)
+                : colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
+              YoutubeAccountAvatar(
+                size: 28,
+                iconColor: colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: isOnSettings
+                            ? colorScheme.primary
+                            : colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      l10n.profileAndSettings,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
               Icon(
                 LucideIcons.settings,
-                color: isSelected
+                size: 18,
+                color: isOnSettings
                     ? colorScheme.primary
                     : colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: isSelected
-                        ? FontWeight.w600
-                        : FontWeight.normal,
-                    color: isSelected
-                        ? colorScheme.primary
-                        : colorScheme.onSurface,
-                  ),
-                ),
               ),
             ],
           ),
@@ -295,9 +326,14 @@ class _WideShellState extends ConsumerState<WideShell> {
     final isSelected = widget.navigationShell.currentIndex == dest.branchIndex;
     final colorScheme = Theme.of(context).colorScheme;
     final label = dest.label(AppLocalizations.of(context)!);
-    final hasUnreadDrop =
-        dest.supportsUnreadDropsBadge &&
-        ref.watch(askUnreadDropsCountProvider) > 0;
+    final showBadge = dest.hasBadge(
+      unreadDrops: dest.supportsUnreadDropsBadge
+          ? ref.watch(askUnreadDropsCountProvider)
+          : 0,
+      hasWrappedBadge: dest.supportsWrappedBadge
+          ? ref.watch(statsWrappedBadgeProvider)
+          : false,
+    );
 
     if (isCollapsed) {
       final iconWidget = dest.iconBuilder(context, selected: isSelected);
@@ -323,7 +359,7 @@ class _WideShellState extends ConsumerState<WideShell> {
               ),
               onPressed: () =>
                   widget.navigationShell.goBranch(dest.branchIndex),
-              child: hasUnreadDrop ? Badge(child: iconWidget) : iconWidget,
+              child: showBadge ? Badge(child: iconWidget) : iconWidget,
             ),
           ),
         ),
@@ -353,7 +389,7 @@ class _WideShellState extends ConsumerState<WideShell> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
-                  hasUnreadDrop ? Badge(child: expandedIcon) : expandedIcon,
+                  showBadge ? Badge(child: expandedIcon) : expandedIcon,
                   const SizedBox(width: 16),
                   Expanded(
                     child: Text(

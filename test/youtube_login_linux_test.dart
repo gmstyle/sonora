@@ -475,6 +475,10 @@ void main() {
         await tester.tap(find.byKey(const Key('guest-account-btn')));
         await tester.pumpAndSettle();
 
+        expect(find.byType(YoutubeAccountSheet), findsOneWidget);
+        await tester.tap(find.byKey(const Key('profile-hub-signin-button')));
+        await tester.pumpAndSettle();
+
         expect(find.byType(YoutubeSignInMethodSheet), findsOneWidget);
         expect(find.byType(YoutubeLoginLinuxDialog), findsNothing);
         expect(find.text('Sign in with Google'), findsOneWidget);

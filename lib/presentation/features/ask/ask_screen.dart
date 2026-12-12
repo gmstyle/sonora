@@ -341,29 +341,16 @@ class _AskScreenState extends ConsumerState<AskScreen> {
     if (isCompact) {
       final navShell = StatefulNavigationShell.maybeOf(context);
       final canSystemPop = navShell == null;
-      void returnFromAsk() {
-        final target = ref.read(mobileLastNonAskBranchProvider);
-        navShell?.goBranch(
-          target == kAskBranchIndex ? kHomeBranchIndex : target,
-        );
-      }
 
       return PopScope(
         canPop: canSystemPop,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          returnFromAsk();
+          navShell?.goBranch(kHomeBranchIndex);
         },
         child: Scaffold(
           appBar: AppBar(
-            leading: navShell != null
-                ? IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    icon: const Icon(LucideIcons.arrowLeft),
-                    onPressed: returnFromAsk,
-                  )
-                : null,
+            automaticallyImplyLeading: navShell == null,
             title: Text(l10n.askHubTitle),
             actions: [
               _QuotaBadge(quota: quota),

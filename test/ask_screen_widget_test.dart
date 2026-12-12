@@ -37,6 +37,7 @@ import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
 import 'package:sonora/presentation/providers/playlist_import_job_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
+import 'package:sonora/presentation/providers/stats_provider.dart';
 import 'package:sonora/presentation/shared/layouts/mobile_shell.dart';
 import 'package:sonora/presentation/shared/widgets/action_feedback_listener.dart';
 import 'package:sonora/presentation/shared/widgets/album_card.dart';
@@ -1471,6 +1472,7 @@ void main() {
             ),
             downloadedIdsProvider.overrideWithValue(const {}),
             askUnreadDropsCountProvider.overrideWithValue(0),
+            statsWrappedBadgeProvider.overrideWithValue(false),
             dockBannersVisibleProvider.overrideWithValue(false),
           ],
           child: MaterialApp.router(

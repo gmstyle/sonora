@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../features/home/home_screen.dart';
 import '../features/search/search_screen.dart';
 import '../features/library/library_screen.dart';
+import '../features/library/providers/library_provider.dart';
 import '../features/downloads/downloads_screen.dart';
 import '../features/ask/ask_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/settings_shared.dart';
+import '../features/stats/stats_screen.dart';
 import '../features/artist/artist_featured_screen.dart';
 import '../features/artist/artist_songs_screen.dart';
 import '../features/artist/artist_releases_screen.dart';
@@ -27,7 +29,9 @@ import '../features/user/user_videos_screen.dart';
 import '../features/user/user_playlists_screen.dart';
 import '../features/library/widgets/smart_mix_detail_view.dart';
 import '../features/ytm_library/ytm_library_screen.dart';
+import '../providers/android_tv_provider.dart';
 import '../shared/layouts/app_shell.dart';
+import '../shared/layouts/shell_destinations.dart';
 import '../shared/widgets/mobile_shared_top_bar.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -395,7 +399,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/library',
-                builder: (context, state) => const LibraryScreen(),
+                builder: (context, state) => LibraryScreen(
+                  initialSource: librarySourceFromQuery(
+                    state.uri.queryParameters['source'],
+                  ),
+                ),
               ),
             ],
           ),
@@ -404,6 +412,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/downloads',
+                redirect: (_, _) => ref.read(isAndroidTvProvider)
+                    ? null
+                    : '/library?source=downloads',
                 builder: (context, state) => const DownloadsScreen(),
               ),
             ],
@@ -425,6 +436,9 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/ytmusic',
+                redirect: (_, _) => ref.read(isAndroidTvProvider)
+                    ? null
+                    : '/library?source=ytmusic',
                 builder: (context, state) => const YtmLibraryScreen(),
               ),
             ],
@@ -439,6 +453,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                     state.uri.queryParameters['section'],
                   ),
                 ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            observers: branchObservers(kStatsBranchIndex),
+            routes: [
+              GoRoute(
+                path: '/stats',
+                builder: (context, state) => const StatsScreen(),
               ),
             ],
           ),

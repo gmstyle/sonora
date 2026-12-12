@@ -14,7 +14,6 @@ import 'albums_tab.dart';
 import 'podcasts_tab.dart';
 import 'history_tab.dart';
 import 'smart_mixes_tab.dart';
-import 'stats_tab.dart';
 import 'library_header_controls.dart';
 
 class _TabItem {
@@ -54,15 +53,13 @@ _TabItem _tabMeta(LibraryTab tab) {
       (context) => AppLocalizations.of(context)!.mixes,
       LucideIcons.blend,
     ),
-    LibraryTab.stats => _TabItem(
-      (context) => AppLocalizations.of(context)!.stats,
-      LucideIcons.barChart2,
-    ),
   };
 }
 
 class LibrarySplitLayout extends ConsumerWidget {
-  const LibrarySplitLayout({super.key});
+  const LibrarySplitLayout({super.key, this.embedded = false});
+
+  final bool embedded;
 
   Widget _navRow({
     required BuildContext context,
@@ -126,15 +123,18 @@ class LibrarySplitLayout extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(headerInset, 24, 12, 8),
-          child: Text(
-            l10n.library,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
+        if (!embedded)
+          Padding(
+            padding: EdgeInsets.fromLTRB(headerInset, 24, 12, 8),
+            child: Text(
+              l10n.library,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-        ),
+          )
+        else
+          const SizedBox(height: 8),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -226,7 +226,6 @@ class LibrarySplitLayout extends ConsumerWidget {
                 PodcastsTab(),
                 HistoryTab(),
                 SmartMixesTab(),
-                StatsTab(),
               ],
             ),
           ),
@@ -267,6 +266,8 @@ class LibrarySplitLayout extends ConsumerWidget {
         child: detail,
       );
     }
+
+    if (embedded) return body;
 
     return Scaffold(backgroundColor: theme.colorScheme.surface, body: body);
   }

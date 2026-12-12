@@ -4,7 +4,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../domain/models/library_models.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -273,15 +272,8 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
           ? HomeChipsBar(horizontalPadding: metrics.horizontalPadding)
           : null,
       actions: [
-        // Mobile only: on tablet and wide, account and settings live in the sidebar.
-        if (size == HomeLayoutSize.mobile) ...[
-          const YoutubeAccountIconButton(),
-          IconButton(
-            icon: const Icon(LucideIcons.settings),
-            tooltip: l10n.settingsLabel,
-            onPressed: () => context.go('/settings'),
-          ),
-        ],
+        // Mobile only: strictly 1 action icon (Avatar -> Profile & Settings Hub).
+        if (size == HomeLayoutSize.mobile) const YoutubeAccountIconButton(),
       ],
     );
   }

@@ -13,6 +13,7 @@ const int kDownloadsBranchIndex = 3;
 const int kAskBranchIndex = 4;
 const int kYtmLibraryBranchIndex = 5;
 const int kSettingsBranchIndex = 6;
+const int kStatsBranchIndex = 7;
 
 /// Descriptor for a top-level shell destination mapped to a GoRouter branch.
 class ShellDestination {
@@ -35,14 +36,20 @@ class ShellDestination {
   });
 
   bool get supportsUnreadDropsBadge => branchIndex == kAskBranchIndex;
+
+  bool get supportsWrappedBadge => branchIndex == kStatsBranchIndex;
+
+  bool hasBadge({required int unreadDrops, required bool hasWrappedBadge}) =>
+      (supportsUnreadDropsBadge && unreadDrops > 0) ||
+      (supportsWrappedBadge && hasWrappedBadge);
 }
 
-class MobileLastNonAskBranchNotifier extends Notifier<int> {
+class MobileLastPrimaryBranchNotifier extends Notifier<int> {
   @override
   int build() => kHomeBranchIndex;
 
   void record(int branchIndex) {
-    if (branchIndex == kAskBranchIndex || branchIndex == kSettingsBranchIndex) {
+    if (branchIndex == kSettingsBranchIndex) {
       return;
     }
     if (state != branchIndex) {
@@ -51,10 +58,11 @@ class MobileLastNonAskBranchNotifier extends Notifier<int> {
   }
 }
 
-/// Tracks the last non-Ask branch visited on mobile so Ask Back returns there.
-final mobileLastNonAskBranchProvider =
-    NotifierProvider<MobileLastNonAskBranchNotifier, int>(
-      MobileLastNonAskBranchNotifier.new,
+/// Tracks the last primary (non-Settings) branch visited on mobile so Settings
+/// Back returns there.
+final mobileLastPrimaryBranchProvider =
+    NotifierProvider<MobileLastPrimaryBranchNotifier, int>(
+      MobileLastPrimaryBranchNotifier.new,
     );
 
 final ShellDestination _homeDest = ShellDestination(
@@ -96,6 +104,14 @@ final ShellDestination _downloadsDest = ShellDestination(
       Icon(LucideIcons.download, size: size, color: color),
 );
 
+final ShellDestination _statsDest = ShellDestination(
+  branchIndex: kStatsBranchIndex,
+  label: (l) => l.stats,
+  fallbackIconData: LucideIcons.barChart2,
+  iconBuilder: (_, {required selected, color, size = 24}) =>
+      Icon(LucideIcons.barChart2, size: size, color: color),
+);
+
 final ShellDestination _askDest = ShellDestination(
   branchIndex: kAskBranchIndex,
   label: (l) => l.askNavLabel,
@@ -103,26 +119,17 @@ final ShellDestination _askDest = ShellDestination(
       AskIcon(size: size, color: color),
 );
 
-/// Mobile bottom NavigationBar destinations (capped at 5; Ask lives in a FAB).
-List<ShellDestination> mobilePrimaryDestinations({required bool hasYtmBranch}) {
+/// Primary shell destinations shared across Mobile, Tablet, and Wide (5 tabs).
+List<ShellDestination> primaryShellDestinations({
+  bool hasStatsBranch = true,
+  bool hasAskBranch = true,
+}) {
   return [
     _homeDest,
     _searchDest,
     _libraryDest,
-    if (hasYtmBranch) _ytMusicDest,
-    _downloadsDest,
-  ];
-}
-
-/// Tablet NavigationRail and Wide NavigationDrawer destinations.
-List<ShellDestination> railAndDrawerDestinations({required bool hasYtmBranch}) {
-  return [
-    _homeDest,
-    _searchDest,
-    _libraryDest,
-    if (hasYtmBranch) _ytMusicDest,
-    _downloadsDest,
-    _askDest,
+    if (hasStatsBranch) _statsDest,
+    if (hasAskBranch) _askDest,
   ];
 }
 

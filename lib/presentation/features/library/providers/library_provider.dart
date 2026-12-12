@@ -275,6 +275,31 @@ final sortedLikedPodcastsProvider =
       });
     });
 
+enum LibrarySource { local, ytMusic, downloads }
+
+LibrarySource? librarySourceFromQuery(String? value) => switch (value) {
+  'local' => LibrarySource.local,
+  'ytmusic' => LibrarySource.ytMusic,
+  'downloads' => LibrarySource.downloads,
+  _ => null,
+};
+
+class LibrarySourceNotifier extends Notifier<LibrarySource> {
+  @override
+  LibrarySource build() => LibrarySource.local;
+
+  void update(LibrarySource value) {
+    if (state != value) {
+      state = value;
+    }
+  }
+}
+
+final librarySourceProvider =
+    NotifierProvider<LibrarySourceNotifier, LibrarySource>(
+      LibrarySourceNotifier.new,
+    );
+
 enum LibraryTab {
   favorites,
   artists,
@@ -282,8 +307,7 @@ enum LibraryTab {
   albums,
   podcasts,
   history,
-  mixes,
-  stats;
+  mixes;
 
   /// Always-visible Library chrome tabs.
   static const List<LibraryTab> primaryTabs = [
@@ -294,12 +318,7 @@ enum LibraryTab {
   ];
 
   /// Tabs reachable via the overflow ("More" / "Altro") menu.
-  static const List<LibraryTab> overflowTabs = [
-    podcasts,
-    history,
-    mixes,
-    stats,
-  ];
+  static const List<LibraryTab> overflowTabs = [podcasts, history, mixes];
 
   bool get isPrimary => primaryTabs.contains(this);
 
@@ -311,7 +330,7 @@ enum LibraryTab {
     _ => false,
   };
 
-  bool get showsHeaderControls => this != stats;
+  bool get showsHeaderControls => true;
 
   bool get showsClearHistory => this == history;
 }
@@ -377,10 +396,13 @@ class LibraryActiveTabNotifier extends Notifier<LibraryTab> {
   @override
   LibraryTab build() => LibraryTab.favorites;
 
+  /// Selects [value] and switches [librarySourceProvider] back to
+  /// [LibrarySource.local] so Home "See all" shortcuts always reveal the tab.
   void update(LibraryTab value) {
     if (state == LibraryTab.history && value != LibraryTab.history) {
       ref.read(historySelectionProvider.notifier).exitSelection();
     }
+    ref.read(librarySourceProvider.notifier).update(LibrarySource.local);
     state = value;
   }
 }

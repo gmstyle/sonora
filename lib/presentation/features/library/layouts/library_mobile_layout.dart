@@ -12,12 +12,13 @@ import '../widgets/albums_tab.dart';
 import '../widgets/podcasts_tab.dart';
 import '../widgets/history_tab.dart';
 import '../widgets/smart_mixes_tab.dart';
-import '../widgets/stats_tab.dart';
 import '../widgets/library_header_controls.dart';
 import '../providers/library_provider.dart';
 
 class LibraryMobileLayout extends ConsumerWidget {
-  const LibraryMobileLayout({super.key});
+  const LibraryMobileLayout({super.key, this.embedded = false});
+
+  final bool embedded;
 
   String _tabLabel(BuildContext context, LibraryTab tab) {
     final l10n = AppLocalizations.of(context)!;
@@ -29,7 +30,6 @@ class LibraryMobileLayout extends ConsumerWidget {
       LibraryTab.podcasts => l10n.podcasts,
       LibraryTab.history => l10n.history,
       LibraryTab.mixes => l10n.mixes,
-      LibraryTab.stats => l10n.stats,
     };
   }
 
@@ -40,7 +40,94 @@ class LibraryMobileLayout extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final primaryTabs = LibraryTab.primaryTabs;
     final overflowSelected = selectedTab.isOverflow;
-    final useSharedBar = MobileTopBarScope.hasSharedTopBar(context);
+    final useSharedBar =
+        !embedded && MobileTopBarScope.hasSharedTopBar(context);
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (useSharedBar) const MobileTopBarInset(),
+        SizedBox(
+          height: 52,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            itemCount: primaryTabs.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              if (i < primaryTabs.length) {
+                final tab = primaryTabs[i];
+                return ChoiceChip(
+                  label: Text(_tabLabel(context, tab)),
+                  selected: tab == selectedTab,
+                  onSelected: (selected) {
+                    if (selected) {
+                      MobileTopBarScope.expand(context);
+                      ref.read(libraryActiveTabProvider.notifier).update(tab);
+                    }
+                  },
+                );
+              }
+
+              return PopupMenuButton<LibraryTab>(
+                tooltip: l10n.more,
+                initialValue: overflowSelected ? selectedTab : null,
+                onSelected: (tab) {
+                  MobileTopBarScope.expand(context);
+                  ref.read(libraryActiveTabProvider.notifier).update(tab);
+                },
+                itemBuilder: (context) => [
+                  for (final tab in LibraryTab.overflowTabs)
+                    CheckedPopupMenuItem<LibraryTab>(
+                      value: tab,
+                      checked: tab == selectedTab,
+                      child: Text(_tabLabel(context, tab)),
+                    ),
+                ],
+                child: IgnorePointer(
+                  child: ChoiceChip(
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          overflowSelected
+                              ? _tabLabel(context, selectedTab)
+                              : l10n.more,
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(LucideIcons.chevronDown, size: 16),
+                      ],
+                    ),
+                    selected: overflowSelected,
+                    onSelected: (_) {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (selectedTab.showsHeaderControls) ...[
+          LibraryHeaderControls(showViewSwitcher: isListOrGridTab),
+          const SizedBox(height: 8),
+        ],
+        Expanded(
+          child: IndexedStack(
+            index: selectedTab.index,
+            children: const [
+              FavoritesTab(),
+              ArtistsTab(),
+              PlaylistsTab(),
+              AlbumsTab(),
+              PodcastsTab(),
+              HistoryTab(),
+              SmartMixesTab(),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (embedded) return content;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -54,90 +141,7 @@ class LibraryMobileLayout extends ConsumerWidget {
               ),
               centerTitle: false,
             ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (useSharedBar) const MobileTopBarInset(),
-          SizedBox(
-            height: 52,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: primaryTabs.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                if (i < primaryTabs.length) {
-                  final tab = primaryTabs[i];
-                  return ChoiceChip(
-                    label: Text(_tabLabel(context, tab)),
-                    selected: tab == selectedTab,
-                    onSelected: (selected) {
-                      if (selected) {
-                        MobileTopBarScope.expand(context);
-                        ref.read(libraryActiveTabProvider.notifier).update(tab);
-                      }
-                    },
-                  );
-                }
-
-                return PopupMenuButton<LibraryTab>(
-                  tooltip: l10n.more,
-                  initialValue: overflowSelected ? selectedTab : null,
-                  onSelected: (tab) {
-                    MobileTopBarScope.expand(context);
-                    ref.read(libraryActiveTabProvider.notifier).update(tab);
-                  },
-                  itemBuilder: (context) => [
-                    for (final tab in LibraryTab.overflowTabs)
-                      CheckedPopupMenuItem<LibraryTab>(
-                        value: tab,
-                        checked: tab == selectedTab,
-                        child: Text(_tabLabel(context, tab)),
-                      ),
-                  ],
-                  child: IgnorePointer(
-                    child: ChoiceChip(
-                      label: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            overflowSelected
-                                ? _tabLabel(context, selectedTab)
-                                : l10n.more,
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(LucideIcons.chevronDown, size: 16),
-                        ],
-                      ),
-                      selected: overflowSelected,
-                      onSelected: (_) {},
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          if (selectedTab.showsHeaderControls) ...[
-            LibraryHeaderControls(showViewSwitcher: isListOrGridTab),
-            const SizedBox(height: 8),
-          ],
-          Expanded(
-            child: IndexedStack(
-              index: selectedTab.index,
-              children: const [
-                FavoritesTab(),
-                ArtistsTab(),
-                PlaylistsTab(),
-                AlbumsTab(),
-                PodcastsTab(),
-                HistoryTab(),
-                SmartMixesTab(),
-                StatsTab(),
-              ],
-            ),
-          ),
-        ],
-      ),
+      body: content,
     );
   }
 }

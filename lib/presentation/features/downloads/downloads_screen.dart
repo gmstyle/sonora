@@ -18,7 +18,9 @@ import '../../providers/android_tv_provider.dart';
 import '../tv/screens/tv_downloads_screen.dart';
 
 class DownloadsScreen extends ConsumerWidget {
-  const DownloadsScreen({super.key});
+  const DownloadsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,7 +45,9 @@ class DownloadsScreen extends ConsumerWidget {
             : kCompactContentPadding;
 
         final useSharedBar =
-            isCompact && MobileTopBarScope.hasSharedTopBar(context);
+            !embedded &&
+            isCompact &&
+            MobileTopBarScope.hasSharedTopBar(context);
         final sharedTopInset = useSharedBar
             ? MobileTopBarScope.fullTopInset(context)
             : 0.0;
@@ -139,6 +143,7 @@ class DownloadsScreen extends ConsumerWidget {
         }
 
         if (isCompact) {
+          if (embedded) return contentWidget();
           return Scaffold(
             appBar: useSharedBar
                 ? null
@@ -153,18 +158,23 @@ class DownloadsScreen extends ConsumerWidget {
         final body = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(titleInset, 24, titleInset, 8),
-              child: Text(
-                AppLocalizations.of(context)!.downloads,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+            if (!embedded)
+              Padding(
+                padding: EdgeInsets.fromLTRB(titleInset, 24, titleInset, 8),
+                child: Text(
+                  AppLocalizations.of(context)!.downloads,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ),
+              )
+            else
+              const SizedBox(height: 8),
             Expanded(child: contentWidget()),
           ],
         );
+
+        if (embedded) return body;
 
         return Scaffold(backgroundColor: theme.colorScheme.surface, body: body);
       },

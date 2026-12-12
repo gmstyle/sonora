@@ -1606,7 +1606,7 @@ abstract class AppLocalizations {
   /// No description provided for @accountGuest.
   ///
   /// In en, this message translates to:
-  /// **'Not signed in'**
+  /// **'Guest'**
   String get accountGuest;
 
   /// No description provided for @accountSignIn.
@@ -5987,6 +5987,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All history ({count})'**
   String clearHistoryAll(int count);
+
+  /// No description provided for @librarySourceLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get librarySourceLocal;
+
+  /// No description provided for @profileAndSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile & Settings'**
+  String get profileAndSettings;
+
+  /// No description provided for @accountGuestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to sync your YouTube Music library'**
+  String get accountGuestHint;
+
+  /// No description provided for @statsHourlyDistribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly distribution (24h)'**
+  String get statsHourlyDistribution;
+
+  /// No description provided for @statsWeeklyDistribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly distribution'**
+  String get statsWeeklyDistribution;
 }
 
 class _AppLocalizationsDelegate

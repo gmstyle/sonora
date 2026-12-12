@@ -1317,5 +1317,11 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "librarySourceLocal": "Locale",
+  "profileAndSettings": "Profilo e impostazioni",
+  "accountGuest": "Ospite",
+  "accountGuestHint": "Accedi per sincronizzare la tua libreria YouTube Music",
+  "statsHourlyDistribution": "Distribuzione oraria (24h)",
+  "statsWeeklyDistribution": "Distribuzione settimanale"
 }

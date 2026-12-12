@@ -81,11 +81,9 @@ class _SettingsMobileLayoutState extends ConsumerState<SettingsMobileLayout> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        final target = ref.read(mobileLastNonAskBranchProvider);
+        final target = ref.read(mobileLastPrimaryBranchProvider);
         navShell.goBranch(
-          target == kAskBranchIndex || target == kSettingsBranchIndex
-              ? kHomeBranchIndex
-              : target,
+          target == kSettingsBranchIndex ? kHomeBranchIndex : target,
         );
       },
       child: scaffold,

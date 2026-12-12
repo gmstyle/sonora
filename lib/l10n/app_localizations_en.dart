@@ -943,7 +943,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSignedIn => 'Signed in';
 
   @override
-  String get accountGuest => 'Not signed in';
+  String get accountGuest => 'Guest';
 
   @override
   String get accountSignIn => 'Sign in with YouTube';
@@ -3423,4 +3423,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String clearHistoryAll(int count) {
     return 'All history ($count)';
   }
+
+  @override
+  String get librarySourceLocal => 'Local';
+
+  @override
+  String get profileAndSettings => 'Profile & Settings';
+
+  @override
+  String get accountGuestHint => 'Sign in to sync your YouTube Music library';
+
+  @override
+  String get statsHourlyDistribution => 'Hourly distribution (24h)';
+
+  @override
+  String get statsWeeklyDistribution => 'Weekly distribution';
 }
