@@ -68,7 +68,6 @@ class LibrarySplitLayout extends ConsumerWidget {
     required IconData icon,
     required String title,
     required VoidCallback onTap,
-    Widget? trailing,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -105,7 +104,6 @@ class LibrarySplitLayout extends ConsumerWidget {
                   ),
                 ),
               ),
-              ?trailing,
             ],
           ),
         ),
@@ -117,7 +115,6 @@ class LibrarySplitLayout extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final selectedTab = ref.watch(libraryActiveTabProvider);
-    final overflowSelected = selectedTab.isOverflow;
     final headerInset = wide ? 16.0 : 24.0;
 
     return Column(
@@ -139,7 +136,7 @@ class LibrarySplitLayout extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             children: [
-              for (final tab in LibraryTab.primaryTabs)
+              for (final tab in LibraryTab.values)
                 _navRow(
                   context: context,
                   theme: theme,
@@ -150,43 +147,6 @@ class LibrarySplitLayout extends ConsumerWidget {
                     ref.read(libraryActiveTabProvider.notifier).update(tab);
                   },
                 ),
-              PopupMenuButton<LibraryTab>(
-                tooltip: l10n.more,
-                initialValue: overflowSelected ? selectedTab : null,
-                offset: Offset(wide ? 160 : 200, 0),
-                onSelected: (tab) {
-                  ref.read(libraryActiveTabProvider.notifier).update(tab);
-                },
-                itemBuilder: (context) => [
-                  for (final tab in LibraryTab.overflowTabs)
-                    CheckedPopupMenuItem<LibraryTab>(
-                      value: tab,
-                      checked: tab == selectedTab,
-                      child: Text(_tabMeta(tab).getTitle(context)),
-                    ),
-                ],
-                child: IgnorePointer(
-                  child: _navRow(
-                    context: context,
-                    theme: theme,
-                    isSelected: overflowSelected,
-                    icon: overflowSelected
-                        ? _tabMeta(selectedTab).icon
-                        : LucideIcons.ellipsis,
-                    title: overflowSelected
-                        ? _tabMeta(selectedTab).getTitle(context)
-                        : l10n.more,
-                    onTap: () {},
-                    trailing: Icon(
-                      LucideIcons.chevronDown,
-                      size: 18,
-                      color: overflowSelected
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
         ),

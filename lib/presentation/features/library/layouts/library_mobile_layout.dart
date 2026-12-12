@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 
 import '../../../shared/widgets/mobile_shared_top_bar.dart';
@@ -38,8 +37,6 @@ class LibraryMobileLayout extends ConsumerWidget {
     final selectedTab = ref.watch(libraryActiveTabProvider);
     final isListOrGridTab = selectedTab.supportsListGridView;
     final l10n = AppLocalizations.of(context)!;
-    final primaryTabs = LibraryTab.primaryTabs;
-    final overflowSelected = selectedTab.isOverflow;
     final useSharedBar =
         !embedded && MobileTopBarScope.hasSharedTopBar(context);
 
@@ -52,56 +49,19 @@ class LibraryMobileLayout extends ConsumerWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            itemCount: primaryTabs.length + 1,
+            itemCount: LibraryTab.values.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
-              if (i < primaryTabs.length) {
-                final tab = primaryTabs[i];
-                return ChoiceChip(
-                  label: Text(_tabLabel(context, tab)),
-                  selected: tab == selectedTab,
-                  onSelected: (selected) {
-                    if (selected) {
-                      MobileTopBarScope.expand(context);
-                      ref.read(libraryActiveTabProvider.notifier).update(tab);
-                    }
-                  },
-                );
-              }
-
-              return PopupMenuButton<LibraryTab>(
-                tooltip: l10n.more,
-                initialValue: overflowSelected ? selectedTab : null,
-                onSelected: (tab) {
-                  MobileTopBarScope.expand(context);
-                  ref.read(libraryActiveTabProvider.notifier).update(tab);
+              final tab = LibraryTab.values[i];
+              return ChoiceChip(
+                label: Text(_tabLabel(context, tab)),
+                selected: tab == selectedTab,
+                onSelected: (selected) {
+                  if (selected) {
+                    MobileTopBarScope.expand(context);
+                    ref.read(libraryActiveTabProvider.notifier).update(tab);
+                  }
                 },
-                itemBuilder: (context) => [
-                  for (final tab in LibraryTab.overflowTabs)
-                    CheckedPopupMenuItem<LibraryTab>(
-                      value: tab,
-                      checked: tab == selectedTab,
-                      child: Text(_tabLabel(context, tab)),
-                    ),
-                ],
-                child: IgnorePointer(
-                  child: ChoiceChip(
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          overflowSelected
-                              ? _tabLabel(context, selectedTab)
-                              : l10n.more,
-                        ),
-                        const SizedBox(width: 2),
-                        const Icon(LucideIcons.chevronDown, size: 16),
-                      ],
-                    ),
-                    selected: overflowSelected,
-                    onSelected: (_) {},
-                  ),
-                ),
               );
             },
           ),

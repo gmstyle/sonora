@@ -220,13 +220,16 @@ void main() {
       expect(find.byType(NavigationDestination), findsNWidgets(5));
       expect(find.byKey(const Key('mobile-ask-fab')), findsNothing);
 
-      // Tap Library -> segmented source bar shows Local, YT Music, Downloads.
+      // Tap Library -> segmented source bar shows Local, YT Music, Downloads,
+      // and Local Library shows all tabs directly without a "More" overflow menu.
       await tester.tap(find.byIcon(LucideIcons.library));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(find.byKey(const Key('library-source-local')), findsOneWidget);
       expect(find.byKey(const Key('library-source-ytmusic')), findsOneWidget);
       expect(find.byKey(const Key('library-source-downloads')), findsOneWidget);
+      expect(find.byType(PopupMenuButton<LibraryTab>), findsNothing);
+      expect(find.byType(ChoiceChip), findsWidgets);
 
       // Tap YT Music source while guest -> shows sign-in prompt directly.
       await tester.tap(find.byKey(const Key('library-source-ytmusic')));
