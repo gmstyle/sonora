@@ -19,12 +19,15 @@ class PlayVideoIdUseCase {
   final MusicRepository _repo;
   final LibraryRepository? _libraryRepo;
   final bool Function() _isForcedOffline;
+  final Future<bool> Function() _isPhysicalOffline;
 
   PlayVideoIdUseCase(
     this._repo, [
     this._libraryRepo,
     bool Function()? isForcedOffline,
-  ]) : _isForcedOffline = isForcedOffline ?? _neverForcedOffline;
+    Future<bool> Function()? isPhysicalOffline,
+  ]) : _isForcedOffline = isForcedOffline ?? _neverForcedOffline,
+       _isPhysicalOffline = isPhysicalOffline ?? ConnectivityUtils.isOffline;
 
   static bool _neverForcedOffline() => false;
 
@@ -70,7 +73,7 @@ class PlayVideoIdUseCase {
 
     // Cache-only / offline: playable URI without catalog metadata.
     final forcedOffline = _isForcedOffline();
-    final physicalOffline = await ConnectivityUtils.isOffline();
+    final physicalOffline = await _isPhysicalOffline();
     if (forcedOffline || physicalOffline) {
       return QueueTrack(
         videoId: videoId,
@@ -116,7 +119,7 @@ class PlayVideoIdUseCase {
       thumbnailUrl = video.thumbnails.isNotEmpty
           ? video.thumbnails.last.url
           : '';
-      isVideo = true;
+      isVideo = isVideoHint ?? (video.type == 'VIDEO');
       viewCount = video.viewCount;
       publishDate = video.publishDate;
       artistId = primaryArtistId(video.artists);
@@ -172,7 +175,7 @@ class PlayVideoIdUseCase {
     } catch (_) {}
 
     // Fail fast if offline
-    final offline = await ConnectivityUtils.isOffline();
+    final offline = await _isPhysicalOffline();
     if (offline) {
       throw const SocketException('Offline: cannot resolve stream URL.');
     }

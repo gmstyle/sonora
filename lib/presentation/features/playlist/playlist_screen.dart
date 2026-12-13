@@ -685,7 +685,7 @@ class _VideoTracklist extends ConsumerWidget {
                 ? videos[i].thumbnails.last.url
                 : null,
             duration: videos[i].duration,
-            isVideo: true,
+            isVideo: videos[i].type == 'VIDEO',
             isExplicit: videos[i].isExplicit,
             isPlayable: videos[i].isPlayable,
             ytmPlaylistId: isEditable ? playlistId : null,

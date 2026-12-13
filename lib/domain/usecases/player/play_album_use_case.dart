@@ -47,7 +47,7 @@ class PlayAlbumUseCase {
       videoId: s.videoId,
       url: url,
       needsUrl: url == null,
-      isVideo: false,
+      isVideo: s.type == 'VIDEO',
       isExplicit: s.isExplicit,
       artistId: primaryArtistId(s.artists),
       albumId: s.album?.albumId,

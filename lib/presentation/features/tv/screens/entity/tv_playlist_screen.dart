@@ -564,7 +564,7 @@ class _TvPlaylistBodyState extends ConsumerState<_TvPlaylistBody> {
                                               song.thumbnails.isNotEmpty
                                               ? song.thumbnails.last.url
                                               : null,
-                                          isVideo: true,
+                                          isVideo: song.type == 'VIDEO',
                                           isExplicit: song.isExplicit,
                                           isPlayable: song.isPlayable,
                                           ytmPlaylistId: isEditable

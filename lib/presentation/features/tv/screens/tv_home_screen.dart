@@ -314,7 +314,7 @@ class _TvFeaturedRow extends ConsumerWidget {
     }
     if (item is SongDetailed || item is VideoDetailed) {
       final song = item as dynamic;
-      final isVid = item is VideoDetailed || song.type == 'VIDEO';
+      final isVid = song.type == 'VIDEO';
       final artUrl = (song.thumbnails as List).isNotEmpty
           ? song.thumbnails.last.url as String
           : null;
@@ -523,8 +523,7 @@ class _TvHomeSectionShelf extends ConsumerWidget {
                           .read(playerStateProvider.notifier)
                           .playVideoId(
                             song.videoId,
-                            isVideo:
-                                item is VideoDetailed || song.type == 'VIDEO',
+                            isVideo: song.type == 'VIDEO',
                             isExplicit: song.isExplicit,
                           );
                     },
@@ -537,7 +536,7 @@ class _TvHomeSectionShelf extends ConsumerWidget {
               .read(playerStateProvider.notifier)
               .playVideoId(
                 song.videoId,
-                isVideo: item is VideoDetailed || song.type == 'VIDEO',
+                isVideo: song.type == 'VIDEO',
                 isExplicit: song.isExplicit,
               );
         },
@@ -550,7 +549,7 @@ class _TvHomeSectionShelf extends ConsumerWidget {
           thumbnailUrl: song.thumbnails.isNotEmpty
               ? song.thumbnails.last.url
               : null,
-          isVideo: item is VideoDetailed || song.type == 'VIDEO',
+          isVideo: song.type == 'VIDEO',
           isExplicit: song.isExplicit,
           isPlayable: song.isPlayable,
         ),

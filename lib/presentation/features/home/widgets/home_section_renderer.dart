@@ -894,7 +894,7 @@ class _HorizontalCardRowState extends State<_HorizontalCardRow> {
         artist: displayArtists(item.artists),
         duration: item.duration,
         cardWidth: cardWidth,
-        isVideo: true,
+        isVideo: item.type == 'VIDEO',
         artistId: primaryArtistId(item.artists),
         artists: item.artists,
         isExplicit: item.isExplicit,

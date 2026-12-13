@@ -148,7 +148,7 @@ abstract final class AaContentMapper {
     final track = QueueTrack(
       videoId: v.videoId,
       needsUrl: true,
-      isVideo: true,
+      isVideo: v.type == 'VIDEO',
       isExplicit: v.isExplicit,
       artistId: primaryArtistId(v.artists),
       artistsJson: encodeArtistsJson(v.artists),

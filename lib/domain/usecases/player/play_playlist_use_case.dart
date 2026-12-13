@@ -46,7 +46,7 @@ class PlayPlaylistUseCase {
       videoId: v.videoId,
       url: url,
       needsUrl: url == null,
-      isVideo: true,
+      isVideo: v.type == 'VIDEO',
       isExplicit: v.isExplicit,
       artistId: primaryArtistId(v.artists),
       artistsJson: encodeArtistsJson(v.artists),

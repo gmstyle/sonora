@@ -342,12 +342,17 @@ class _RelatedSectionBlockState extends ConsumerState<_RelatedSectionBlock> {
                   ? song.thumbnails.last.url
                   : null,
               duration: song.duration,
+              isVideo: song.type == 'VIDEO',
               isExplicit: song.isExplicit,
               isPlayable: song.isPlayable,
               onTap: song.isPlayable
                   ? () => ref
                         .read(playerStateProvider.notifier)
-                        .playVideoId(song.videoId, isExplicit: song.isExplicit)
+                        .playVideoId(
+                          song.videoId,
+                          isVideo: song.type == 'VIDEO',
+                          isExplicit: song.isExplicit,
+                        )
                   : null,
             ),
           ),

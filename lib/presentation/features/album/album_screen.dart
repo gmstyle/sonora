@@ -358,6 +358,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
                         primaryArtistId(widget.album.songs[i].artists) ??
                         primaryArtistId(widget.album.artists),
                     playCount: widget.album.songs[i].playCount,
+                    isVideo: widget.album.songs[i].type == 'VIDEO',
                     isExplicit: widget.album.songs[i].isExplicit,
                     isPlayable: widget.album.songs[i].isPlayable,
                     onTap: () => _playSong(context, ref, i),

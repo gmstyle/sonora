@@ -174,13 +174,14 @@ class GetPlaylistSuggestionsUseCase {
         return watch.tracks
             .map(
               (t) => VideoDetailed(
-                type: 'SONG',
+                type: isMusicVideoType(t.musicVideoType) ? 'VIDEO' : 'SONG',
                 videoId: t.videoId,
                 name: t.title,
                 artists: t.artists,
                 duration: t.duration > 0 ? t.duration : null,
                 thumbnails: t.thumbnails,
                 isExplicit: t.isExplicit,
+                musicVideoType: t.musicVideoType,
               ),
             )
             .toList();
@@ -192,13 +193,14 @@ class GetPlaylistSuggestionsUseCase {
         return songs
             .map(
               (s) => VideoDetailed(
-                type: 'SONG',
+                type: s.type,
                 videoId: s.videoId,
                 name: s.name,
                 artists: s.artists,
                 duration: s.duration,
                 thumbnails: s.thumbnails,
                 isExplicit: s.isExplicit,
+                musicVideoType: s.musicVideoType,
               ),
             )
             .toList();

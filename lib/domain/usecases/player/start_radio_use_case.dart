@@ -115,7 +115,7 @@ class StartRadioUseCase {
 
   UpNextsDetails _watchTrackToUpNext(WatchTrack track) {
     return UpNextsDetails(
-      type: 'SONG',
+      type: isMusicVideoType(track.musicVideoType) ? 'VIDEO' : 'SONG',
       videoId: track.videoId,
       title: track.title,
       artists: track.artists,
@@ -123,6 +123,7 @@ class StartRadioUseCase {
       duration: track.duration,
       thumbnails: track.thumbnails,
       isExplicit: track.isExplicit,
+      musicVideoType: track.musicVideoType,
     );
   }
 }

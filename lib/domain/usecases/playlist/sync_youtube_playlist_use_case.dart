@@ -73,7 +73,7 @@ class SyncYoutubePlaylistUseCase {
         artistsJson: encodeArtistsJson(video.artists),
         thumbnailUrl: thumbUrl,
         duration: video.duration,
-        isVideo: false,
+        isVideo: video.type == 'VIDEO',
         isExplicit: video.isExplicit,
       );
     }

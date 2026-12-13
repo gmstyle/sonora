@@ -344,7 +344,7 @@ class _SearchResults extends ConsumerWidget {
           .read(playerStateProvider.notifier)
           .playVideoId(
             result.videoId,
-            isVideo: false,
+            isVideo: result.type == 'VIDEO',
             isExplicit: result.isExplicit,
           );
     } else if (result is VideoDetailed) {
@@ -358,7 +358,7 @@ class _SearchResults extends ConsumerWidget {
           .read(playerStateProvider.notifier)
           .playVideoId(
             result.videoId,
-            isVideo: true,
+            isVideo: result.type == 'VIDEO',
             isExplicit: result.isExplicit,
           );
     } else if (result is ArtistDetailed) {
@@ -938,6 +938,7 @@ class _SearchResults extends ConsumerWidget {
         albumId: result.album?.albumId,
         artistId: primaryArtistId(result.artists),
         playCount: result.playCount,
+        isVideo: result.type == 'VIDEO',
         isExplicit: result.isExplicit,
         isPlayable: result.isPlayable,
       );
@@ -952,7 +953,7 @@ class _SearchResults extends ConsumerWidget {
             ? result.thumbnails.last.url
             : null,
         duration: result.duration,
-        isVideo: true,
+        isVideo: result.type == 'VIDEO',
         playCount: result.viewCount,
         artistId: primaryArtistId(result.artists),
         isExplicit: result.isExplicit,

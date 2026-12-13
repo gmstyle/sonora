@@ -255,7 +255,7 @@ class RefreshLinkedPlaylistUseCase {
             ? video.thumbnails.last.url
             : null,
         duration: video.duration,
-        isVideo: false,
+        isVideo: video.type == 'VIDEO',
         isExplicit: video.isExplicit,
       );
     }).toList();
