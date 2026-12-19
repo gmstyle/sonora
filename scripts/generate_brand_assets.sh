@@ -32,4 +32,4 @@ mkdir -p "$RES/drawable-xhdpi"
   -resize 320x180! -depth 8 -strip "$RES/drawable-xhdpi/tv_banner.png"
 echo "  $RES/drawable-xhdpi/tv_banner.png"
 
-echo "Done. Next: dart run flutter_launcher_icons"
+echo "Done. Next: dart pub global run flutter_launcher_icons (first time: dart pub global activate flutter_launcher_icons)"
