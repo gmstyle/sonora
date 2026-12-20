@@ -33,7 +33,6 @@ class MobilePlayerLayout extends ConsumerWidget {
     required this.albumName,
     required this.playerState,
     required this.playerNotifier,
-    required this.hasSleepTimer,
     required this.availHeight,
     required this.availWidth,
     required this.bottomInset,
@@ -47,7 +46,6 @@ class MobilePlayerLayout extends ConsumerWidget {
   final String? albumName;
   final PlayerState playerState;
   final PlayerNotifier playerNotifier;
-  final bool hasSleepTimer;
   final double availHeight;
   final double availWidth;
   final double bottomInset;
@@ -93,7 +91,12 @@ class MobilePlayerLayout extends ConsumerWidget {
                   ),
                 ),
               ),
-              TopBar(currentSong: currentSong, albumName: albumName),
+              TopBar(
+                currentSong: currentSong,
+                albumName: albumName,
+                showCastButton: true,
+                showUtilityBadge: true,
+              ),
               SizedBox(height: tight ? 8 : 16),
               Expanded(
                 child: panelOpen
@@ -113,14 +116,7 @@ class MobilePlayerLayout extends ConsumerWidget {
               SizedBox(height: gap),
               const PlayerControls(),
               const SizedBox(height: 8),
-              buildBottomActionsRow(
-                context,
-                ref,
-                hasSleepTimer,
-                playerNotifier,
-                activeView,
-                isMobile: true,
-              ),
+              MobilePlayerViewBar(activeView: activeView),
               SizedBox(height: tight ? 8 : 16),
             ],
           ),
@@ -208,7 +204,12 @@ class MobilePlayerLayout extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TopBar(currentSong: currentSong, albumName: albumName),
+        TopBar(
+          currentSong: currentSong,
+          albumName: albumName,
+          showCastButton: true,
+          showUtilityBadge: true,
+        ),
         const SizedBox(height: 8),
         buildTrackInfoAndLikeRow(context, ref, currentSong),
         const SizedBox(height: 8),
@@ -216,14 +217,7 @@ class MobilePlayerLayout extends ConsumerWidget {
         const SizedBox(height: 8),
         const PlayerControls(),
         const SizedBox(height: 4),
-        buildBottomActionsRow(
-          context,
-          ref,
-          hasSleepTimer,
-          playerNotifier,
-          activeView,
-          isMobile: true,
-        ),
+        MobilePlayerViewBar(activeView: activeView),
       ],
     );
   }

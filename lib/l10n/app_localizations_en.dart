@@ -1783,6 +1783,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickActionPlaylist => 'Playlist';
 
   @override
+  String get quickActionTimer => 'Timer';
+
+  @override
+  String get playerTabNotes => 'Notes';
+
+  @override
+  String get playerTabRelated => 'Related';
+
+  @override
+  String get playerTabAsk => 'Ask';
+
+  @override
   String get goToArtist => 'Go to Artist';
 
   @override

@@ -153,7 +153,11 @@ class WidePlayerLayout extends ConsumerWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(8, tight ? 4 : 8, 8, 0),
-            child: TopBar(currentSong: currentSong, albumName: albumName),
+            child: TopBar(
+              currentSong: currentSong,
+              albumName: albumName,
+              showUtilityBadge: tablet,
+            ),
           ),
           Expanded(
             child: Row(

@@ -144,6 +144,7 @@ class ContextMenuSheet {
     String? date,
     void Function(String podcastBrowseId)? onGoToPodcast,
     VoidCallback? onRemoveFromHistory,
+    bool showPlayerTools = false,
   }) {
     final hideGoToPodcast =
         podcastBrowseId != null &&
@@ -160,6 +161,7 @@ class ContextMenuSheet {
         onGoToPodcast: onGoToPodcast,
         hideGoToPodcast: hideGoToPodcast,
         onRemoveFromHistory: onRemoveFromHistory,
+        showPlayerTools: showPlayerTools,
       ),
     );
   }

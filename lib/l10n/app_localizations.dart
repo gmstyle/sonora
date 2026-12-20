@@ -3001,6 +3001,30 @@ abstract class AppLocalizations {
   /// **'Playlist'**
   String get quickActionPlaylist;
 
+  /// No description provided for @quickActionTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer'**
+  String get quickActionTimer;
+
+  /// No description provided for @playerTabNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get playerTabNotes;
+
+  /// No description provided for @playerTabRelated.
+  ///
+  /// In en, this message translates to:
+  /// **'Related'**
+  String get playerTabRelated;
+
+  /// No description provided for @playerTabAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask'**
+  String get playerTabAsk;
+
   /// No description provided for @goToArtist.
   ///
   /// In en, this message translates to:

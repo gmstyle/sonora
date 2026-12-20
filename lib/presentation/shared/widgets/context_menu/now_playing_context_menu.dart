@@ -6,12 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/link/sonora_link.dart';
 import '../../../../core/utils/artists_utils.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../features/player/widgets/equalizer_panel.dart';
+import '../../../features/player/widgets/player_shared_widgets.dart';
 import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/android_tv_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/download_provider.dart';
+import '../../../providers/equalizer_provider.dart';
 import '../../../providers/library_notifier.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/start_radio_use_case_provider.dart';
@@ -112,6 +116,15 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
     });
 
     final resolvedArtistId = primaryArtistId(resolvedArtists) ?? artistId;
+    final eqEnabled = ref.watch(
+      equalizerNotifierProvider.select((s) => s.enabled),
+    );
+    final sleepRemaining = ref.watch(
+      playerStateProvider.select((s) => s.sleepTimerRemaining),
+    );
+    final hasSleepTimer = ref.watch(
+      playerStateProvider.select((s) => s.hasSleepTimer),
+    );
 
     return SafeArea(
       child: Column(
@@ -201,7 +214,68 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (!isTv)
+                    ContextQuickActionRow(
+                      actions: [
+                        ContextQuickAction(
+                          icon: LucideIcons.sliders,
+                          label: l10n.equalizer,
+                          isActive: eqEnabled,
+                          onTap: () {
+                            final rootCtx = Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).context;
+                            Navigator.pop(context);
+                            if (rootCtx.mounted) {
+                              EqualizerPanel.show(rootCtx);
+                            }
+                          },
+                        ),
+                        ContextQuickAction(
+                          icon: LucideIcons.timer,
+                          label: sleepRemaining != null
+                              ? '${sleepRemaining.inMinutes.clamp(1, 999)}m'
+                              : l10n.quickActionTimer,
+                          tooltip: hasSleepTimer
+                              ? l10n.sleepTimerActive
+                              : l10n.sleepTimer,
+                          isActive: hasSleepTimer,
+                          onTap: () {
+                            final rootCtx = Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).context;
+                            Navigator.pop(context);
+                            if (rootCtx.mounted) {
+                              showPlayerTimerDialog(rootCtx, player);
+                            }
+                          },
+                        ),
+                        ContextQuickAction(
+                          icon: LucideIcons.share2,
+                          label: l10n.share,
+                          onTap: () {
+                            final share = shareSonoraLinkFromMenu(
+                              ref,
+                              context,
+                              link: SonoraLink(
+                                kind: SonoraLinkKind.track,
+                                id: videoId,
+                              ),
+                              title: title,
+                              subtitle: artist,
+                            );
+                            Navigator.pop(context);
+                            unawaited(share);
+                          },
+                        ),
+                      ],
+                    ),
                   ContextQuickActionRow(
+                    padding: !isTv
+                        ? const EdgeInsets.fromLTRB(12, 2, 12, 6)
+                        : const EdgeInsets.fromLTRB(12, 10, 12, 6),
                     actions: [
                       ContextQuickAction(
                         icon: LucideIcons.radio,
@@ -257,18 +331,24 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                         label: l10n.quickActionPlaylist,
                         tooltip: l10n.addToPlaylist,
                         onTap: () {
-                          Navigator.pop(context);
-                          showPlaylistPicker(
+                          final rootCtx = Navigator.of(
                             context,
-                            ref,
-                            videoId,
-                            title: title,
-                            artist: artist,
-                            artistsJson: resolvedArtistsJson,
-                            thumbnailUrl: thumbnailUrl,
-                            isExplicit: isExplicit,
-                            duration: duration,
-                          );
+                            rootNavigator: true,
+                          ).context;
+                          Navigator.pop(context);
+                          if (rootCtx.mounted) {
+                            showPlaylistPicker(
+                              rootCtx,
+                              ref,
+                              videoId,
+                              title: title,
+                              artist: artist,
+                              artistsJson: resolvedArtistsJson,
+                              thumbnailUrl: thumbnailUrl,
+                              isExplicit: isExplicit,
+                              duration: duration,
+                            );
+                          }
                         },
                       ),
                     ],

@@ -4,13 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/link/sonora_link.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../domain/models/queue_track.dart';
 import '../../../../domain/usecases/player/play_video_id_use_case.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../features/player/widgets/equalizer_panel.dart';
+import '../../../features/player/widgets/player_shared_widgets.dart';
 import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/android_tv_provider.dart';
+import '../../../providers/equalizer_provider.dart';
 import '../../../providers/library_notifier.dart';
 import '../../../providers/play_video_id_use_case_provider.dart';
 import '../../../providers/player_provider.dart';
@@ -29,6 +33,7 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
   final void Function(String podcastBrowseId)? onGoToPodcast;
   final bool hideGoToPodcast;
   final VoidCallback? onRemoveFromHistory;
+  final bool showPlayerTools;
 
   const EpisodeContextMenuSheet({
     super.key,
@@ -41,10 +46,26 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
     this.onGoToPodcast,
     this.hideGoToPodcast = false,
     this.onRemoveFromHistory,
+    this.showPlayerTools = false,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isTv = ref.watch(isAndroidTvProvider);
+    final isWide = MediaQuery.sizeOf(context).width >= kExpandedBreakpoint;
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final eqEnabled = showPlayerTools
+        ? ref.watch(equalizerNotifierProvider.select((s) => s.enabled))
+        : false;
+    final sleepRemaining = showPlayerTools
+        ? ref.watch(playerStateProvider.select((s) => s.sleepTimerRemaining))
+        : null;
+    final hasSleepTimer = showPlayerTools
+        ? ref.watch(playerStateProvider.select((s) => s.hasSleepTimer))
+        : false;
+    final player = ref.read(playerStateProvider.notifier);
+
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -75,11 +96,7 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
                         Text(
                           podcastName!,
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                              ?.copyWith(color: cs.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -87,6 +104,20 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (isWide && !isTv) ...[
+                  const SizedBox(width: 6),
+                  IconButton(
+                    icon: const Icon(LucideIcons.x, size: 18),
+                    tooltip: l10n.close,
+                    onPressed: () => Navigator.pop(context),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(34, 34),
+                      fixedSize: const Size(34, 34),
+                      padding: EdgeInsets.zero,
+                      foregroundColor: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -96,24 +127,82 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ActionTile(
-                    icon: LucideIcons.play,
-                    label: AppLocalizations.of(context)!.playNow,
-                    onTap: () {
-                      final useCase = ref.read(playVideoIdUseCaseProvider);
-                      final player = ref.read(playerStateProvider.notifier);
-                      final feedback = ref.read(
-                        actionFeedbackProvider.notifier,
-                      );
-                      final l10n = AppLocalizations.of(context)!;
-                      Navigator.pop(context);
-                      _playEpisode(useCase, player, feedback, l10n);
-                    },
-                  ),
+                  if (showPlayerTools && !isTv)
+                    ContextQuickActionRow(
+                      actions: [
+                        ContextQuickAction(
+                          icon: LucideIcons.sliders,
+                          label: l10n.equalizer,
+                          isActive: eqEnabled,
+                          onTap: () {
+                            final rootCtx = Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).context;
+                            Navigator.pop(context);
+                            if (rootCtx.mounted) {
+                              EqualizerPanel.show(rootCtx);
+                            }
+                          },
+                        ),
+                        ContextQuickAction(
+                          icon: LucideIcons.timer,
+                          label: sleepRemaining != null
+                              ? '${sleepRemaining.inMinutes.clamp(1, 999)}m'
+                              : l10n.quickActionTimer,
+                          tooltip: hasSleepTimer
+                              ? l10n.sleepTimerActive
+                              : l10n.sleepTimer,
+                          isActive: hasSleepTimer,
+                          onTap: () {
+                            final rootCtx = Navigator.of(
+                              context,
+                              rootNavigator: true,
+                            ).context;
+                            Navigator.pop(context);
+                            if (rootCtx.mounted) {
+                              showPlayerTimerDialog(rootCtx, player);
+                            }
+                          },
+                        ),
+                        ContextQuickAction(
+                          icon: LucideIcons.share2,
+                          label: l10n.share,
+                          onTap: () {
+                            final share = shareSonoraLinkFromMenu(
+                              ref,
+                              context,
+                              link: SonoraLink(
+                                kind: SonoraLinkKind.episode,
+                                id: videoId,
+                              ),
+                              title: name,
+                              subtitle: podcastName,
+                            );
+                            Navigator.pop(context);
+                            unawaited(share);
+                          },
+                        ),
+                      ],
+                    ),
+                  if (!showPlayerTools)
+                    ActionTile(
+                      icon: LucideIcons.play,
+                      label: l10n.playNow,
+                      onTap: () {
+                        final useCase = ref.read(playVideoIdUseCaseProvider);
+                        final player = ref.read(playerStateProvider.notifier);
+                        final feedback = ref.read(
+                          actionFeedbackProvider.notifier,
+                        );
+                        Navigator.pop(context);
+                        _playEpisode(useCase, player, feedback, l10n);
+                      },
+                    ),
                   if (podcastBrowseId != null && !hideGoToPodcast)
                     ActionTile(
                       icon: LucideIcons.micVocal,
-                      label: AppLocalizations.of(context)!.goToPodcast,
+                      label: l10n.goToPodcast,
                       onTap: () {
                         final browseId = podcastBrowseId!;
                         final goToPodcast = onGoToPodcast;
@@ -133,10 +222,10 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
                     thumbnailUrl: thumbnailUrl,
                     date: date,
                   ),
-                  if (!ref.watch(isAndroidTvProvider))
+                  if (!isTv && !showPlayerTools)
                     ActionTile(
                       icon: LucideIcons.share2,
-                      label: AppLocalizations.of(context)!.share,
+                      label: l10n.share,
                       onTap: () {
                         final share = shareSonoraLinkFromMenu(
                           ref,
@@ -155,7 +244,7 @@ class EpisodeContextMenuSheet extends ConsumerWidget {
                   if (onRemoveFromHistory != null)
                     ActionTile(
                       icon: LucideIcons.trash2,
-                      label: AppLocalizations.of(context)!.removeFromHistory,
+                      label: l10n.removeFromHistory,
                       onTap: () {
                         Navigator.pop(context);
                         onRemoveFromHistory!();

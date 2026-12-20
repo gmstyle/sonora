@@ -74,7 +74,6 @@ void main() {
                     albumName: 'North',
                     playerState: _seed,
                     playerNotifier: ref.read(playerStateProvider.notifier),
-                    hasSleepTimer: false,
                     availHeight: size.height,
                     availWidth: size.width,
                     bottomInset: 0,

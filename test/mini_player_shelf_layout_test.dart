@@ -493,7 +493,7 @@ void main() {
   );
 
   testWidgets(
-    'signed-in mobile mini player shows YTM like left of local heart without overflow and calls rateSong',
+    'signed-in mobile mini player keeps only local heart without YTM like button or overflow',
     (tester) async {
       final repo = _FakeRepo();
       final richSong = MediaItem(
@@ -543,18 +543,10 @@ void main() {
 
       final ytmFinder = find.byKey(const Key('player-ytm-like-button'));
       final heartFinder = find.byIcon(Icons.favorite_border);
-      expect(ytmFinder, findsOneWidget);
+      expect(ytmFinder, findsNothing);
       expect(heartFinder, findsOneWidget);
       expect(tester.getSize(find.byType(PlayerSheetMobile)).height, 60);
-      expect(
-        tester.getRect(ytmFinder).left,
-        lessThan(tester.getRect(heartFinder).left),
-      );
       expect(tester.takeException(), isNull);
-
-      await tester.tap(ytmFinder);
-      await tester.pumpAndSettle();
-      expect(repo.rateCalls, contains('vid1:like'));
     },
   );
 

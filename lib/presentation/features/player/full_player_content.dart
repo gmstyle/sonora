@@ -191,7 +191,6 @@ class _FullPlayerContentState extends ConsumerState<FullPlayerContent> {
               albumName: layoutArgs.albumName,
               playerState: layoutArgs.playerState,
               playerNotifier: layoutArgs.playerNotifier,
-              hasSleepTimer: layoutArgs.hasSleepTimer,
               availHeight: layoutArgs.availHeight,
               availWidth: layoutArgs.availWidth,
               bottomInset: layoutArgs.bottomInset,

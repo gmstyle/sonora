@@ -525,22 +525,262 @@ void _toggleQueue(
   }
 }
 
+/// Clean segmented view-switcher bar for the mobile full player (A1).
+///
+/// Shows only tabs that swap the central stage (`Lyrics`/`Notes`, `Queue`,
+/// `Related`, and `Ask` when enabled). Utility tools (`EQ`, `Timer`, `Share`)
+/// live in `TopBar`'s overflow menu and `Cast` sits directly in `TopBar`.
+class MobilePlayerViewBar extends ConsumerWidget {
+  const MobilePlayerViewBar({super.key, required this.activeView});
+
+  final PlayerSubView activeView;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final pc = PlayerColors.of(context);
+    final isVideo = ref.watch(playerStateProvider.select((s) => s.isVideo));
+    final current = ref.watch(playerStateProvider.select((s) => s.currentSong));
+    final track = current != null ? QueueTrack.fromMediaItem(current) : null;
+    final isEpisode = track?.isEpisode == true;
+    final podcastBrowseId = track?.podcastBrowseId;
+    final showRelated =
+        !isEpisode || (podcastBrowseId != null && podcastBrowseId.isNotEmpty);
+    final isOffline = ref.watch(isOfflineProvider);
+    final askCaps = ref.watch(askCapabilitiesProvider).asData?.value;
+    final insightsOpen = ref.watch(playerInsightsProvider).isOpen;
+    final showPlayerAsk =
+        !isEpisode && !isOffline && (askCaps?.canPlayerInsights ?? false);
+
+    final tabs = <Widget>[
+      if (!isVideo && !isEpisode)
+        _PlayerViewTabButton(
+          icon: LucideIcons.micVocal,
+          label: l10n.lyrics,
+          active: activeView == PlayerSubView.lyrics,
+          accent: pc.accent,
+          onTap: () {
+            ref.read(playerInsightsProvider.notifier).dismiss();
+            ref
+                .read(playerSubViewProvider.notifier)
+                .set(
+                  activeView == PlayerSubView.lyrics
+                      ? PlayerSubView.none
+                      : PlayerSubView.lyrics,
+                );
+          },
+        ),
+      if (isEpisode)
+        _PlayerViewTabButton(
+          icon: LucideIcons.fileText,
+          label: l10n.playerTabNotes,
+          tooltip: l10n.showNotes,
+          active: activeView == PlayerSubView.notes,
+          accent: pc.accent,
+          onTap: () {
+            ref.read(playerInsightsProvider.notifier).dismiss();
+            ref
+                .read(playerSubViewProvider.notifier)
+                .set(
+                  activeView == PlayerSubView.notes
+                      ? PlayerSubView.none
+                      : PlayerSubView.notes,
+                );
+          },
+        ),
+      _PlayerViewTabButton(
+        icon: LucideIcons.listMusic,
+        label: l10n.queue,
+        active: activeView == PlayerSubView.queue,
+        accent: pc.accent,
+        onTap: () {
+          ref.read(playerInsightsProvider.notifier).dismiss();
+          ref
+              .read(playerSubViewProvider.notifier)
+              .set(
+                activeView == PlayerSubView.queue
+                    ? PlayerSubView.none
+                    : PlayerSubView.queue,
+              );
+        },
+      ),
+      if (showRelated)
+        _PlayerViewTabButton(
+          icon: LucideIcons.orbit,
+          label: l10n.playerTabRelated,
+          tooltip: l10n.related,
+          active: activeView == PlayerSubView.related,
+          enabled: !isOffline,
+          accent: pc.accent,
+          onTap: () {
+            ref.read(playerInsightsProvider.notifier).dismiss();
+            ref
+                .read(playerSubViewProvider.notifier)
+                .set(
+                  activeView == PlayerSubView.related
+                      ? PlayerSubView.none
+                      : PlayerSubView.related,
+                );
+          },
+        ),
+      if (showPlayerAsk)
+        _PlayerViewTabButton(
+          customIcon: AskIcon(
+            size: 16,
+            color: insightsOpen ? pc.accent : pc.iconSecondary,
+          ),
+          label: l10n.playerTabAsk,
+          tooltip: l10n.playerAskCuriosities,
+          active: insightsOpen,
+          accent: pc.accent,
+          onTap: () {
+            if (insightsOpen) {
+              ref.read(playerInsightsProvider.notifier).dismiss();
+            } else {
+              PlayerInsightsOverlay.open(context, ref);
+            }
+          },
+        ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: pc.titlePrimary.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: pc.titlePrimary.withValues(alpha: 0.10)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final iconOnly =
+              constraints.maxWidth.isFinite &&
+              tabs.isNotEmpty &&
+              (constraints.maxWidth / tabs.length) < 78;
+          return Row(
+            children: [
+              for (var i = 0; i < tabs.length; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: iconOnly
+                      ? _wrapIconOnly(tabs[i] as _PlayerViewTabButton)
+                      : tabs[i],
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _wrapIconOnly(_PlayerViewTabButton tab) => _PlayerViewTabButton(
+    icon: tab.icon,
+    customIcon: tab.customIcon,
+    label: tab.label,
+    tooltip: tab.tooltip,
+    active: tab.active,
+    enabled: tab.enabled,
+    accent: tab.accent,
+    showLabel: false,
+    onTap: tab.onTap,
+  );
+}
+
+class _PlayerViewTabButton extends StatelessWidget {
+  const _PlayerViewTabButton({
+    this.icon,
+    this.customIcon,
+    required this.label,
+    this.tooltip,
+    required this.active,
+    this.enabled = true,
+    required this.accent,
+    this.showLabel = true,
+    required this.onTap,
+  });
+
+  final IconData? icon;
+  final Widget? customIcon;
+  final String label;
+  final String? tooltip;
+  final bool active;
+  final bool enabled;
+  final Color accent;
+  final bool showLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pc = PlayerColors.of(context);
+    final fg = active ? accent : pc.iconSecondary;
+    final button = Opacity(
+      opacity: enabled ? 1.0 : 0.4,
+      child: Material(
+        color: active ? accent.withValues(alpha: 0.18) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 42),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: showLabel
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        customIcon ?? Icon(icon, size: 16, color: fg),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: fg,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Center(
+                      child: customIcon ?? Icon(icon, size: 18, color: fg),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final effectiveTooltip = showLabel ? tooltip : (tooltip ?? label);
+    if (effectiveTooltip == null) return button;
+    return Tooltip(message: effectiveTooltip, child: button);
+  }
+}
+
 /// Row of actions: share, cast, lyrics/notes toggle, related, queue, sleep timer.
+///
+/// On compact/tablet bars (`compactActions: true`), keeps only the 4 primary
+/// actions (`Lyrics`/`Notes`, `Ask`, `Queue`, `Cast`); `Share`, `Equalizer`,
+/// and `Sleep Timer` live in `TopBar`'s overflow menu.
 Widget buildBottomActionsRow(
   BuildContext context,
   WidgetRef ref,
   bool hasTimer,
   PlayerNotifier playerNotifier,
   PlayerSubView activeView, {
-  bool isMobile = false,
   bool queueOpensDrawer = false,
   bool showRelatedToggle = true,
   bool compactActions = false,
 }) {
-  final theme = Theme.of(context);
+  final pc = PlayerColors.of(context);
   final l10n = AppLocalizations.of(context)!;
-  final isVideo = ref.watch(playerStateProvider).isVideo;
-  final current = ref.watch(playerStateProvider).currentSong;
+  final isVideo = ref.watch(playerStateProvider.select((s) => s.isVideo));
+  final current = ref.watch(playerStateProvider.select((s) => s.currentSong));
+  final eqEnabled = ref.watch(
+    equalizerNotifierProvider.select((s) => s.enabled),
+  );
   final track = current != null ? QueueTrack.fromMediaItem(current) : null;
   final isEpisode = track?.isEpisode == true;
   final podcastBrowseId = track?.podcastBrowseId;
@@ -552,67 +792,58 @@ Widget buildBottomActionsRow(
   final showPlayerAsk =
       !isEpisode && !isOffline && (askCaps?.canPlayerInsights ?? false);
 
-  // Tablet/landscape-split right column can be ~300px (Mi A1); 7×48 buttons
-  // overflow. Compact + FittedBox whenever width is tight, not only mobile.
+  // Tablet/landscape-split right column can be ~300px; compact keeps only the
+  // 4 primary controls so icons never crowd.
   return LayoutBuilder(
     builder: (context, constraints) {
-      final compact = compactActions || isMobile || constraints.maxWidth < 360;
-      final double iconSize = compact ? 18.0 : 22.0;
+      final compact = compactActions || constraints.maxWidth < 360;
+      final double iconSize = compact ? 20.0 : 22.0;
       final ButtonStyle? actionStyle = compact
           ? IconButton.styleFrom(
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.compact,
-              minimumSize: const Size(36, 36),
+              minimumSize: const Size(38, 38),
               padding: const EdgeInsets.all(6),
             )
           : null;
 
       final row = Row(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: isMobile
-            ? MainAxisAlignment.spaceBetween
-            : MainAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          IconButton(
-            style: actionStyle,
-            icon: Icon(LucideIcons.share2, size: iconSize),
-            onPressed: () async {
-              final currentSong = ref.read(playerStateProvider).currentSong;
-              if (currentSong == null) return;
-              final track = QueueTrack.fromMediaItem(currentSong);
-              final result = await shareSonoraLink(
-                SonoraLink(
-                  kind: track.isEpisode
-                      ? SonoraLinkKind.episode
-                      : SonoraLinkKind.track,
-                  id: track.videoId,
-                ),
-                title: currentSong.title,
-                subtitle: currentSong.artist,
-              );
-              if (result == SonoraShareResult.copied && context.mounted) {
-                ref
-                    .read(actionFeedbackProvider.notifier)
-                    .report(l10n.linkCopied);
-              }
-            },
-            tooltip: l10n.share,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          if (!isEpisode &&
-              track != null &&
-              ref.watch(youtubeAccountProvider).signedIn)
-            YtmPlayerPlaylistButton(
-              videoId: track.videoId,
-              iconSize: iconSize,
-              color: theme.colorScheme.onSurfaceVariant,
+          if (!compactActions)
+            IconButton(
+              style: actionStyle,
+              icon: Icon(LucideIcons.share2, size: iconSize),
+              onPressed: () async {
+                final currentSong = ref.read(playerStateProvider).currentSong;
+                if (currentSong == null) return;
+                final track = QueueTrack.fromMediaItem(currentSong);
+                final result = await shareSonoraLink(
+                  SonoraLink(
+                    kind: track.isEpisode
+                        ? SonoraLinkKind.episode
+                        : SonoraLinkKind.track,
+                    id: track.videoId,
+                  ),
+                  title: currentSong.title,
+                  subtitle: currentSong.artist,
+                );
+                if (result == SonoraShareResult.copied && context.mounted) {
+                  ref
+                      .read(actionFeedbackProvider.notifier)
+                      .report(l10n.linkCopied);
+                }
+              },
+              tooltip: l10n.share,
+              color: pc.iconSecondary,
+            ),
+          if (!compactActions)
+            CastButton(
+              size: iconSize,
+              color: pc.iconSecondary,
               style: actionStyle,
             ),
-          CastButton(
-            size: iconSize,
-            color: theme.colorScheme.onSurfaceVariant,
-            style: actionStyle,
-          ),
           if (!isVideo && !isEpisode)
             IconButton(
               style: actionStyle,
@@ -620,8 +851,8 @@ Widget buildBottomActionsRow(
                 LucideIcons.micVocal,
                 size: iconSize,
                 color: activeView == PlayerSubView.lyrics
-                    ? PlayerColors.of(context).accent
-                    : theme.colorScheme.onSurfaceVariant,
+                    ? pc.accent
+                    : pc.iconSecondary,
               ),
               onPressed: () {
                 ref.read(playerInsightsProvider.notifier).dismiss();
@@ -642,8 +873,8 @@ Widget buildBottomActionsRow(
                 LucideIcons.fileText,
                 size: iconSize,
                 color: activeView == PlayerSubView.notes
-                    ? PlayerColors.of(context).accent
-                    : theme.colorScheme.onSurfaceVariant,
+                    ? pc.accent
+                    : pc.iconSecondary,
               ),
               onPressed: () {
                 ref.read(playerInsightsProvider.notifier).dismiss();
@@ -662,9 +893,7 @@ Widget buildBottomActionsRow(
               style: actionStyle,
               icon: AskIcon(
                 size: iconSize,
-                color: insightsOpen
-                    ? PlayerColors.of(context).accent
-                    : theme.colorScheme.onSurfaceVariant,
+                color: insightsOpen ? pc.accent : pc.iconSecondary,
               ),
               onPressed: () {
                 if (insightsOpen) {
@@ -682,8 +911,8 @@ Widget buildBottomActionsRow(
                 LucideIcons.orbit,
                 size: iconSize,
                 color: activeView == PlayerSubView.related
-                    ? PlayerColors.of(context).accent
-                    : theme.colorScheme.onSurfaceVariant,
+                    ? pc.accent
+                    : pc.iconSecondary,
               ),
               onPressed: isOffline
                   ? null
@@ -705,45 +934,42 @@ Widget buildBottomActionsRow(
               LucideIcons.listMusic,
               size: iconSize,
               color: _queueActionActive(ref, activeView, queueOpensDrawer)
-                  ? PlayerColors.of(context).accent
-                  : theme.colorScheme.onSurfaceVariant,
+                  ? pc.accent
+                  : pc.iconSecondary,
             ),
             onPressed: () => _toggleQueue(ref, activeView, queueOpensDrawer),
             tooltip: l10n.queue,
           ),
-          IconButton(
-            style: actionStyle,
-            icon: Icon(
-              LucideIcons.sliders,
+          if (compactActions)
+            CastButton(
               size: iconSize,
-              color: ref.watch(equalizerNotifierProvider).enabled
-                  ? PlayerColors.of(context).accent
-                  : theme.colorScheme.onSurfaceVariant,
+              color: pc.iconSecondary,
+              style: actionStyle,
             ),
-            onPressed: () => EqualizerPanel.show(context),
-            tooltip: l10n.equalizer,
-          ),
-          IconButton(
-            style: actionStyle,
-            icon: Icon(
-              LucideIcons.timer,
-              size: iconSize,
-              color: hasTimer
-                  ? PlayerColors.of(context).accent
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
+          if (!compactActions)
+            IconButton(
+              style: actionStyle,
+              icon: Icon(
+                LucideIcons.sliders,
+                size: iconSize,
+                color: eqEnabled ? pc.accent : pc.iconSecondary,
+              ),
+              onPressed: () => EqualizerPanel.show(context),
+              tooltip: l10n.equalizer,
             ),
-            onPressed: () => showPlayerTimerDialog(context, playerNotifier),
-            tooltip: hasTimer ? l10n.sleepTimerActive : l10n.sleepTimer,
-          ),
+          if (!compactActions)
+            IconButton(
+              style: actionStyle,
+              icon: Icon(
+                LucideIcons.timer,
+                size: iconSize,
+                color: hasTimer ? pc.accent : pc.iconSecondary,
+              ),
+              onPressed: () => showPlayerTimerDialog(context, playerNotifier),
+              tooltip: hasTimer ? l10n.sleepTimerActive : l10n.sleepTimer,
+            ),
         ],
       );
-
-      if (isMobile) {
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: row.children,
-        );
-      }
 
       return Align(
         alignment: Alignment.centerRight,
@@ -775,11 +1001,8 @@ void showPlayerTimerDialog(BuildContext context, PlayerNotifier notifier) {
             children: [
               Text(
                 routeL10n.sleepTimer,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+                style: Theme.of(routeCtx).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
               ),
               if (isWide)
                 IconButton(

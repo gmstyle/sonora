@@ -148,8 +148,13 @@ class ContextQuickAction {
 /// Horizontal row of compact quick-action pills at the top of a context menu.
 class ContextQuickActionRow extends ConsumerWidget {
   final List<ContextQuickAction> actions;
+  final EdgeInsetsGeometry padding;
 
-  const ContextQuickActionRow({super.key, required this.actions});
+  const ContextQuickActionRow({
+    super.key,
+    required this.actions,
+    this.padding = const EdgeInsets.fromLTRB(12, 10, 12, 6),
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -160,7 +165,7 @@ class ContextQuickActionRow extends ConsumerWidget {
         ?.copyWith(fontWeight: FontWeight.w600);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      padding: padding,
       child: Row(
         children: [
           for (var i = 0; i < actions.length; i++) ...[

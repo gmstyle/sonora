@@ -8,6 +8,7 @@ import 'package:sonora/l10n/app_localizations.dart';
 import 'package:sonora/presentation/providers/android_tv_provider.dart';
 import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/download_provider.dart';
+import 'package:sonora/presentation/providers/equalizer_provider.dart';
 import 'package:sonora/presentation/providers/library_notifier.dart';
 import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
@@ -47,6 +48,15 @@ class _IdleLibraryNotifier extends LibraryNotifier {
 
 class _FakeRepo extends Fake implements MusicRepository {}
 
+class _FakeEqualizer extends EqualizerNotifier {
+  @override
+  EqualizerState build() => const EqualizerState(
+    enabled: false,
+    gains: [0, 0, 0, 0, 0],
+    preset: 'flat',
+  );
+}
+
 Future<void> _pumpMenu(
   WidgetTester tester, {
   required Widget child,
@@ -69,6 +79,7 @@ Future<void> _pumpMenu(
           () => _FakeYoutubeAccount(signedIn),
         ),
         playerStateProvider.overrideWith(_FakePlayer.new),
+        equalizerNotifierProvider.overrideWith(_FakeEqualizer.new),
         libraryNotifierProvider.overrideWith(_IdleLibraryNotifier.new),
         isOfflineProvider.overrideWithValue(isOffline),
         isAndroidTvProvider.overrideWithValue(isTv),
@@ -214,7 +225,10 @@ void main() {
       );
 
       expect(find.byType(ContextHeaderLikeButton), findsOneWidget);
-      expect(find.byType(ContextQuickActionRow), findsOneWidget);
+      expect(find.byType(ContextQuickActionRow), findsNWidgets(2));
+      expect(find.text('Equalizer'), findsOneWidget);
+      expect(find.text('Timer'), findsOneWidget);
+      expect(find.text('Share'), findsOneWidget);
       final quickRow = find.byType(ContextQuickActionRow);
       expect(
         find.descendant(of: quickRow, matching: find.text('Radio')),

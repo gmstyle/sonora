@@ -509,14 +509,12 @@ void main() {
                 ytmControl: YtmDetailActionButton.artist(artistId: 'UC_1'),
               ),
               YtmPlayerLikeButton(videoId: 'dQw4w9WgXcQ'),
-              YtmPlayerPlaylistButton(videoId: 'dQw4w9WgXcQ'),
             ],
           ),
         ),
       );
       expect(find.byType(YtmLogoIcon), findsNothing);
       expect(find.byKey(const Key('player-ytm-like-button')), findsNothing);
-      expect(find.byKey(const Key('player-ytm-playlist-button')), findsNothing);
 
       await _pumpWithApp(
         tester,
@@ -536,7 +534,6 @@ void main() {
                 ),
               ),
               const YtmPlayerLikeButton(videoId: 'dQw4w9WgXcQ'),
-              const YtmPlayerPlaylistButton(videoId: 'dQw4w9WgXcQ'),
               const SongTile(
                 videoId: 'dQw4w9WgXcQ',
                 title: 'Editable Track',
@@ -552,10 +549,6 @@ void main() {
 
       expect(find.byType(YtmLogoIcon), findsNWidgets(2));
       expect(find.byKey(const Key('player-ytm-like-button')), findsOneWidget);
-      expect(
-        find.byKey(const Key('player-ytm-playlist-button')),
-        findsOneWidget,
-      );
       expect(find.byIcon(LucideIcons.trash2), findsOneWidget);
       expect(find.byIcon(LucideIcons.ellipsisVertical), findsOneWidget);
 

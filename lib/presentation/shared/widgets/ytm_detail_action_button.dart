@@ -382,39 +382,3 @@ class YtmPlayerLikeButton extends ConsumerWidget {
     );
   }
 }
-
-/// Quick "Add to YT Music playlist" icon button for the Player bottom actions row.
-class YtmPlayerPlaylistButton extends ConsumerWidget {
-  final String videoId;
-  final double iconSize;
-  final Color? color;
-  final ButtonStyle? style;
-
-  const YtmPlayerPlaylistButton({
-    super.key,
-    required this.videoId,
-    this.iconSize = 22,
-    this.color,
-    this.style,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(youtubeAccountProvider).signedIn) {
-      return const SizedBox.shrink();
-    }
-    final l10n = AppLocalizations.of(context)!;
-    final isOffline = ref.watch(isOfflineProvider);
-
-    return IconButton(
-      key: const Key('player-ytm-playlist-button'),
-      style: style,
-      icon: Icon(LucideIcons.listPlus, size: iconSize),
-      color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
-      tooltip: l10n.ytmAddToPlaylist,
-      onPressed: isOffline
-          ? null
-          : () => unawaited(showYtmPlaylistPicker(context, videoId: videoId)),
-    );
-  }
-}
