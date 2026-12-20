@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.6+91] - 2026-12-20
+
+### Features
+
+- **player**: Redesign mobile/tablet player actions and simplify mini player
+- **ui**: Reorganize song context menu with quick actions and compact YTM card
+- **ytm**: Add playlist editing, track reordering, and history removal
+- **search,artist,album**: Adopt tier 2 top result, artist sections and album metadata
+- **home**: Integrate Explore hub Trending shelf and 4-zone Home layout
+- **player**: Add watch queue radio tuner chips for touch and TV
+- **search**: Add rich search suggestions and Option A typeahead layout
+- **credits**: Show song credits sheet from song and now-playing context menus
+
+### Bug Fixes
+
+- **tv,search,album**: Complete tier 2 TV browse screens, unplayable top result guard, and album header separator
+- **entity**: Keep back navigation on loading and error states
+- **player**: Classify music videos from track type instead of hardcoded isVideo flags
+
 ## [2.1.5+90] - 2026-12-12
 
 ### Features
