@@ -1509,5 +1509,9 @@
   "profileGuestLabel": "Guest",
   "accountGuestHint": "Sign in to sync your YouTube Music library",
   "statsHourlyDistribution": "Hourly distribution (24h)",
-  "statsWeeklyDistribution": "Weekly distribution"
+  "statsWeeklyDistribution": "Weekly distribution",
+  "viewSongCredits": "View song credits",
+  "songCredits": "Song credits",
+  "songCreditsUnavailable": "No credits available for this track",
+  "songCreditsLoadFailed": "Failed to load song credits"
 }

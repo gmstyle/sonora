@@ -18,6 +18,7 @@ import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
 import 'pickers.dart';
+import 'song_credits_sheet.dart';
 import 'song_full_provider.dart';
 import 'ytm_context_actions.dart';
 
@@ -272,6 +273,13 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                         duration: duration,
                       );
                     },
+                  ),
+                  SongCreditsActionTile(
+                    videoId: videoId,
+                    title: title,
+                    artist: artist,
+                    thumbnailUrl: thumbnailUrl,
+                    isExplicit: isExplicit,
                   ),
                   const SizedBox(height: 8),
                 ],

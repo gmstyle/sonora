@@ -6023,6 +6023,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Weekly distribution'**
   String get statsWeeklyDistribution;
+
+  /// No description provided for @viewSongCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'View song credits'**
+  String get viewSongCredits;
+
+  /// No description provided for @songCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Song credits'**
+  String get songCredits;
+
+  /// No description provided for @songCreditsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No credits available for this track'**
+  String get songCreditsUnavailable;
+
+  /// No description provided for @songCreditsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load song credits'**
+  String get songCreditsLoadFailed;
 }
 
 class _AppLocalizationsDelegate

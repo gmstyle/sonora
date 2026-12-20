@@ -3441,4 +3441,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsWeeklyDistribution => 'Weekly distribution';
+
+  @override
+  String get viewSongCredits => 'View song credits';
+
+  @override
+  String get songCredits => 'Song credits';
+
+  @override
+  String get songCreditsUnavailable => 'No credits available for this track';
+
+  @override
+  String get songCreditsLoadFailed => 'Failed to load song credits';
 }

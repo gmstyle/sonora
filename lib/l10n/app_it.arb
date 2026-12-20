@@ -1323,5 +1323,9 @@
   "profileGuestLabel": "Ospite",
   "accountGuestHint": "Accedi per sincronizzare la tua libreria YouTube Music",
   "statsHourlyDistribution": "Distribuzione oraria (24h)",
-  "statsWeeklyDistribution": "Distribuzione settimanale"
+  "statsWeeklyDistribution": "Distribuzione settimanale",
+  "viewSongCredits": "Mostra crediti brano",
+  "songCredits": "Crediti brano",
+  "songCreditsUnavailable": "Nessun credito disponibile per questo brano",
+  "songCreditsLoadFailed": "Impossibile caricare i crediti del brano"
 }

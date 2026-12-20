@@ -22,6 +22,7 @@ import '../thumbnail_widget.dart';
 import 'action_tiles.dart';
 import 'context_menu_presenter.dart';
 import 'pickers.dart';
+import 'song_credits_sheet.dart';
 import 'song_full_provider.dart';
 import 'ytm_context_actions.dart';
 
@@ -402,6 +403,13 @@ class SongContextMenuSheet extends ConsumerWidget {
                         );
                       },
                     ),
+                  SongCreditsActionTile(
+                    videoId: videoId,
+                    title: title,
+                    artist: artist,
+                    thumbnailUrl: thumbnailUrl,
+                    isExplicit: isExplicit,
+                  ),
                   if (!ref.watch(isAndroidTvProvider))
                     ActionTile(
                       icon: LucideIcons.share2,

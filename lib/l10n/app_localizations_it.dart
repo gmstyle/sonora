@@ -3466,4 +3466,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get statsWeeklyDistribution => 'Distribuzione settimanale';
+
+  @override
+  String get viewSongCredits => 'Mostra crediti brano';
+
+  @override
+  String get songCredits => 'Crediti brano';
+
+  @override
+  String get songCreditsUnavailable =>
+      'Nessun credito disponibile per questo brano';
+
+  @override
+  String get songCreditsLoadFailed =>
+      'Impossibile caricare i crediti del brano';
 }

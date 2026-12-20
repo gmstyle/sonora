@@ -59,6 +59,10 @@ class MusicRepositoryImpl implements MusicRepository {
       _ytmusic.getTimedLyrics(videoId);
 
   @override
+  Future<SongCredits?> getSongCredits(String videoId) =>
+      _ytmusic.getSongCredits(videoId);
+
+  @override
   Future<List<UpNextsDetails>> getUpNexts(String videoId) =>
       _ytmusic.getUpNexts(videoId);
 

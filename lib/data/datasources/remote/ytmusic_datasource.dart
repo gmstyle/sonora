@@ -55,6 +55,9 @@ class YtmusicDatasource {
   Future<TimedLyricsRes?> getTimedLyrics(String videoId) =>
       client.getTimedLyrics(videoId);
 
+  Future<SongCredits?> getSongCredits(String videoId) =>
+      client.getSongCredits(videoId);
+
   Future<List<UpNextsDetails>> getUpNexts(String videoId) =>
       client.getUpNexts(videoId);
 

@@ -18,6 +18,7 @@ abstract class MusicRepository {
   Future<VideoFull> getVideo(String videoId);
   Future<String?> getLyrics(String videoId);
   Future<TimedLyricsRes?> getTimedLyrics(String videoId);
+  Future<SongCredits?> getSongCredits(String videoId);
   Future<List<UpNextsDetails>> getUpNexts(String videoId);
   Future<ArtistFull> getArtist(String artistId);
   Future<List<SongDetailed>> getArtistSongs(String artistId);
