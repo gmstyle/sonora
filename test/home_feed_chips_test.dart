@@ -75,6 +75,8 @@ Future<void> _pump(
         homeRandomAlbumsProvider.overrideWith(
           (ref) async => <LikedAlbumModel>[],
         ),
+        homeExploreProvider.overrideWith((ref) async => const ExploreResult()),
+        homeTrendingProvider.overrideWith((ref) async => <SongDetailed>[]),
         homeRandomNewReleasesProvider.overrideWith(
           (ref) async => <AlbumDetailed>[],
         ),

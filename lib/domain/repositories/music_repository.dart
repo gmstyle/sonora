@@ -46,6 +46,7 @@ abstract class MusicRepository {
   Future<ChartsResult> getCharts({String country = 'ZZ'});
   Future<MoodCategoriesResult> getMoodCategories();
   Future<List<PlaylistDetailed>> getMoodPlaylists(String params);
+  Future<ExploreResult> getExplore();
   Future<NewReleasesResult> getNewReleases();
   Future<String?> getAlbumBrowseId(String audioPlaylistId);
 

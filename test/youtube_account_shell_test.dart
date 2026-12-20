@@ -162,6 +162,8 @@ void main() {
           homeRandomAlbumsProvider.overrideWith(
             (_) async => <LikedAlbumModel>[],
           ),
+          homeExploreProvider.overrideWith((_) async => const ExploreResult()),
+          homeTrendingProvider.overrideWith((_) async => <SongDetailed>[]),
           homeRandomNewReleasesProvider.overrideWith(
             (_) async => <AlbumDetailed>[],
           ),

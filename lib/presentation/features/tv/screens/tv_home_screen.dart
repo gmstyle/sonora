@@ -42,7 +42,9 @@ class TvHomeScreen extends ConsumerWidget {
     final sectionsAsync = ref.watch(homeEditorialSectionsProvider);
     final recentAsync = ref.watch(recentHistoryProvider);
     final playlistsAsync = ref.watch(homeRandomPlaylistsProvider);
+    final exploreAsync = ref.watch(homeExploreProvider);
     final newReleasesAsync = ref.watch(homeRandomNewReleasesProvider);
+    final trendingAsync = ref.watch(homeTrendingProvider);
     final selectedParams = ref.watch(homeSelectedChipParamsProvider);
     final offline = ref.watch(isOfflineProvider);
     final l10n = AppLocalizations.of(context)!;
@@ -78,8 +80,10 @@ class TvHomeScreen extends ConsumerWidget {
       data: (base) {
         final recent = recentAsync.asData?.value ?? const <HistoryModel>[];
         final playlists = playlistsAsync.asData?.value ?? const <dynamic>[];
+        final explore = exploreAsync.asData?.value;
         final newReleases =
             newReleasesAsync.asData?.value ?? const <AlbumDetailed>[];
+        final trending = trendingAsync.asData?.value ?? const <SongDetailed>[];
         final hasRecent = recent.isNotEmpty;
         final featured = selectedParams == null
             ? (hasRecent
@@ -115,15 +119,25 @@ class TvHomeScreen extends ConsumerWidget {
                 SliverToBoxAdapter(
                   child: _TvYourPlaylistsShelf(playlists: playlists),
                 ),
-              if (showFirstSectionShelf)
+              if (trending.isNotEmpty)
                 SliverToBoxAdapter(
-                  child: _TvHomeSectionShelf(section: base.sections.first),
+                  child: _TvHomeSectionShelf(
+                    section: HomeSection(
+                      title: (explore?.trendingTitle?.isNotEmpty ?? false)
+                          ? explore!.trendingTitle!
+                          : l10n.trending,
+                      contents: trending,
+                    ),
+                    onSeeAll:
+                        explore?.trendingPlaylistId != null &&
+                            explore!.trendingPlaylistId!.isNotEmpty
+                        ? () => context.push(
+                            '/playlist/${explore.trendingPlaylistId}',
+                          )
+                        : null,
+                  ),
                 ),
-              if (newReleases.isNotEmpty &&
-                  !hasNewReleasesSection(
-                    base.sections,
-                    localizedTitle: l10n.newReleases,
-                  ))
+              if (newReleases.isNotEmpty)
                 SliverToBoxAdapter(
                   child: _TvHomeSectionShelf(
                     section: HomeSection(
@@ -131,6 +145,21 @@ class TvHomeScreen extends ConsumerWidget {
                       contents: newReleases,
                     ),
                   ),
+                ),
+              if (showFirstSectionShelf &&
+                  !(newReleases.isNotEmpty &&
+                      isNewReleasesSection(
+                        base.sections.first,
+                        localizedTitle: l10n.newReleases,
+                      )) &&
+                  !(trending.isNotEmpty &&
+                      isTrendingSection(
+                        base.sections.first,
+                        trendingPlaylistId: explore?.trendingPlaylistId,
+                        localizedTitle: l10n.trending,
+                      )))
+                SliverToBoxAdapter(
+                  child: _TvHomeSectionShelf(section: base.sections.first),
                 ),
             ],
             SliverToBoxAdapter(
@@ -140,13 +169,34 @@ class TvHomeScreen extends ConsumerWidget {
                   message: l10n.failedToLoadHomeFeed,
                   onRetry: () => ref.invalidate(homeEditorialSectionsProvider),
                 ),
-                data: (sections) => Column(
-                  children: [
-                    for (final section in sections)
-                      _TvHomeSectionShelf(section: section),
-                    const SizedBox(height: 48),
-                  ],
-                ),
+                data: (sections) {
+                  final filtered = selectedParams != null
+                      ? sections
+                      : sections
+                            .where(
+                              (section) =>
+                                  !(newReleases.isNotEmpty &&
+                                      isNewReleasesSection(
+                                        section,
+                                        localizedTitle: l10n.newReleases,
+                                      )) &&
+                                  !(trending.isNotEmpty &&
+                                      isTrendingSection(
+                                        section,
+                                        trendingPlaylistId:
+                                            explore?.trendingPlaylistId,
+                                        localizedTitle: l10n.trending,
+                                      )),
+                            )
+                            .toList();
+                  return Column(
+                    children: [
+                      for (final section in filtered)
+                        _TvHomeSectionShelf(section: section),
+                      const SizedBox(height: 48),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -471,8 +521,9 @@ class _TvCategoryRow extends ConsumerWidget {
 
 class _TvHomeSectionShelf extends ConsumerWidget {
   final HomeSection section;
+  final VoidCallback? onSeeAll;
 
-  const _TvHomeSectionShelf({required this.section});
+  const _TvHomeSectionShelf({required this.section, this.onSeeAll});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -485,6 +536,7 @@ class _TvHomeSectionShelf extends ConsumerWidget {
     return TvShelf(
       title: section.title,
       accentColor: const Color(0xFF2DD4BF),
+      onSeeAll: onSeeAll,
       children: cards,
     );
   }

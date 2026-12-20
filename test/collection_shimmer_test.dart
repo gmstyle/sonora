@@ -254,9 +254,9 @@ void main() {
     final hero = tester
         .getTopLeft(find.byKey(const Key('home-shimmer-hero')))
         .dy;
-    expect(quick, lessThan(explore));
-    expect(explore, lessThan(music));
-    expect(music, lessThan(hero));
+    expect(quick, lessThan(music));
+    expect(music, lessThan(explore));
+    expect(explore, lessThan(hero));
     expect(find.byType(Wrap), findsNothing);
   });
 

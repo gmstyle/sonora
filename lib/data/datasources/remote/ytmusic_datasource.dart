@@ -117,6 +117,8 @@ class YtmusicDatasource {
   Future<List<PlaylistDetailed>> getMoodPlaylists(String params) =>
       client.getMoodPlaylists(params);
 
+  Future<ExploreResult> getExplore() => client.getExplore();
+
   Future<NewReleasesResult> getNewReleases() => client.getNewReleases();
 
   Future<String?> getAlbumBrowseId(String audioPlaylistId) =>

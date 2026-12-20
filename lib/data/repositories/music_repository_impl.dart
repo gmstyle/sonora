@@ -142,6 +142,9 @@ class MusicRepositoryImpl implements MusicRepository {
       _ytmusic.getMoodPlaylists(params);
 
   @override
+  Future<ExploreResult> getExplore() => _ytmusic.getExplore();
+
+  @override
   Future<NewReleasesResult> getNewReleases() => _ytmusic.getNewReleases();
 
   @override

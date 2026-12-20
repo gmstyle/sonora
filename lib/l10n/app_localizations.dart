@@ -3079,6 +3079,18 @@ abstract class AppLocalizations {
   /// **'Discover'**
   String get discoverZone;
 
+  /// No description provided for @forYouZone.
+  ///
+  /// In en, this message translates to:
+  /// **'For you'**
+  String get forYouZone;
+
+  /// No description provided for @pickedForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Picked for you'**
+  String get pickedForYou;
+
   /// No description provided for @refresh.
   ///
   /// In en, this message translates to:
@@ -3114,6 +3126,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New releases'**
   String get newReleases;
+
+  /// No description provided for @trending.
+  ///
+  /// In en, this message translates to:
+  /// **'Trending'**
+  String get trending;
 
   /// No description provided for @discover.
   ///

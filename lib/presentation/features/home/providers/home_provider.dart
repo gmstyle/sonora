@@ -10,32 +10,77 @@ import 'package:sonora/presentation/features/library/providers/library_provider.
 import 'package:sonora/presentation/providers/library_repository_provider.dart';
 import 'package:sonora/presentation/providers/music_repository_provider.dart';
 
+import '../../../providers/connectivity_provider.dart';
 import '../../../providers/youtube_account_provider.dart';
 
 const _kHomeSectionMaxItems = 12;
+
+/// True when [section] represents a New Releases shelf.
+bool isNewReleasesSection(HomeSection section, {String? localizedTitle}) {
+  if (section.contents.isEmpty) return false;
+  final expected = localizedTitle?.trim().toLowerCase();
+  final browseId = section.browseId;
+  if (browseId == feMusicNewReleases ||
+      browseId == 'FEmusic_new_releases_albums') {
+    return true;
+  }
+  final title = section.title.trim().toLowerCase();
+  return title == 'new releases' ||
+      title == 'nuove uscite' ||
+      (expected != null && expected.isNotEmpty && title == expected);
+}
 
 /// True when the Innertube home feed already includes a New Releases shelf.
 bool hasNewReleasesSection(
   List<HomeSection> sections, {
   String? localizedTitle,
+}) => sections.any(
+  (section) => isNewReleasesSection(section, localizedTitle: localizedTitle),
+);
+
+/// True when [section] represents a Trending shelf.
+bool isTrendingSection(
+  HomeSection section, {
+  String? trendingPlaylistId,
+  String? localizedTitle,
 }) {
+  if (section.contents.isEmpty) return false;
   final expected = localizedTitle?.trim().toLowerCase();
-  for (final section in sections) {
-    if (section.contents.isEmpty) continue;
-    final browseId = section.browseId;
-    if (browseId == feMusicNewReleases ||
-        browseId == 'FEmusic_new_releases_albums') {
-      return true;
-    }
-    final title = section.title.trim().toLowerCase();
-    if (title == 'new releases' ||
-        title == 'nuove uscite' ||
-        (expected != null && expected.isNotEmpty && title == expected)) {
-      return true;
-    }
+  final rawPlaylistId = trendingPlaylistId?.trim();
+  final normalizedPlaylistId =
+      rawPlaylistId != null && rawPlaylistId.startsWith('VL')
+      ? rawPlaylistId.substring(2)
+      : rawPlaylistId;
+
+  final browseId = section.browseId;
+  if (browseId != null &&
+      normalizedPlaylistId != null &&
+      normalizedPlaylistId.isNotEmpty &&
+      (browseId == normalizedPlaylistId ||
+          browseId == 'VL$normalizedPlaylistId')) {
+    return true;
   }
-  return false;
+  final title = section.title.trim().toLowerCase();
+  return title == 'trending' ||
+      title == 'di tendenza' ||
+      title == 'tendenze' ||
+      title == 'trending songs' ||
+      title == 'brani di tendenza' ||
+      (expected != null && expected.isNotEmpty && title == expected);
 }
+
+/// True when the Innertube home feed already includes a Trending shelf.
+bool hasTrendingSection(
+  List<HomeSection> sections, {
+  String? trendingPlaylistId,
+  String? localizedTitle,
+}) => sections.any(
+  (section) => isTrendingSection(
+    section,
+    trendingPlaylistId: trendingPlaylistId,
+    localizedTitle: localizedTitle,
+  ),
+);
 
 class HomeSelectedChipParamsNotifier extends Notifier<String?> {
   @override
@@ -118,7 +163,22 @@ final getNewReleasesUseCaseProvider = Provider<GetNewReleasesUseCase>((ref) {
   return GetNewReleasesUseCase(ref.watch(musicRepositoryProvider));
 });
 
-final homeNewReleasesProvider = FutureProvider<List<AlbumDetailed>>((ref) {
+/// Aggregated Explore hub (`FEmusic_explore`): powers both New Releases
+/// and Trending shelves on Home in a single Innertube request.
+final homeExploreProvider = FutureProvider<ExploreResult>((ref) async {
+  if (ref.watch(isOfflineProvider)) return const ExploreResult();
+  ref.watch(youtubeAccountProvider.select((a) => a.sessionGeneration));
+  final repo = ref.watch(musicRepositoryProvider);
+  return repo.getExplore();
+});
+
+final homeNewReleasesProvider = FutureProvider<List<AlbumDetailed>>((
+  ref,
+) async {
+  try {
+    final explore = await ref.watch(homeExploreProvider.future);
+    if (explore.newReleases.isNotEmpty) return explore.newReleases;
+  } catch (_) {}
   final useCase = ref.watch(getNewReleasesUseCaseProvider);
   return useCase.execute();
 });
@@ -130,6 +190,12 @@ final homeRandomNewReleasesProvider = FutureProvider<List<AlbumDetailed>>((
 ) async {
   final all = await ref.watch(homeNewReleasesProvider.future);
   return all.take(_kHomeSectionMaxItems).toList();
+});
+
+/// First [_kHomeSectionMaxItems] tracks from the Explore Trending shelf.
+final homeTrendingProvider = FutureProvider<List<SongDetailed>>((ref) async {
+  final explore = await ref.watch(homeExploreProvider.future);
+  return explore.trending.take(_kHomeSectionMaxItems).toList();
 });
 
 final getDiscoverSuggestionsUseCaseProvider =

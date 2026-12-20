@@ -84,7 +84,10 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
     final playlistsAsync = ref.watch(homeRandomPlaylistsProvider);
     final artistsAsync = ref.watch(homeRandomArtistsProvider);
     final albumsAsync = ref.watch(homeRandomAlbumsProvider);
+    final exploreAsync = ref.watch(homeExploreProvider);
+    final explore = exploreAsync.asData?.value;
     final newReleasesAsync = ref.watch(homeRandomNewReleasesProvider);
+    final trendingAsync = ref.watch(homeTrendingProvider);
     final discoverAsync = ref.watch(homeDiscoverProvider);
     final similarArtistsAsync = ref.watch(homeSimilarArtistsProvider);
     final selectedChip = ref.watch(homeSelectedChipParamsProvider);
@@ -169,7 +172,6 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
               HomeFeedShelves(metrics: metrics, chipFeed: true)
             else ...[
               ..._buildRiprendiZone(historyAsync: historyAsync),
-              HomeExplore(horizontalPadding: metrics.horizontalPadding),
               ..._buildYourMusicZone(
                 l10n: l10n,
                 playlistsAsync: playlistsAsync,
@@ -178,17 +180,25 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
                 similarArtistsAsync: similarArtistsAsync,
                 includeSimilarInMusicZone: metrics.useSideBySideArtists,
               ),
-              ..._buildDiscoverZone(
+              ..._buildExploreZone(
+                l10n: l10n,
+                trendingAsync: trendingAsync,
+                trendingTitle: explore?.trendingTitle,
+                trendingPlaylistId: explore?.trendingPlaylistId,
+                newReleasesAsync: newReleasesAsync,
+              ),
+              ..._buildForYouZone(
                 context: context,
                 l10n: l10n,
                 sections: sections,
-                newReleasesAsync: newReleasesAsync,
+                hasExploreNewReleases: asyncListHasContent(newReleasesAsync),
+                hasExploreTrending: asyncListHasContent(trendingAsync),
+                trendingPlaylistId: explore?.trendingPlaylistId,
                 discoverAsync: discoverAsync,
                 similarArtistsAsync: similarArtistsAsync,
                 showHero: true,
                 showSimilarArtists: !metrics.useSideBySideArtists,
               ),
-              HomeFeedShelves(metrics: metrics),
             ],
           ],
         ),
@@ -371,33 +381,74 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
     ];
   }
 
-  List<Widget> _buildDiscoverZone({
+  List<Widget> _buildExploreZone({
+    required AppLocalizations l10n,
+    required AsyncValue<List<SongDetailed>> trendingAsync,
+    required String? trendingTitle,
+    required String? trendingPlaylistId,
+    required AsyncValue<List<AlbumDetailed>> newReleasesAsync,
+  }) {
+    return [
+      HomeZoneHeader(title: l10n.explore, metrics: metrics),
+      HomeExplore(
+        horizontalPadding: metrics.horizontalPadding,
+        showTitle: false,
+        trendingPlaylistId: trendingPlaylistId,
+      ),
+      HomeTrending(
+        trendingAsync,
+        title: trendingTitle,
+        playlistId: trendingPlaylistId,
+        cardWidth: metrics.cardWidth,
+        horizontalPadding: metrics.horizontalPadding,
+      ),
+      HomeNewReleases(
+        newReleasesAsync,
+        cardWidth: metrics.cardWidth,
+        horizontalPadding: metrics.horizontalPadding,
+      ),
+    ];
+  }
+
+  List<Widget> _buildForYouZone({
     required BuildContext context,
     required AppLocalizations l10n,
     required List<HomeSection> sections,
-    required AsyncValue<List<AlbumDetailed>> newReleasesAsync,
+    required bool hasExploreNewReleases,
+    required bool hasExploreTrending,
+    required String? trendingPlaylistId,
     required AsyncValue<List<UpNextsDetails>> discoverAsync,
     required AsyncValue<List<ArtistDetailed>> similarArtistsAsync,
     required bool showHero,
     required bool showSimilarArtists,
   }) {
+    final firstIsDuplicate =
+        sections.isNotEmpty &&
+        ((hasExploreNewReleases &&
+                isNewReleasesSection(
+                  sections.first,
+                  localizedTitle: l10n.newReleases,
+                )) ||
+            (hasExploreTrending &&
+                isTrendingSection(
+                  sections.first,
+                  trendingPlaylistId: trendingPlaylistId,
+                  localizedTitle: l10n.trending,
+                )));
     final hasHero =
-        showHero && sections.isNotEmpty && sections.first.contents.isNotEmpty;
+        showHero &&
+        sections.isNotEmpty &&
+        sections.first.contents.isNotEmpty &&
+        !firstIsDuplicate;
 
     return [
-      HomeZoneHeader(title: l10n.discoverZone, metrics: metrics),
+      HomeZoneHeader(title: l10n.forYouZone, metrics: metrics),
       if (hasHero)
         HomeSectionRow(
           section: sections[0],
           isFirst: true,
           metrics: metrics,
           onShowAll: _browseCallback(context, sections[0]),
-        ),
-      if (!hasNewReleasesSection(sections, localizedTitle: l10n.newReleases))
-        HomeNewReleases(
-          newReleasesAsync,
-          cardWidth: metrics.cardWidth,
-          horizontalPadding: metrics.horizontalPadding,
         ),
       HomeDiscover(
         discoverAsync,
@@ -410,6 +461,12 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
           avatarSize: metrics.artistAvatarSize,
           horizontalPadding: metrics.horizontalPadding,
         ),
+      HomeFeedShelves(
+        metrics: metrics,
+        excludeNewReleases: hasExploreNewReleases,
+        excludeTrending: hasExploreTrending,
+        trendingPlaylistId: trendingPlaylistId,
+      ),
     ];
   }
 
@@ -429,6 +486,8 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
   Future<void> _refreshHome(WidgetRef ref) async {
     ref.invalidate(homeBaseResultProvider);
     ref.invalidate(homeEditorialSectionsProvider);
+    ref.invalidate(homeExploreProvider);
+    ref.invalidate(homeTrendingProvider);
     await ref.read(homeBaseResultProvider.future);
   }
 
@@ -440,8 +499,10 @@ class _HomeFeedLayoutState extends ConsumerState<HomeFeedLayout> {
     ref.invalidate(homeRandomPlaylistsProvider);
     ref.invalidate(homeRandomArtistsProvider);
     ref.invalidate(homeRandomAlbumsProvider);
+    ref.invalidate(homeExploreProvider);
     ref.invalidate(homeNewReleasesProvider);
     ref.invalidate(homeRandomNewReleasesProvider);
+    ref.invalidate(homeTrendingProvider);
     ref.invalidate(homeDiscoverProvider);
     ref.invalidate(homeSimilarArtistsProvider);
   }

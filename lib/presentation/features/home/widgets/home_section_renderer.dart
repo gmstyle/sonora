@@ -138,10 +138,6 @@ class HomeShimmer extends StatelessWidget {
           child: _homeShimmer(ShimmerVariant.homeQuickRow),
         ),
         KeyedSubtree(
-          key: const Key('home-shimmer-explore'),
-          child: _homeShimmer(ShimmerVariant.exploreChips),
-        ),
-        KeyedSubtree(
           key: const Key('home-shimmer-music'),
           child: _homeShimmer(ShimmerVariant.zoneHeader),
         ),
@@ -150,6 +146,13 @@ class HomeShimmer extends StatelessWidget {
         metrics.useLikedAlbumsGrid
             ? _homeShimmer(ShimmerVariant.mediaGrid)
             : _homeShimmer(ShimmerVariant.section),
+        KeyedSubtree(
+          key: const Key('home-shimmer-explore'),
+          child: _homeShimmer(ShimmerVariant.zoneHeader),
+        ),
+        _homeShimmer(ShimmerVariant.exploreChips),
+        _homeShimmer(ShimmerVariant.section),
+        _homeShimmer(ShimmerVariant.section),
         KeyedSubtree(
           key: const Key('home-shimmer-discover'),
           child: _homeShimmer(ShimmerVariant.zoneHeader),
@@ -163,7 +166,6 @@ class HomeShimmer extends StatelessWidget {
             sectionHeaderBottom: editorialHeaderBottom,
           ),
         ),
-        _homeShimmer(ShimmerVariant.section),
         _homeShimmer(ShimmerVariant.section),
         if (!metrics.useSideBySideArtists)
           _homeShimmer(ShimmerVariant.artistShelf),
@@ -213,16 +215,23 @@ class HomeEditorialLoading extends StatelessWidget {
 class HomeFeedShelves extends ConsumerWidget {
   final HomeLayoutMetrics metrics;
   final bool chipFeed;
+  final bool excludeNewReleases;
+  final bool excludeTrending;
+  final String? trendingPlaylistId;
 
   const HomeFeedShelves({
     super.key,
     required this.metrics,
     this.chipFeed = false,
+    this.excludeNewReleases = false,
+    this.excludeTrending = false,
+    this.trendingPlaylistId,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final editorialAsync = ref.watch(homeEditorialSectionsProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     if (editorialAsync.isLoading) {
       return chipFeed
@@ -231,7 +240,6 @@ class HomeFeedShelves extends ConsumerWidget {
     }
     if (editorialAsync.hasError) {
       if (!chipFeed) return const SizedBox.shrink();
-      final l10n = AppLocalizations.of(context)!;
       return Padding(
         padding: EdgeInsets.symmetric(
           horizontal: metrics.horizontalPadding,
@@ -244,9 +252,26 @@ class HomeFeedShelves extends ConsumerWidget {
       );
     }
 
-    final sections = (editorialAsync.value ?? const <HomeSection>[])
-        .where((section) => section.contents.isNotEmpty)
-        .toList();
+    final sections = (editorialAsync.value ?? const <HomeSection>[]).where((
+      section,
+    ) {
+      if (section.contents.isEmpty) return false;
+      if (!chipFeed) {
+        if (excludeNewReleases &&
+            isNewReleasesSection(section, localizedTitle: l10n.newReleases)) {
+          return false;
+        }
+        if (excludeTrending &&
+            isTrendingSection(
+              section,
+              trendingPlaylistId: trendingPlaylistId,
+              localizedTitle: l10n.trending,
+            )) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
     if (sections.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -1242,11 +1267,13 @@ class HomeYourMixes extends ConsumerWidget {
 class HomeExplore extends StatelessWidget {
   final double horizontalPadding;
   final bool showTitle;
+  final String? trendingPlaylistId;
 
   const HomeExplore({
     super.key,
     this.horizontalPadding = 16,
     this.showTitle = true,
+    this.trendingPlaylistId,
   });
 
   @override
@@ -1261,6 +1288,12 @@ class HomeExplore extends StatelessWidget {
         route: '/new-releases',
         icon: LucideIcons.disc3,
       ),
+      if (trendingPlaylistId != null && trendingPlaylistId!.isNotEmpty)
+        (
+          title: l10n.trending,
+          route: '/playlist/$trendingPlaylistId',
+          icon: LucideIcons.trendingUp,
+        ),
     ];
 
     return Padding(
@@ -1459,6 +1492,7 @@ class HomeNewReleases extends StatelessWidget {
           title: AppLocalizations.of(context)!.newReleases,
           height: height,
           horizontalPadding: horizontalPadding,
+          onShowAll: () => context.push('/new-releases'),
           itemCount: albums.length,
           itemBuilder: (context, index) {
             final album = albums[index];
@@ -1476,6 +1510,65 @@ class HomeNewReleases extends StatelessWidget {
               badgeText: 'NEW',
               showArtist: true,
               heroTag: 'new_release_${album.albumId}',
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class HomeTrending extends StatelessWidget {
+  final AsyncValue<List<SongDetailed>> trendingAsync;
+  final String? title;
+  final String? playlistId;
+  final double cardWidth;
+  final double horizontalPadding;
+
+  const HomeTrending(
+    this.trendingAsync, {
+    super.key,
+    this.title,
+    this.playlistId,
+    this.cardWidth = 140,
+    this.horizontalPadding = 16,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return trendingAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (songs) {
+        if (songs.isEmpty) return const SizedBox.shrink();
+        final height = cardWidth + HomeLayoutMetrics.shelfTextHeight;
+        final resolvedTitle = (title != null && title!.trim().isNotEmpty)
+            ? title!.trim()
+            : AppLocalizations.of(context)!.trending;
+        return _HomeCarouselSection(
+          title: resolvedTitle,
+          height: height,
+          horizontalPadding: horizontalPadding,
+          onShowAll: playlistId != null && playlistId!.isNotEmpty
+              ? () => context.push('/playlist/$playlistId')
+              : null,
+          itemCount: songs.length,
+          itemBuilder: (context, index) {
+            final song = songs[index];
+            return SongCard(
+              videoId: song.videoId,
+              thumbnailUrl: song.thumbnails.isNotEmpty
+                  ? song.thumbnails.last.url
+                  : null,
+              title: song.name,
+              artist: displayArtists(song.artists),
+              duration: song.duration,
+              artistId: primaryArtistId(song.artists),
+              albumId: song.album?.albumId,
+              artists: song.artists,
+              cardWidth: cardWidth,
+              isVideo: song.type == 'VIDEO',
+              isExplicit: song.isExplicit,
             );
           },
         );
@@ -1505,7 +1598,7 @@ class HomeDiscover extends StatelessWidget {
         if (suggestions.isEmpty) return const SizedBox.shrink();
         final height = cardWidth + HomeLayoutMetrics.shelfTextHeight;
         return _HomeCarouselSection(
-          title: AppLocalizations.of(context)!.discover,
+          title: AppLocalizations.of(context)!.pickedForYou,
           height: height,
           horizontalPadding: horizontalPadding,
           itemCount: suggestions.length,

@@ -1835,6 +1835,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get discoverZone => 'Scopri';
 
   @override
+  String get forYouZone => 'Per te';
+
+  @override
+  String get pickedForYou => 'Scelti per te';
+
+  @override
   String get refresh => 'Aggiorna';
 
   @override
@@ -1851,6 +1857,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get newReleases => 'Nuove uscite';
+
+  @override
+  String get trending => 'Di tendenza';
 
   @override
   String get discover => 'Scopri';
