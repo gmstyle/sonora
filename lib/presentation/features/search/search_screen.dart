@@ -12,20 +12,13 @@ import '../../../core/extensions/stat_format.dart';
 
 import '../../providers/player_provider.dart';
 import '../../shared/widgets/album_card.dart';
-import '../../shared/widgets/album_tile.dart';
 import '../../shared/widgets/artist_card.dart';
-import '../../shared/widgets/artist_tile.dart';
 import '../../shared/widgets/empty_state_widget.dart';
-import '../../shared/widgets/episode_tile.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/filter_chip_bar.dart';
 import '../../shared/widgets/playlist_card.dart';
-import '../../shared/widgets/playlist_tile.dart';
-import '../../shared/widgets/podcast_tile.dart';
-import '../../shared/widgets/search_suggestion_tile.dart';
 import '../../shared/widgets/collection_shimmer.dart';
 import '../../shared/widgets/shimmer_loading.dart';
-import '../../shared/widgets/song_tile.dart';
 import '../../shared/widgets/thumbnail_widget.dart';
 import '../../shared/widgets/explicit_badge.dart';
 import 'providers/library_matches_provider.dart';
@@ -34,6 +27,7 @@ import 'library_match_section.dart';
 import 'library_matches.dart';
 import '../../../core/utils/artists_utils.dart';
 import '../../shared/widgets/facet_wide_scaffold.dart';
+import 'search_suggestions_view.dart';
 import 'search_wide_layout.dart';
 import '../../providers/android_tv_provider.dart';
 import '../tv/screens/tv_search_screen.dart';
@@ -186,7 +180,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ? const SearchIdlePrompt()
           : SearchRecentSearches(onTapSearch: _submitSearch, inFacet: inFacet);
     } else if (query.isNotEmpty && query != activeQuery) {
-      center = _Suggestions(
+      center = SearchSuggestionsView(
         query: query,
         onTapSuggestion: _submitSearch,
         onInsertSuggestion: (val) {
@@ -197,6 +191,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ref.read(searchQueryProvider.notifier).update(val);
           _focusNode.requestFocus();
         },
+        onSelectItem: _focusNode.unfocus,
       );
     } else {
       center = _SearchResults(inFacet: inFacet);
@@ -208,66 +203,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       showUtility: showUtility,
       child: center,
     );
-  }
-}
-
-class _Suggestions extends ConsumerWidget {
-  final String query;
-  final ValueChanged<String> onTapSuggestion;
-  final ValueChanged<String> onInsertSuggestion;
-
-  const _Suggestions({
-    required this.query,
-    required this.onTapSuggestion,
-    required this.onInsertSuggestion,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final suggestionsAsync = ref.watch(searchSuggestionsProvider);
-    final matches = ref.watch(libraryMatchesProvider(query));
-    final library = matches.isEmpty
-        ? null
-        : LibraryMatchSection(
-            matches: matches,
-            filter: 0,
-            cap: kLibraryMatchPreviewLimit,
-            inset: _suggestionInset(context),
-          );
-
-    return suggestionsAsync.when(
-      loading: () => _suggestionList(library),
-      error: (_, _) => _suggestionList(library),
-      data: (suggestions) {
-        if (suggestions.isEmpty && library == null) {
-          return const SizedBox.shrink();
-        }
-        return ListView(
-          children: [
-            ?library,
-            for (final suggestion in suggestions)
-              SearchSuggestionTile(
-                query: suggestion,
-                isHistory: false,
-                onTap: () => onTapSuggestion(suggestion),
-                onInsert: () => onInsertSuggestion(suggestion),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _suggestionList(Widget? library) {
-    if (library == null) return const SizedBox.shrink();
-    return ListView(children: [library]);
-  }
-
-  double _suggestionInset(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    if (width >= kExpandedBreakpoint) return 0;
-    if (width >= kCompactBreakpoint) return kTabletContentPadding;
-    return 16;
   }
 }
 
@@ -923,115 +858,5 @@ class _SearchResults extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     SearchResult result,
-  ) {
-    if (result is SongDetailed) {
-      return SongTile(
-        videoId: result.videoId,
-        title: result.name,
-        artist: displayArtists(result.artists),
-        artists: result.artists,
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-        duration: result.duration,
-        albumName: result.album?.name,
-        albumId: result.album?.albumId,
-        artistId: primaryArtistId(result.artists),
-        playCount: result.playCount,
-        isVideo: result.type == 'VIDEO',
-        isExplicit: result.isExplicit,
-        isPlayable: result.isPlayable,
-      );
-    }
-    if (result is VideoDetailed) {
-      return SongTile(
-        videoId: result.videoId,
-        title: result.name,
-        artist: displayArtists(result.artists),
-        artists: result.artists,
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-        duration: result.duration,
-        isVideo: result.type == 'VIDEO',
-        playCount: result.viewCount,
-        artistId: primaryArtistId(result.artists),
-        isExplicit: result.isExplicit,
-        isPlayable: result.isPlayable,
-      );
-    }
-    if (result is ArtistDetailed) {
-      return ArtistTile(
-        artistId: result.artistId,
-        name: result.name,
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-        monthlyListeners: result.monthlyListeners,
-      );
-    }
-    if (result is AlbumDetailed) {
-      return AlbumTile(
-        albumId: result.albumId,
-        name: result.name,
-        artist: displayArtists(result.artists),
-        artistId: primaryArtistId(result.artists),
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-        year: result.year,
-      );
-    }
-    if (result is PlaylistDetailed) {
-      return PlaylistTile(
-        playlistId: result.playlistId,
-        name: result.name,
-        artist: displayArtists(result.artists),
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-      );
-    }
-    if (result is PodcastDetailed) {
-      return PodcastTile(
-        browseId: result.browseId,
-        name: result.name,
-        author: result.author,
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-      );
-    }
-    if (result is EpisodeDetailed) {
-      return EpisodeTile(
-        videoId: result.videoId,
-        name: result.name,
-        podcastName: result.podcastName,
-        podcastBrowseId: result.podcastId,
-        thumbnailUrl: result.thumbnails.isNotEmpty
-            ? result.thumbnails.last.url
-            : null,
-        date: result.date,
-      );
-    }
-    if (result is ProfileDetailed) {
-      return ListTile(
-        leading: ThumbnailWidget(
-          imageUrl: result.thumbnails.isNotEmpty
-              ? result.thumbnails.last.url
-              : null,
-          size: 48,
-          shape: ThumbnailShape.circle,
-        ),
-        title: Text(result.name, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-          result.handle ?? AppLocalizations.of(context)!.profiles,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: const Icon(LucideIcons.chevronRight),
-        onTap: () => context.push('/user/${result.browseId}'),
-      );
-    }
-    return const SizedBox.shrink();
-  }
+  ) => buildSearchResultTile(context, ref, result);
 }

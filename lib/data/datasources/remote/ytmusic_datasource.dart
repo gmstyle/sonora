@@ -43,6 +43,9 @@ class YtmusicDatasource {
   Future<List<String>> getSearchSuggestions(String query) =>
       client.getSearchSuggestions(query);
 
+  Future<SearchSuggestionsResult> getRichSearchSuggestions(String query) =>
+      client.getRichSearchSuggestions(query);
+
   Future<List<SearchResult>> search(String query, {int limit = 20}) =>
       client.search(query, limit: limit);
 

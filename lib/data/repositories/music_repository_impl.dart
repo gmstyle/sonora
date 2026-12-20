@@ -42,6 +42,10 @@ class MusicRepositoryImpl implements MusicRepository {
       _ytmusic.getSearchSuggestions(query);
 
   @override
+  Future<SearchSuggestionsResult> getRichSearchSuggestions(String query) =>
+      _ytmusic.getRichSearchSuggestions(query);
+
+  @override
   Future<List<SearchResult>> search(String query, {int limit = 20}) =>
       _ytmusic.search(query, limit: limit);
 

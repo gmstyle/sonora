@@ -13,6 +13,7 @@ abstract class MusicRepository {
   });
   Future<List<VideoDetailed>> searchVideos(String query, {int limit = 20});
   Future<List<String>> getSearchSuggestions(String query);
+  Future<SearchSuggestionsResult> getRichSearchSuggestions(String query);
   Future<List<SearchResult>> search(String query, {int limit = 20});
   Future<SongFull> getSong(String videoId);
   Future<VideoFull> getVideo(String videoId);

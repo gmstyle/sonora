@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class SearchSuggestionTile extends StatelessWidget {
   final String query;
   final bool isHistory;
+  final bool compact;
   final VoidCallback onTap;
   final VoidCallback? onDelete;
   final VoidCallback? onInsert;
@@ -12,6 +13,7 @@ class SearchSuggestionTile extends StatelessWidget {
     super.key,
     required this.query,
     this.isHistory = false,
+    this.compact = false,
     required this.onTap,
     this.onDelete,
     this.onInsert,
@@ -33,6 +35,8 @@ class SearchSuggestionTile extends StatelessWidget {
     }
 
     return ListTile(
+      dense: compact,
+      visualDensity: compact ? VisualDensity.compact : null,
       leading: Icon(
         isHistory ? LucideIcons.history : LucideIcons.search,
         color: Theme.of(context).colorScheme.onSurfaceVariant,

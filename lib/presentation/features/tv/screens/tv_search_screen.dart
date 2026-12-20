@@ -191,8 +191,15 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
                         ),
                       ),
                       textInputAction: TextInputAction.search,
-                      onChanged: (v) =>
-                          ref.read(searchQueryProvider.notifier).update(v),
+                      onChanged: (v) {
+                        ref.read(searchQueryProvider.notifier).update(v);
+                        if (v.trim().isEmpty &&
+                            ref.read(activeSearchQueryProvider).isNotEmpty) {
+                          ref
+                              .read(activeSearchQueryProvider.notifier)
+                              .update('');
+                        }
+                      },
                       onSubmitted: _submit,
                     ),
                   ),
@@ -289,49 +296,316 @@ class _TvSearchScreenState extends ConsumerState<TvSearchScreen> {
         const SizedBox(height: 8),
 
         Expanded(
-          child: activeQuery.isEmpty
-              ? _TvSearchIdleBody(
-                  typingQuery: typingQuery,
-                  onSelectGenre: _submit,
-                )
-              : _TvSearchResultsBody(
-                  typingQuery: typingQuery,
-                  activeQuery: activeQuery,
-                  resultsAsync: resultsAsync,
-                  offline: offline,
-                ),
+          child: () {
+            final trimmedTyping = typingQuery.trim();
+            final trimmedActive = activeQuery.trim();
+            if (trimmedTyping.isNotEmpty && trimmedTyping != trimmedActive) {
+              return _TvSearchSuggestionsBody(
+                typingQuery: typingQuery,
+                onSelectQuery: _submit,
+                offline: offline,
+              );
+            }
+            if (trimmedActive.isEmpty) {
+              return _TvSearchGenreDiscovery(onSelectGenre: _submit);
+            }
+            return _TvSearchResultsBody(
+              typingQuery: typingQuery,
+              activeQuery: activeQuery,
+              resultsAsync: resultsAsync,
+              offline: offline,
+            );
+          }(),
         ),
       ],
     );
   }
 }
 
-class _TvSearchIdleBody extends ConsumerWidget {
+class _TvSearchSuggestionsBody extends ConsumerWidget {
   final String typingQuery;
-  final ValueChanged<String> onSelectGenre;
+  final ValueChanged<String> onSelectQuery;
+  final bool offline;
 
-  const _TvSearchIdleBody({
+  const _TvSearchSuggestionsBody({
     required this.typingQuery,
-    required this.onSelectGenre,
+    required this.onSelectQuery,
+    required this.offline,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final query = typingQuery.trim();
     final matches = query.isEmpty
         ? LibraryMatches.empty
         : ref.watch(libraryMatchesProvider(query));
     final filter = ref.watch(searchFilterProvider);
-    final showLibrary = query.isNotEmpty && !matches.isEmptyFor(filter);
 
-    if (!showLibrary) {
-      return _TvSearchGenreDiscovery(onSelectGenre: onSelectGenre);
+    if (offline) {
+      if (!matches.isEmptyFor(filter)) {
+        return ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            _TvLibraryMatchesShelves(matches: matches, filter: filter),
+          ],
+        );
+      }
+      return _TvSearchGenreDiscovery(onSelectGenre: onSelectQuery);
     }
+
+    final suggestionsAsync = ref.watch(richSearchSuggestionsProvider);
+    final showRemote = query.length >= 2;
+    final result =
+        showRemote && suggestionsAsync.hasValue && !suggestionsAsync.hasError
+        ? suggestionsAsync.value!
+        : const SearchSuggestionsResult();
+
+    final compactLibrary = selectCompactLibraryMatches(
+      matches,
+      excludeRemote: result.items,
+      maxItems: 8,
+    );
+
+    if (result.queries.isEmpty &&
+        result.items.isEmpty &&
+        compactLibrary.isEmpty) {
+      return _TvSearchGenreDiscovery(onSelectGenre: onSelectQuery);
+    }
+
+    final visibleQueries = result.queries.take(6).toList();
+    final theme = Theme.of(context);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
-      children: [_TvLibraryMatchesShelves(matches: matches, filter: filter)],
+      children: [
+        if (visibleQueries.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 16),
+            child: SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TvMetrics.contentPadding,
+                ),
+                itemCount: visibleQueries.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final suggestion = visibleQueries[index];
+                  return TvFocusable(
+                    onSelect: () => onSelectQuery(suggestion),
+                    onLeftAtEdge: index == 0
+                        ? () => TvShellFocus.requestSidebar(context)
+                        : null,
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: TvColors.surfaceButton,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: TvColors.borderSubtle),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            LucideIcons.search,
+                            size: 15,
+                            color: TvColors.textSecondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            suggestion,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: TvColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        if (result.items.isNotEmpty)
+          TvShelf(
+            title: l10n.searchQuickMatches,
+            children: [
+              for (final item in result.items)
+                _TvSearchResultCard(result: item),
+            ],
+          ),
+        if (compactLibrary.isNotEmpty)
+          TvShelf(
+            title: l10n.yourLibrary,
+            children: [
+              for (final item in compactLibrary)
+                _TvCompactLibraryCard(match: item),
+            ],
+          ),
+      ],
     );
+  }
+}
+
+class _TvCompactLibraryCard extends ConsumerWidget {
+  final CompactLibraryMatch match;
+
+  const _TvCompactLibraryCard({required this.match});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return switch (match) {
+      CompactLibrarySong(:final song) => TvPosterCard(
+        title: song.title,
+        subtitle: song.artist,
+        imageUrl: song.thumbnailUrl,
+        onSelect: () => ref
+            .read(playerStateProvider.notifier)
+            .playVideoId(
+              song.videoId,
+              isVideo: song.isVideo,
+              isExplicit: song.isExplicit,
+            ),
+        onLongSelect: () => ContextMenuSheet.showForSong(
+          context,
+          videoId: song.videoId,
+          title: song.title,
+          artist: song.artist,
+          thumbnailUrl: song.thumbnailUrl,
+          duration: song.duration,
+          isVideo: song.isVideo,
+          isExplicit: song.isExplicit,
+          artistId: song.artistId,
+          albumId: song.albumId,
+        ),
+      ),
+      CompactLibraryArtist(:final artist) => TvPosterCard(
+        title: artist.name,
+        imageUrl: artist.thumbnailUrl,
+        shape: ThumbnailShape.circle,
+        onSelect: () => context.push('/artist/${artist.artistId}'),
+        onLongSelect: () => ContextMenuSheet.showForArtist(
+          context,
+          artistId: artist.artistId,
+          name: artist.name,
+          thumbnailUrl: artist.thumbnailUrl,
+        ),
+      ),
+      CompactLibraryAlbum(:final album) => TvPosterCard(
+        title: album.name,
+        subtitle: _joinMeta([
+          album.artistName,
+          if (album.year != null) '${album.year}',
+        ]),
+        imageUrl: album.thumbnailUrl,
+        onSelect: () => context.push('/album/${album.albumId}'),
+        onLongSelect: () => ContextMenuSheet.showForAlbum(
+          context,
+          albumId: album.albumId,
+          name: album.name,
+          artist: album.artistName,
+          artistId: album.artistId,
+          thumbnailUrl: album.thumbnailUrl,
+          year: album.year,
+        ),
+      ),
+      CompactLibraryLocalPlaylist(:final playlist) => TvPosterCard(
+        title: playlist.name,
+        subtitle: playlist.description ?? l10n.myPlaylists,
+        placeholderOverride: Container(
+          decoration: BoxDecoration(gradient: brandSpectrumOf(context)),
+          child: const Center(
+            child: Icon(LucideIcons.listMusic, size: 36, color: Colors.white),
+          ),
+        ),
+        onSelect: () async {
+          final entries = await ref.read(
+            playlistEntriesProvider(playlist.id).future,
+          );
+          if (entries.isEmpty) return;
+          await ref
+              .read(playerStateProvider.notifier)
+              .playLocalPlaylist(entries, startIndex: 0);
+        },
+        onLongSelect: () => ContextMenuSheet.showForCustomPlaylist(
+          context,
+          playlist: playlist,
+          onUpdated: () => ref.invalidate(playlistsProvider),
+        ),
+      ),
+      CompactLibraryLikedPlaylist(:final playlist) => TvPosterCard(
+        title: playlist.name,
+        subtitle: playlist.videoCount != null
+            ? l10n.videoCount(playlist.videoCount!)
+            : l10n.searchPlaylists,
+        imageUrl: playlist.thumbnailUrl,
+        onSelect: () => context.push('/playlist/${playlist.playlistId}'),
+        onLongSelect: () => ContextMenuSheet.showForPlaylist(
+          context,
+          playlistId: playlist.playlistId,
+          name: playlist.name,
+          thumbnailUrl: playlist.thumbnailUrl,
+        ),
+      ),
+      CompactLibraryPodcast(:final podcast) => TvPosterCard(
+        title: podcast.name,
+        subtitle: podcast.authorName ?? l10n.podcasts,
+        imageUrl: podcast.thumbnailUrl,
+        onSelect: () => context.push('/podcast/${podcast.browseId}'),
+        onLongSelect: () => ContextMenuSheet.showForPodcast(
+          context,
+          browseId: podcast.browseId,
+          name: podcast.name,
+          author: podcast.authorName,
+          thumbnailUrl: podcast.thumbnailUrl,
+        ),
+      ),
+      CompactLibraryHistory(:final entry) => TvPosterCard(
+        title: entry.title,
+        subtitle: _joinMeta([l10n.history, entry.artist]),
+        imageUrl: entry.thumbnailUrl,
+        onSelect: () {
+          if (entry.contentType == 'episode') {
+            context.push('/episode/${entry.videoId}');
+          } else {
+            ref
+                .read(playerStateProvider.notifier)
+                .playVideoId(
+                  entry.videoId,
+                  isVideo: entry.isVideo,
+                  isExplicit: entry.isExplicit,
+                );
+          }
+        },
+        onLongSelect: entry.contentType == 'episode'
+            ? () => ContextMenuSheet.showForEpisode(
+                context,
+                videoId: entry.videoId,
+                name: entry.title,
+                podcastName: entry.artist,
+                podcastBrowseId: entry.podcastBrowseId,
+                thumbnailUrl: entry.thumbnailUrl,
+              )
+            : () => ContextMenuSheet.showForSong(
+                context,
+                videoId: entry.videoId,
+                title: entry.title,
+                artist: entry.artist,
+                thumbnailUrl: entry.thumbnailUrl,
+                duration: entry.duration,
+                isVideo: entry.isVideo,
+                isExplicit: entry.isExplicit,
+              ),
+      ),
+    };
   }
 }
 

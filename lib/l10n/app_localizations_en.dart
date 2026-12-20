@@ -714,6 +714,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topResult => 'Top Result';
 
   @override
+  String get searchQuickMatches => 'Quick matches';
+
+  @override
+  String get searchSuggestions => 'Suggestions';
+
+  @override
   String get yourLibrary => 'Your library';
 
   @override

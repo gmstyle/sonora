@@ -359,6 +359,8 @@
   "noResults": "No results",
   "noResultsHint": "Try a different search term",
   "topResult": "Top Result",
+  "searchQuickMatches": "Quick matches",
+  "searchSuggestions": "Suggestions",
   "yourLibrary": "Your library",
   "featuredTrack": "Featured Track",
   "featuredArtist": "Featured Artist",

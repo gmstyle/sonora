@@ -1177,6 +1177,18 @@ abstract class AppLocalizations {
   /// **'Top Result'**
   String get topResult;
 
+  /// No description provided for @searchQuickMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick matches'**
+  String get searchQuickMatches;
+
+  /// No description provided for @searchSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get searchSuggestions;
+
   /// No description provided for @yourLibrary.
   ///
   /// In en, this message translates to:

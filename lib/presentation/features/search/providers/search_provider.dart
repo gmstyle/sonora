@@ -79,6 +79,17 @@ final searchSuggestionsProvider = FutureProvider<List<String>>((ref) {
   return repo.getSearchSuggestions(query);
 });
 
+final richSearchSuggestionsProvider = FutureProvider<SearchSuggestionsResult>((
+  ref,
+) async {
+  final query = ref.watch(searchQueryProvider).trim();
+  if (query.length < 2 || ref.watch(isOfflineProvider)) {
+    return const SearchSuggestionsResult();
+  }
+  final repo = ref.watch(musicRepositoryProvider);
+  return repo.getRichSearchSuggestions(query);
+});
+
 /// Filter indices:
 /// 0 All, 1 Songs, 2 Artists, 3 Albums, 4 Playlists,
 /// 5 Podcasts, 6 Episodes, 7 Profiles

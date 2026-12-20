@@ -255,6 +255,8 @@
   "noResults": "Nessun risultato",
   "noResultsHint": "Prova un termine di ricerca diverso",
   "topResult": "Miglior Risultato",
+  "searchQuickMatches": "Risultati rapidi",
+  "searchSuggestions": "Suggerimenti",
   "yourLibrary": "La tua libreria",
   "featuredTrack": "Brano in evidenza",
   "featuredArtist": "Artista in evidenza",
