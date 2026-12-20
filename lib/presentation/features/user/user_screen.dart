@@ -8,6 +8,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
 import '../../../core/link/sonora_link.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../shared/widgets/entity_state_scaffold.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/hover_carousel_arrows.dart';
 import '../../shared/widgets/entity_banner_header.dart';
@@ -64,13 +65,13 @@ class _UserMobileLayout extends ConsumerWidget {
     final userAsync = ref.watch(userProvider(channelId));
 
     return userAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.profile,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadUser,
           onRetry: () => ref.invalidate(userProvider(channelId)),
@@ -95,13 +96,13 @@ class _UserTabletLayout extends ConsumerWidget {
     final userAsync = ref.watch(userProvider(channelId));
 
     return userAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.profile,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadUser,
           onRetry: () => ref.invalidate(userProvider(channelId)),
@@ -124,13 +125,13 @@ class _UserWideLayout extends ConsumerWidget {
     final userAsync = ref.watch(userProvider(channelId));
 
     return userAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.profile,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadUser,
           onRetry: () => ref.invalidate(userProvider(channelId)),

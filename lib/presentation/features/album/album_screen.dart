@@ -17,6 +17,7 @@ import '../../providers/play_album_use_case_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../../shared/widgets/ytm_detail_action_button.dart';
+import '../../shared/widgets/entity_state_scaffold.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/song_tile.dart';
@@ -88,15 +89,15 @@ class _AlbumMobileLayout extends ConsumerWidget {
     final albumAsync = ref.watch(albumProvider(albumId));
 
     return albumAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
-          message: 'Failed to load album',
+          message: AppLocalizations.of(context)!.failedToLoadAlbum,
           onRetry: () => ref.invalidate(albumProvider(albumId)),
         ),
       ),
@@ -125,15 +126,15 @@ class _AlbumTabletLayout extends ConsumerWidget {
     final albumAsync = ref.watch(albumProvider(albumId));
 
     return albumAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
-          message: 'Failed to load album',
+          message: AppLocalizations.of(context)!.failedToLoadAlbum,
           onRetry: () => ref.invalidate(albumProvider(albumId)),
         ),
       ),
@@ -163,15 +164,15 @@ class _AlbumWideLayout extends ConsumerWidget {
     final albumAsync = ref.watch(albumProvider(albumId));
 
     return albumAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
-          message: 'Failed to load album',
+          message: AppLocalizations.of(context)!.failedToLoadAlbum,
           onRetry: () => ref.invalidate(albumProvider(albumId)),
         ),
       ),

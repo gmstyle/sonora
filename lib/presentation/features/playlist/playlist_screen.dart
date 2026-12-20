@@ -20,6 +20,7 @@ import '../../providers/start_radio_use_case_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../shared/widgets/playlist_suggestions_section.dart';
+import '../../shared/widgets/entity_state_scaffold.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/shimmer_loading.dart';
@@ -92,13 +93,13 @@ class _PlaylistMobileLayout extends ConsumerWidget {
     final videosAsync = ref.watch(playlistVideosProvider(playlistId));
 
     return metaAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadPlaylist,
           onRetry: () {
@@ -134,13 +135,13 @@ class _PlaylistTabletLayout extends ConsumerWidget {
     final videosAsync = ref.watch(playlistVideosProvider(playlistId));
 
     return metaAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadPlaylist,
           onRetry: () {
@@ -177,13 +178,13 @@ class _PlaylistWideLayout extends ConsumerWidget {
     final videosAsync = ref.watch(playlistVideosProvider(playlistId));
 
     return metaAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadPlaylist,
           onRetry: () {

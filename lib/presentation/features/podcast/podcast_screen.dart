@@ -17,6 +17,7 @@ import '../../providers/player_provider.dart';
 import '../../providers/play_podcast_use_case_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../../shared/widgets/ytm_detail_action_button.dart';
+import '../../shared/widgets/entity_state_scaffold.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_wide_body.dart';
 import '../../shared/widgets/expandable_text.dart';
@@ -87,13 +88,13 @@ class _PodcastMobileLayout extends ConsumerWidget {
     final podcastAsync = ref.watch(podcastProvider(browseId));
 
     return podcastAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadPodcast,
           onRetry: () => ref.invalidate(podcastProvider(browseId)),
@@ -119,13 +120,13 @@ class _PodcastTabletLayout extends ConsumerWidget {
     final podcastAsync = ref.watch(podcastProvider(browseId));
 
     return podcastAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadPodcast,
           onRetry: () => ref.invalidate(podcastProvider(browseId)),
@@ -154,13 +155,13 @@ class _PodcastWideLayout extends ConsumerWidget {
     final podcastAsync = ref.watch(podcastProvider(browseId));
 
     return podcastAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.tracks,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadPodcast,
           onRetry: () => ref.invalidate(podcastProvider(browseId)),

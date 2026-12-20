@@ -21,6 +21,7 @@ import '../../providers/player_provider.dart';
 import '../../providers/start_radio_use_case_provider.dart';
 import '../../providers/youtube_account_provider.dart';
 import '../../shared/widgets/ytm_detail_action_button.dart';
+import '../../shared/widgets/entity_state_scaffold.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/artist_card.dart';
@@ -90,13 +91,13 @@ class _ArtistMobileLayout extends ConsumerWidget {
     final artistAsync = ref.watch(artistProvider(artistId));
 
     return artistAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.artist,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadArtist,
           onRetry: () => ref.invalidate(artistProvider(artistId)),
@@ -122,13 +123,13 @@ class _ArtistTabletLayout extends ConsumerWidget {
     final artistAsync = ref.watch(artistProvider(artistId));
 
     return artistAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.artist,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadArtist,
           onRetry: () => ref.invalidate(artistProvider(artistId)),
@@ -154,13 +155,13 @@ class _ArtistWideLayout extends ConsumerWidget {
     final artistAsync = ref.watch(artistProvider(artistId));
 
     return artistAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.artist,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadArtist,
           onRetry: () => ref.invalidate(artistProvider(artistId)),

@@ -17,6 +17,7 @@ import '../../providers/action_feedback_provider.dart';
 import '../../providers/library_notifier.dart';
 import '../../providers/player_provider.dart';
 import '../../shared/widgets/detail_affinity_button.dart';
+import '../../shared/widgets/entity_state_scaffold.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/detail_actions_bar.dart';
 import '../../shared/widgets/entity_banner_header.dart';
@@ -74,13 +75,13 @@ class _EpisodeMobileLayout extends ConsumerWidget {
     final episodeAsync = ref.watch(episodeProvider(videoId));
 
     return episodeAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.episode,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadEpisode,
           onRetry: () => ref.invalidate(episodeProvider(videoId)),
@@ -106,13 +107,13 @@ class _EpisodeTabletLayout extends ConsumerWidget {
     final episodeAsync = ref.watch(episodeProvider(videoId));
 
     return episodeAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.episode,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadEpisode,
           onRetry: () => ref.invalidate(episodeProvider(videoId)),
@@ -138,13 +139,13 @@ class _EpisodeWideLayout extends ConsumerWidget {
     final episodeAsync = ref.watch(episodeProvider(videoId));
 
     return episodeAsync.when(
-      loading: () => Scaffold(
+      loading: () => EntityStateScaffold(
         body: EntityShimmer(
           kind: EntityShimmerKind.episode,
           contentWidth: contentWidth,
         ),
       ),
-      error: (e, _) => Scaffold(
+      error: (e, _) => EntityStateScaffold(
         body: ErrorRetryWidget(
           message: AppLocalizations.of(context)!.failedToLoadEpisode,
           onRetry: () => ref.invalidate(episodeProvider(videoId)),
