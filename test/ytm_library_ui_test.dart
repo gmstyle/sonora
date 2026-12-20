@@ -431,8 +431,8 @@ void main() {
         ),
         signedIn: false,
       );
-      expect(find.text('Like on YT Music'), findsNothing);
-      expect(find.text('Add to YT Music playlist'), findsNothing);
+      expect(find.text('YouTube Music'), findsNothing);
+      expect(find.text('Remove from YT Music playlist'), findsNothing);
 
       await _pumpWithApp(
         tester,
@@ -448,12 +448,21 @@ void main() {
         signedIn: true,
         size: const Size(390, 1400),
       );
-      expect(find.text('Like on YT Music'), findsOneWidget);
-      expect(find.text('Add to YT Music playlist'), findsOneWidget);
+      expect(find.text('YouTube Music'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Queue'), findsOneWidget);
+      expect(find.text('Radio'), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
+      expect(find.text('Like'), findsOneWidget);
+      expect(find.text('Playlist'), findsOneWidget);
       expect(find.text('Remove from YT Music playlist'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Like on YT Music')).dy,
-        lessThan(tester.getTopLeft(find.text('Play Now')).dy),
+        tester.getTopLeft(find.text('YouTube Music')).dy,
+        greaterThan(tester.getTopLeft(find.text('Next')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Remove from YT Music playlist')).dy,
+        greaterThan(tester.getTopLeft(find.text('YouTube Music')).dy),
       );
 
       await _pumpWithApp(

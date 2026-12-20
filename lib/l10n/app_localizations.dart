@@ -2971,6 +2971,36 @@ abstract class AppLocalizations {
   /// **'Play Next'**
   String get playNext;
 
+  /// No description provided for @quickActionPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get quickActionPlay;
+
+  /// No description provided for @quickActionNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get quickActionNext;
+
+  /// No description provided for @quickActionQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get quickActionQueue;
+
+  /// No description provided for @quickActionRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get quickActionRadio;
+
+  /// No description provided for @quickActionPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get quickActionPlaylist;
+
   /// No description provided for @goToArtist.
   ///
   /// In en, this message translates to:

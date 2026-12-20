@@ -1768,6 +1768,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playNext => 'Play Next';
 
   @override
+  String get quickActionPlay => 'Play';
+
+  @override
+  String get quickActionNext => 'Next';
+
+  @override
+  String get quickActionQueue => 'Queue';
+
+  @override
+  String get quickActionRadio => 'Radio';
+
+  @override
+  String get quickActionPlaylist => 'Playlist';
+
+  @override
   String get goToArtist => 'Go to Artist';
 
   @override

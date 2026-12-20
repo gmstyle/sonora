@@ -34,7 +34,7 @@ Future<void> presentContextMenu(BuildContext context, Widget child) {
         final l10n = AppLocalizations.of(dialogCtx)!;
         return Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 390, maxHeight: 480),
+            constraints: const BoxConstraints(maxWidth: 410, maxHeight: 500),
             child: Material(
               color: TvColors.surface,
               shape: RoundedRectangleBorder(
@@ -85,15 +85,19 @@ Future<void> presentContextMenu(BuildContext context, Widget child) {
     );
   }
   final asDialog = MediaQuery.of(context).size.width >= kExpandedBreakpoint;
+  final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
   if (asDialog) {
     return showDialog(
       context: context,
       useRootNavigator: true,
       builder: (_) => Center(
-        child: SizedBox(
-          width: 420,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 420, maxHeight: maxHeight),
           child: Card(
             elevation: 8,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             clipBehavior: Clip.hardEdge,
             child: resetChild,
           ),
@@ -104,6 +108,13 @@ Future<void> presentContextMenu(BuildContext context, Widget child) {
   return showModalBottomSheet(
     context: context,
     useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    constraints: BoxConstraints(maxHeight: maxHeight),
     builder: (_) => resetChild,
   );
 }

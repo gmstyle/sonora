@@ -1778,6 +1778,21 @@ class AppLocalizationsIt extends AppLocalizations {
   String get playNext => 'Riproduci Dopo';
 
   @override
+  String get quickActionPlay => 'Riproduci';
+
+  @override
+  String get quickActionNext => 'Dopo';
+
+  @override
+  String get quickActionQueue => 'In coda';
+
+  @override
+  String get quickActionRadio => 'Radio';
+
+  @override
+  String get quickActionPlaylist => 'Playlist';
+
+  @override
   String get goToArtist => 'Vai all\'Artista';
 
   @override

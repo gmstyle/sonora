@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/artists_utils.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/action_feedback_provider.dart';
+import '../../../providers/android_tv_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/download_provider.dart';
 import '../../../providers/library_notifier.dart';
@@ -62,6 +64,10 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
     final downloadedIds = ref.watch(downloadedIdsProvider);
     final isDownloaded = downloadedIds.contains(videoId);
     final isOffline = ref.watch(isOfflineProvider);
+    final isTv = ref.watch(isAndroidTvProvider);
+    final isWide = MediaQuery.sizeOf(context).width >= kExpandedBreakpoint;
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
 
     final songAsync = ref.watch(songFullProvider(videoId));
     final resolvedArtists = resolveArtistsList(
@@ -105,12 +111,14 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
       }
     });
 
+    final resolvedArtistId = primaryArtistId(resolvedArtists) ?? artistId;
+
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
             child: Row(
               children: [
                 ThumbnailWidget(
@@ -147,34 +155,148 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         artist,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: cs.onSurfaceVariant),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
+                if (!isTv) ...[
+                  const SizedBox(width: 6),
+                  ContextHeaderLikeButton(
+                    videoId: videoId,
+                    title: title,
+                    artist: artist,
+                    thumbnailUrl: thumbnailUrl,
+                    artistId: resolvedArtistId,
+                    albumId: resolvedAlbumId,
+                    artistsJson: resolvedArtistsJson,
+                    isVideo: isVideo,
+                    isExplicit: isExplicit,
+                    duration: duration,
+                  ),
+                  if (isWide) ...[
+                    const SizedBox(width: 2),
+                    IconButton(
+                      icon: const Icon(LucideIcons.x, size: 18),
+                      tooltip: l10n.close,
+                      onPressed: () => Navigator.pop(context),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(34, 34),
+                        fixedSize: const Size(34, 34),
+                        padding: EdgeInsets.zero,
+                        foregroundColor: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
-          const Divider(),
+          const Divider(height: 1),
           Flexible(
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  YtmSongContextActions(videoId: videoId),
-                  if (isLoadingArtists)
-                    LoadingTile(
-                      icon: LucideIcons.user,
-                      label: AppLocalizations.of(context)!.goToArtist,
+                  ContextQuickActionRow(
+                    actions: [
+                      ContextQuickAction(
+                        icon: LucideIcons.radio,
+                        label: l10n.quickActionRadio,
+                        tooltip: l10n.startRadio,
+                        enabled: !isOffline,
+                        onTap: () {
+                          final useCase = ref.read(startRadioUseCaseProvider);
+                          final feedback = ref.read(
+                            actionFeedbackProvider.notifier,
+                          );
+                          final currentPlayer = player;
+                          Navigator.pop(context);
+                          unawaited(
+                            startSongRadio(
+                              videoId: videoId,
+                              useCase: useCase,
+                              player: currentPlayer,
+                              feedback: feedback,
+                              l10n: l10n,
+                            ),
+                          );
+                        },
+                      ),
+                      ContextQuickAction(
+                        icon: isDownloaded
+                            ? LucideIcons.checkCircle
+                            : LucideIcons.download,
+                        label: isDownloaded ? l10n.downloaded : l10n.download,
+                        isActive: isDownloaded,
+                        enabled: !isOffline,
+                        onTap: () {
+                          enqueueSingleTrackDownload(
+                            sheetContext: context,
+                            notifier: ref.read(
+                              activeDownloadsProvider.notifier,
+                            ),
+                            isDownloaded: isDownloaded,
+                            videoId: videoId,
+                            title: title,
+                            artist: artist,
+                            artistsJson:
+                                artistsJson ??
+                                encodeArtistsJson(resolvedArtists),
+                            thumbnailUrl: thumbnailUrl,
+                            isExplicit: isExplicit,
+                            isVideo: isVideo,
+                          );
+                        },
+                      ),
+                      ContextQuickAction(
+                        icon: LucideIcons.plus,
+                        label: l10n.quickActionPlaylist,
+                        tooltip: l10n.addToPlaylist,
+                        onTap: () {
+                          Navigator.pop(context);
+                          showPlaylistPicker(
+                            context,
+                            ref,
+                            videoId,
+                            title: title,
+                            artist: artist,
+                            artistsJson: resolvedArtistsJson,
+                            thumbnailUrl: thumbnailUrl,
+                            isExplicit: isExplicit,
+                            duration: duration,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  if (isTv)
+                    LikeActionTile(
+                      videoId: videoId,
+                      title: title,
+                      artist: artist,
+                      thumbnailUrl: thumbnailUrl,
+                      artistId: resolvedArtistId,
+                      albumId: resolvedAlbumId,
+                      artistsJson: resolvedArtistsJson,
+                      isVideo: isVideo,
+                      isExplicit: isExplicit,
+                      duration: duration,
                     ),
+                  YtmSongContextActions(
+                    videoId: videoId,
+                    showDestructive: false,
+                  ),
+                  const ContextMenuSectionDivider(),
+                  if (isLoadingArtists)
+                    LoadingTile(icon: LucideIcons.user, label: l10n.goToArtist),
                   if (!isLoadingArtists && navigable.length == 1)
                     ActionTile(
                       icon: LucideIcons.user,
-                      label: AppLocalizations.of(context)!.goToArtist,
+                      label: l10n.goToArtist,
                       onTap: () {
                         Navigator.pop(context);
                         onGoToArtist(navigable.first.artistId!);
@@ -183,7 +305,7 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                   if (!isLoadingArtists && navigable.length > 1)
                     ActionTile(
                       icon: LucideIcons.users,
-                      label: AppLocalizations.of(context)!.goToArtists,
+                      label: l10n.goToArtists,
                       onTap: () {
                         showArtistPicker(
                           context,
@@ -196,84 +318,16 @@ class NowPlayingContextMenuSheet extends ConsumerWidget {
                       },
                     ),
                   if (isLoadingAlbum)
-                    LoadingTile(
-                      icon: LucideIcons.disc,
-                      label: AppLocalizations.of(context)!.goToAlbum,
-                    ),
+                    LoadingTile(icon: LucideIcons.disc, label: l10n.goToAlbum),
                   if (resolvedAlbumId != null)
                     ActionTile(
                       icon: LucideIcons.disc,
-                      label: AppLocalizations.of(context)!.goToAlbum,
+                      label: l10n.goToAlbum,
                       onTap: () {
                         Navigator.pop(context);
                         onGoToAlbum(resolvedAlbumId);
                       },
                     ),
-                  ActionTile(
-                    icon: LucideIcons.radio,
-                    label: AppLocalizations.of(context)!.startRadio,
-                    enabled: !isOffline,
-                    onTap: () {
-                      final useCase = ref.read(startRadioUseCaseProvider);
-                      final feedback = ref.read(
-                        actionFeedbackProvider.notifier,
-                      );
-                      final currentPlayer = player;
-                      final l10n = AppLocalizations.of(context)!;
-                      Navigator.pop(context);
-                      unawaited(
-                        startSongRadio(
-                          videoId: videoId,
-                          useCase: useCase,
-                          player: currentPlayer,
-                          feedback: feedback,
-                          l10n: l10n,
-                        ),
-                      );
-                    },
-                  ),
-                  ActionTile(
-                    icon: isDownloaded
-                        ? LucideIcons.checkCircle
-                        : LucideIcons.download,
-                    label: isDownloaded
-                        ? AppLocalizations.of(context)!.downloaded
-                        : AppLocalizations.of(context)!.download,
-                    enabled: !isOffline,
-                    onTap: () {
-                      enqueueSingleTrackDownload(
-                        sheetContext: context,
-                        notifier: ref.read(activeDownloadsProvider.notifier),
-                        isDownloaded: isDownloaded,
-                        videoId: videoId,
-                        title: title,
-                        artist: artist,
-                        artistsJson:
-                            artistsJson ?? encodeArtistsJson(resolvedArtists),
-                        thumbnailUrl: thumbnailUrl,
-                        isExplicit: isExplicit,
-                        isVideo: isVideo,
-                      );
-                    },
-                  ),
-                  ActionTile(
-                    icon: LucideIcons.plus,
-                    label: AppLocalizations.of(context)!.addToPlaylist,
-                    onTap: () {
-                      Navigator.pop(context);
-                      showPlaylistPicker(
-                        context,
-                        ref,
-                        videoId,
-                        title: title,
-                        artist: artist,
-                        artistsJson: resolvedArtistsJson,
-                        thumbnailUrl: thumbnailUrl,
-                        isExplicit: isExplicit,
-                        duration: duration,
-                      );
-                    },
-                  ),
                   SongCreditsActionTile(
                     videoId: videoId,
                     title: title,

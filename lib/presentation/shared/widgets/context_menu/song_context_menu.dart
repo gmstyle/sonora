@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/extensions/stat_format.dart';
 import '../../../../core/link/sonora_link.dart';
 import '../../../../core/utils/artists_utils.dart';
@@ -16,6 +17,7 @@ import '../../../providers/download_provider.dart';
 import '../../../providers/library_notifier.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/start_radio_use_case_provider.dart';
+import '../../../providers/youtube_account_provider.dart';
 import '../ask_icon.dart';
 import '../explicit_badge.dart';
 import '../thumbnail_widget.dart';
@@ -84,6 +86,11 @@ class SongContextMenuSheet extends ConsumerWidget {
     final downloadedIds = ref.watch(downloadedIdsProvider);
     final isDownloaded = downloadedIds.contains(videoId);
     final isOffline = ref.watch(isOfflineProvider);
+    final isTv = ref.watch(isAndroidTvProvider);
+    final isWide = MediaQuery.sizeOf(context).width >= kExpandedBreakpoint;
+    final signedIn = ref.watch(youtubeAccountProvider).signedIn;
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
 
     final songAsync = ref.watch(songFullProvider(videoId));
     final resolvedArtists = resolveArtistsList(
@@ -129,12 +136,157 @@ class SongContextMenuSheet extends ConsumerWidget {
       }
     });
 
+    final hasYtmDestructive = YtmSongDestructiveActions.hasActions(
+      signedIn: signedIn,
+      ytmPlaylistId: ytmPlaylistId,
+      ytmSetVideoId: ytmSetVideoId,
+      ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
+    );
+    final hasDestructiveSection =
+        hasYtmDestructive || onRemoveFromHistory != null;
+
+    void startRadio() {
+      final useCase = ref.read(startRadioUseCaseProvider);
+      final feedback = ref.read(actionFeedbackProvider.notifier);
+      final currentPlayer = player;
+      Navigator.pop(context);
+      unawaited(
+        startSongRadio(
+          videoId: videoId,
+          useCase: useCase,
+          player: currentPlayer,
+          feedback: feedback,
+          l10n: l10n,
+        ),
+      );
+    }
+
+    void triggerDownload() {
+      enqueueSingleTrackDownload(
+        sheetContext: context,
+        notifier: ref.read(activeDownloadsProvider.notifier),
+        isDownloaded: isDownloaded,
+        videoId: videoId,
+        title: title,
+        artist: artist,
+        artistsJson: resolvedArtistsJson,
+        thumbnailUrl: thumbnailUrl,
+        isExplicit: isExplicit,
+        isVideo: isVideo,
+      );
+    }
+
+    void playNext() {
+      Navigator.pop(context);
+      ref.read(actionFeedbackProvider.notifier).report(l10n.playNext);
+      player.playNextVideoId(
+        videoId,
+        title: title,
+        artist: artist,
+        thumbnailUrl: thumbnailUrl,
+        durationSec: duration,
+        isVideo: isVideo,
+        isExplicit: isExplicit,
+        albumName: albumName,
+        artistId: resolvedArtistId,
+        albumId: resolvedAlbumId,
+      );
+    }
+
+    void addToQueue() {
+      Navigator.pop(context);
+      ref.read(actionFeedbackProvider.notifier).report(l10n.addToQueue);
+      player.addToQueueVideoId(
+        videoId,
+        title: title,
+        artist: artist,
+        thumbnailUrl: thumbnailUrl,
+        durationSec: duration,
+        isVideo: isVideo,
+        isExplicit: isExplicit,
+        albumName: albumName,
+        artistId: resolvedArtistId,
+        albumId: resolvedAlbumId,
+      );
+    }
+
+    final quickActions = isPlayable
+        ? (isTv
+              ? [
+                  ContextQuickAction(
+                    icon: LucideIcons.play,
+                    label: l10n.quickActionPlay,
+                    isPrimary: true,
+                    onTap: () {
+                      Navigator.pop(context);
+                      ref
+                          .read(actionFeedbackProvider.notifier)
+                          .report(l10n.playNow);
+                      player.playVideoId(
+                        videoId,
+                        isVideo: isVideo,
+                        isExplicit: isExplicit,
+                      );
+                    },
+                  ),
+                  ContextQuickAction(
+                    icon: LucideIcons.listVideo,
+                    label: l10n.quickActionNext,
+                    tooltip: l10n.playNext,
+                    onTap: playNext,
+                  ),
+                  ContextQuickAction(
+                    icon: LucideIcons.listMusic,
+                    label: l10n.quickActionQueue,
+                    tooltip: l10n.addToQueue,
+                    onTap: addToQueue,
+                  ),
+                  ContextQuickAction(
+                    icon: LucideIcons.radio,
+                    label: l10n.quickActionRadio,
+                    tooltip: l10n.startRadio,
+                    enabled: !isOffline,
+                    onTap: startRadio,
+                  ),
+                ]
+              : [
+                  ContextQuickAction(
+                    icon: LucideIcons.listVideo,
+                    label: l10n.quickActionNext,
+                    tooltip: l10n.playNext,
+                    onTap: playNext,
+                  ),
+                  ContextQuickAction(
+                    icon: LucideIcons.listMusic,
+                    label: l10n.quickActionQueue,
+                    tooltip: l10n.addToQueue,
+                    onTap: addToQueue,
+                  ),
+                  ContextQuickAction(
+                    icon: LucideIcons.radio,
+                    label: l10n.quickActionRadio,
+                    tooltip: l10n.startRadio,
+                    enabled: !isOffline,
+                    onTap: startRadio,
+                  ),
+                  ContextQuickAction(
+                    icon: isDownloaded
+                        ? LucideIcons.checkCircle
+                        : LucideIcons.download,
+                    label: isDownloaded ? l10n.downloaded : l10n.download,
+                    isActive: isDownloaded,
+                    enabled: !isOffline,
+                    onTap: triggerDownload,
+                  ),
+                ])
+        : const <ContextQuickAction>[];
+
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
             child: Row(
               children: [
                 ThumbnailWidget(
@@ -171,9 +323,8 @@ class SongContextMenuSheet extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         artist,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: cs.onSurfaceVariant),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -182,11 +333,7 @@ class SongContextMenuSheet extends ConsumerWidget {
                         Text(
                           _formatStat()!,
                           style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                              ?.copyWith(color: cs.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -194,166 +341,91 @@ class SongContextMenuSheet extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (!isTv) ...[
+                  const SizedBox(width: 6),
+                  ContextHeaderLikeButton(
+                    videoId: videoId,
+                    title: title,
+                    artist: artist,
+                    thumbnailUrl: thumbnailUrl,
+                    artistId: resolvedArtistId,
+                    albumId: resolvedAlbumId,
+                    artistsJson: resolvedArtistsJson,
+                    isVideo: isVideo,
+                    isExplicit: isExplicit,
+                    duration: duration,
+                    isPlayable: isPlayable,
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    icon: const Icon(LucideIcons.share2, size: 17),
+                    tooltip: l10n.share,
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(36, 36),
+                      fixedSize: const Size(36, 36),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: cs.surfaceContainer,
+                      foregroundColor: cs.onSurfaceVariant,
+                    ),
+                    onPressed: () {
+                      final share = shareSonoraLinkFromMenu(
+                        ref,
+                        context,
+                        link: SonoraLink(
+                          kind: SonoraLinkKind.track,
+                          id: videoId,
+                        ),
+                        title: title,
+                        subtitle: artist,
+                      );
+                      Navigator.pop(context);
+                      unawaited(share);
+                    },
+                  ),
+                  if (isWide) ...[
+                    const SizedBox(width: 2),
+                    IconButton(
+                      icon: const Icon(LucideIcons.x, size: 18),
+                      tooltip: l10n.close,
+                      onPressed: () => Navigator.pop(context),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(34, 34),
+                        fixedSize: const Size(34, 34),
+                        padding: EdgeInsets.zero,
+                        foregroundColor: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
-          const Divider(),
+          const Divider(height: 1),
           Flexible(
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  YtmSongContextActions(
-                    videoId: videoId,
-                    ytmPlaylistId: ytmPlaylistId,
-                    ytmSetVideoId: ytmSetVideoId,
-                    ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
-                    isPlayable: isPlayable,
-                  ),
-                  if (isPlayable) ...[
-                    ActionTile(
-                      icon: LucideIcons.play,
-                      label: AppLocalizations.of(context)!.playNow,
-                      onTap: () {
-                        Navigator.pop(context);
-                        ref
-                            .read(actionFeedbackProvider.notifier)
-                            .report(AppLocalizations.of(context)!.playNow);
-                        player.playVideoId(
-                          videoId,
-                          isVideo: isVideo,
-                          isExplicit: isExplicit,
-                        );
-                      },
-                    ),
-                    ActionTile(
-                      icon: LucideIcons.listVideo,
-                      label: AppLocalizations.of(context)!.playNext,
-                      onTap: () {
-                        Navigator.pop(context);
-                        ref
-                            .read(actionFeedbackProvider.notifier)
-                            .report(AppLocalizations.of(context)!.playNext);
-                        player.playNextVideoId(
-                          videoId,
-                          title: title,
-                          artist: artist,
-                          thumbnailUrl: thumbnailUrl,
-                          durationSec: duration,
-                          isVideo: isVideo,
-                          isExplicit: isExplicit,
-                          albumName: albumName,
-                          artistId: resolvedArtistId,
-                          albumId: resolvedAlbumId,
-                        );
-                      },
-                    ),
-                    ActionTile(
-                      icon: LucideIcons.listMusic,
-                      label: AppLocalizations.of(context)!.addToQueue,
-                      onTap: () {
-                        Navigator.pop(context);
-                        ref
-                            .read(actionFeedbackProvider.notifier)
-                            .report(AppLocalizations.of(context)!.addToQueue);
-                        player.addToQueueVideoId(
-                          videoId,
-                          title: title,
-                          artist: artist,
-                          thumbnailUrl: thumbnailUrl,
-                          durationSec: duration,
-                          isVideo: isVideo,
-                          isExplicit: isExplicit,
-                          albumName: albumName,
-                          artistId: resolvedArtistId,
-                          albumId: resolvedAlbumId,
-                        );
-                      },
-                    ),
-                  ],
-                  if (isLoadingArtists)
-                    LoadingTile(
-                      icon: LucideIcons.user,
-                      label: AppLocalizations.of(context)!.goToArtist,
-                    ),
-                  if (!isLoadingArtists && navigable.length == 1)
-                    ActionTile(
-                      icon: LucideIcons.user,
-                      label: AppLocalizations.of(context)!.goToArtist,
-                      onTap: () => pushFromContextMenu(
-                        context,
-                        '/artist/${navigable.first.artistId}',
-                      ),
-                    ),
-                  if (!isLoadingArtists && navigable.length > 1)
-                    ActionTile(
-                      icon: LucideIcons.users,
-                      label: AppLocalizations.of(context)!.goToArtists,
-                      onTap: () {
-                        showArtistPicker(
-                          context,
-                          navigable,
-                          onSelect: (id) =>
-                              pushFromContextMenu(context, '/artist/$id'),
-                        );
-                      },
-                    ),
-                  if (isLoadingAlbum)
-                    LoadingTile(
-                      icon: LucideIcons.disc,
-                      label: AppLocalizations.of(context)!.goToAlbum,
-                    ),
-                  if (resolvedAlbumId != null)
-                    ActionTile(
-                      icon: LucideIcons.disc,
-                      label: AppLocalizations.of(context)!.goToAlbum,
-                      onTap: () => pushFromContextMenu(
-                        context,
-                        '/album/$resolvedAlbumId',
-                      ),
-                    ),
-                  if (isPlayable)
-                    ActionTile(
-                      icon: LucideIcons.radio,
-                      label: AppLocalizations.of(context)!.startRadio,
-                      enabled: !isOffline,
-                      onTap: () {
-                        final useCase = ref.read(startRadioUseCaseProvider);
-                        final feedback = ref.read(
-                          actionFeedbackProvider.notifier,
-                        );
-                        final currentPlayer = player;
-                        final l10n = AppLocalizations.of(context)!;
-                        Navigator.pop(context);
-                        unawaited(
-                          startSongRadio(
-                            videoId: videoId,
-                            useCase: useCase,
-                            player: currentPlayer,
-                            feedback: feedback,
-                            l10n: l10n,
-                          ),
-                        );
-                      },
-                    ),
-                  if (isPlayable && !ref.watch(isAndroidTvProvider))
-                    ActionTile(
-                      leading: const AskIcon(),
-                      label: AppLocalizations.of(context)!
-                          .askContextSimilarSongs,
-                      enabled: !isOffline,
-                      onTap: () {
-                        final l10n = AppLocalizations.of(context)!;
-                        final prompt = artist.trim().isEmpty
-                            ? l10n.askContextSimilarSongPromptNoArtist(title)
-                            : l10n.askContextSimilarSongPrompt(title, artist);
-                        openAskFromContextMenu(context, prompt);
-                      },
+                  if (quickActions.isNotEmpty)
+                    ContextQuickActionRow(actions: quickActions),
+                  if (isTv)
+                    LikeActionTile(
+                      videoId: videoId,
+                      title: title,
+                      artist: artist,
+                      thumbnailUrl: thumbnailUrl,
+                      artistId: resolvedArtistId,
+                      albumId: resolvedAlbumId,
+                      artistsJson: resolvedArtistsJson,
+                      isVideo: isVideo,
+                      isExplicit: isExplicit,
+                      duration: duration,
+                      isPlayable: isPlayable,
                     ),
                   if (isPlayable)
                     ActionTile(
                       icon: LucideIcons.plus,
-                      label: AppLocalizations.of(context)!.addToPlaylist,
+                      label: l10n.addToPlaylist,
                       onTap: () {
                         Navigator.pop(context);
                         showPlaylistPicker(
@@ -369,41 +441,66 @@ class SongContextMenuSheet extends ConsumerWidget {
                         );
                       },
                     ),
-                  LikeActionTile(
+                  YtmSongContextActions(
                     videoId: videoId,
-                    title: title,
-                    artist: artist,
-                    thumbnailUrl: thumbnailUrl,
-                    artistId: resolvedArtistId,
-                    albumId: resolvedAlbumId,
-                    artistsJson: resolvedArtistsJson,
-                    isVideo: isVideo,
-                    isExplicit: isExplicit,
-                    duration: duration,
                     isPlayable: isPlayable,
+                    showDestructive: false,
                   ),
-                  if (isPlayable)
+                  const ContextMenuSectionDivider(),
+                  if (isTv && isPlayable)
                     ActionTile(
                       icon: isDownloaded
                           ? LucideIcons.checkCircle
                           : LucideIcons.download,
-                      label: isDownloaded
-                          ? AppLocalizations.of(context)!.downloaded
-                          : AppLocalizations.of(context)!.download,
+                      label: isDownloaded ? l10n.downloaded : l10n.download,
+                      enabled: !isOffline,
+                      onTap: triggerDownload,
+                    ),
+                  if (isLoadingArtists)
+                    LoadingTile(icon: LucideIcons.user, label: l10n.goToArtist),
+                  if (!isLoadingArtists && navigable.length == 1)
+                    ActionTile(
+                      icon: LucideIcons.user,
+                      label: l10n.goToArtist,
+                      onTap: () => pushFromContextMenu(
+                        context,
+                        '/artist/${navigable.first.artistId}',
+                      ),
+                    ),
+                  if (!isLoadingArtists && navigable.length > 1)
+                    ActionTile(
+                      icon: LucideIcons.users,
+                      label: l10n.goToArtists,
+                      onTap: () {
+                        showArtistPicker(
+                          context,
+                          navigable,
+                          onSelect: (id) =>
+                              pushFromContextMenu(context, '/artist/$id'),
+                        );
+                      },
+                    ),
+                  if (isLoadingAlbum)
+                    LoadingTile(icon: LucideIcons.disc, label: l10n.goToAlbum),
+                  if (resolvedAlbumId != null)
+                    ActionTile(
+                      icon: LucideIcons.disc,
+                      label: l10n.goToAlbum,
+                      onTap: () => pushFromContextMenu(
+                        context,
+                        '/album/$resolvedAlbumId',
+                      ),
+                    ),
+                  if (isPlayable && !isTv)
+                    ActionTile(
+                      leading: const AskIcon(),
+                      label: l10n.askContextSimilarSongs,
                       enabled: !isOffline,
                       onTap: () {
-                        enqueueSingleTrackDownload(
-                          sheetContext: context,
-                          notifier: ref.read(activeDownloadsProvider.notifier),
-                          isDownloaded: isDownloaded,
-                          videoId: videoId,
-                          title: title,
-                          artist: artist,
-                          artistsJson: resolvedArtistsJson,
-                          thumbnailUrl: thumbnailUrl,
-                          isExplicit: isExplicit,
-                          isVideo: isVideo,
-                        );
+                        final prompt = artist.trim().isEmpty
+                            ? l10n.askContextSimilarSongPromptNoArtist(title)
+                            : l10n.askContextSimilarSongPrompt(title, artist);
+                        openAskFromContextMenu(context, prompt);
                       },
                     ),
                   SongCreditsActionTile(
@@ -413,34 +510,25 @@ class SongContextMenuSheet extends ConsumerWidget {
                     thumbnailUrl: thumbnailUrl,
                     isExplicit: isExplicit,
                   ),
-                  if (!ref.watch(isAndroidTvProvider))
-                    ActionTile(
-                      icon: LucideIcons.share2,
-                      label: AppLocalizations.of(context)!.share,
-                      onTap: () {
-                        final share = shareSonoraLinkFromMenu(
-                          ref,
-                          context,
-                          link: SonoraLink(
-                            kind: SonoraLinkKind.track,
-                            id: videoId,
-                          ),
-                          title: title,
-                          subtitle: artist,
-                        );
-                        Navigator.pop(context);
-                        unawaited(share);
-                      },
+                  if (hasDestructiveSection) ...[
+                    const ContextMenuSectionDivider(),
+                    YtmSongDestructiveActions(
+                      videoId: videoId,
+                      ytmPlaylistId: ytmPlaylistId,
+                      ytmSetVideoId: ytmSetVideoId,
+                      ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
                     ),
-                  if (onRemoveFromHistory != null)
-                    ActionTile(
-                      icon: LucideIcons.trash2,
-                      label: AppLocalizations.of(context)!.removeFromHistory,
-                      onTap: () {
-                        Navigator.pop(context);
-                        onRemoveFromHistory!();
-                      },
-                    ),
+                    if (onRemoveFromHistory != null)
+                      ActionTile(
+                        icon: LucideIcons.trash2,
+                        label: l10n.removeFromHistory,
+                        destructive: true,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onRemoveFromHistory!();
+                        },
+                      ),
+                  ],
                   const SizedBox(height: 8),
                 ],
               ),

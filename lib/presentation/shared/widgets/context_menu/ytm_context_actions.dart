@@ -10,6 +10,7 @@ import '../../../features/album/providers/album_provider.dart';
 import '../../../features/artist/providers/artist_provider.dart';
 import '../../../features/playlist/providers/playlist_provider.dart';
 import '../../../features/tv/tv_metrics.dart';
+import '../../../features/tv/widgets/tv_focusable.dart';
 import '../../../features/ytm_library/widgets/create_ytm_playlist_dialog.dart';
 import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/android_tv_provider.dart';
@@ -82,13 +83,16 @@ class _YtmContextBlock extends ConsumerWidget {
   }
 }
 
-/// Song-level YT Music actions (Like, Add to YTM playlist, optional Remove).
+/// Song-level YT Music actions rendered as a compact 2-button card
+/// (`Like` | `+ Playlist`), with optional inline destructive actions for
+/// standalone callers.
 class YtmSongContextActions extends ConsumerWidget {
   final String videoId;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
   final String? ytmHistoryFeedbackToken;
   final bool isPlayable;
+  final bool showDestructive;
 
   const YtmSongContextActions({
     super.key,
@@ -97,6 +101,7 @@ class YtmSongContextActions extends ConsumerWidget {
     this.ytmSetVideoId,
     this.ytmHistoryFeedbackToken,
     this.isPlayable = true,
+    this.showDestructive = true,
   });
 
   @override
@@ -105,8 +110,222 @@ class YtmSongContextActions extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final isTv = ref.watch(isAndroidTvProvider);
     final isOffline = ref.watch(isOfflineProvider);
     final isLiked = resolveYtmSongLiked(ref, videoId, isOffline: isOffline);
+    final enabled = !isOffline && isPlayable;
+
+    return _YtmContextBlock(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: _YtmCompactButton(
+                  icon: isLiked
+                      ? DetailAffinityButton.likeActive
+                      : DetailAffinityButton.likeIdle,
+                  label: isLiked ? l10n.liked : l10n.like,
+                  tooltip: isLiked ? l10n.ytmRemoveLike : l10n.ytmLikeSong,
+                  isActive: isLiked,
+                  enabled: enabled,
+                  isTv: isTv,
+                  cs: cs,
+                  onTap: () {
+                    final nextStatus = isLiked
+                        ? LikeStatus.indifferent
+                        : LikeStatus.like;
+                    final notifier = ref.read(
+                      ytmLibraryActionsProvider.notifier,
+                    );
+                    final feedback = ref.read(actionFeedbackProvider.notifier);
+                    Navigator.pop(context);
+                    unawaited(() async {
+                      final ok = await notifier.rateSong(videoId, nextStatus);
+                      feedback.report(
+                        ok
+                            ? (nextStatus == LikeStatus.like
+                                  ? l10n.ytmSongLiked
+                                  : l10n.ytmSongUnliked)
+                            : l10n.ytmActionFailed,
+                        kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
+                      );
+                    }());
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _YtmCompactButton(
+                  icon: LucideIcons.listPlus,
+                  label: l10n.quickActionPlaylist,
+                  tooltip: l10n.ytmAddToPlaylist,
+                  isActive: false,
+                  enabled: enabled,
+                  isTv: isTv,
+                  cs: cs,
+                  onTap: () {
+                    Navigator.pop(context);
+                    unawaited(showYtmPlaylistPicker(context, videoId: videoId));
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (showDestructive)
+          YtmSongDestructiveActions(
+            videoId: videoId,
+            ytmPlaylistId: ytmPlaylistId,
+            ytmSetVideoId: ytmSetVideoId,
+            ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
+          ),
+      ],
+    );
+  }
+}
+
+class _YtmCompactButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final bool isActive;
+  final bool enabled;
+  final bool isTv;
+  final ColorScheme cs;
+  final VoidCallback onTap;
+
+  const _YtmCompactButton({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.isActive,
+    required this.enabled,
+    required this.isTv,
+    required this.cs,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isActive && enabled
+        ? cs.primary.withValues(alpha: 0.16)
+        : (isTv ? TvColors.surface : cs.surfaceContainer);
+    final borderColor = isActive && enabled
+        ? cs.primary
+        : (isTv
+              ? TvColors.borderFaint
+              : cs.outlineVariant.withValues(alpha: 0.45));
+    final fg = isActive && enabled
+        ? cs.primary
+        : (isTv ? TvColors.textPrimary : cs.onSurface);
+
+    final row = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 15, color: fg),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: fg, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+
+    final content = Opacity(
+      opacity: enabled ? 1.0 : 0.42,
+      child: isTv
+          ? TvFocusable(
+              onSelect: enabled ? onTap : null,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: borderColor),
+                ),
+                child: row,
+              ),
+            )
+          : Material(
+              color: bg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: borderColor),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: enabled ? onTap : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  child: row,
+                ),
+              ),
+            ),
+    );
+    return Tooltip(message: tooltip, child: content);
+  }
+}
+
+/// Contextual destructive YT Music actions (`Remove from playlist` /
+/// `Remove from history`) intended for the bottom section of a song menu.
+class YtmSongDestructiveActions extends ConsumerWidget {
+  final String videoId;
+  final String? ytmPlaylistId;
+  final String? ytmSetVideoId;
+  final String? ytmHistoryFeedbackToken;
+
+  const YtmSongDestructiveActions({
+    super.key,
+    required this.videoId,
+    this.ytmPlaylistId,
+    this.ytmSetVideoId,
+    this.ytmHistoryFeedbackToken,
+  });
+
+  static bool hasActions({
+    required bool signedIn,
+    String? ytmPlaylistId,
+    String? ytmSetVideoId,
+    String? ytmHistoryFeedbackToken,
+  }) {
+    if (!signedIn) return false;
+    final canRemoveFromPlaylist =
+        ytmPlaylistId != null &&
+        ytmSetVideoId != null &&
+        ytmSetVideoId.isNotEmpty;
+    final canRemoveFromHistory =
+        ytmHistoryFeedbackToken != null && ytmHistoryFeedbackToken.isNotEmpty;
+    return canRemoveFromPlaylist || canRemoveFromHistory;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn = ref.watch(youtubeAccountProvider).signedIn;
+    if (!hasActions(
+      signedIn: signedIn,
+      ytmPlaylistId: ytmPlaylistId,
+      ytmSetVideoId: ytmSetVideoId,
+      ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
+    )) {
+      return const SizedBox.shrink();
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final isOffline = ref.watch(isOfflineProvider);
     final canRemoveFromPlaylist =
         ytmPlaylistId != null &&
         ytmSetVideoId != null &&
@@ -114,48 +333,15 @@ class YtmSongContextActions extends ConsumerWidget {
     final canRemoveFromHistory =
         ytmHistoryFeedbackToken != null && ytmHistoryFeedbackToken!.isNotEmpty;
 
-    return _YtmContextBlock(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        ActionTile(
-          icon: isLiked
-              ? DetailAffinityButton.likeActive
-              : DetailAffinityButton.likeIdle,
-          label: isLiked ? l10n.ytmRemoveLike : l10n.ytmLikeSong,
-          enabled: !isOffline && isPlayable,
-          onTap: () {
-            final nextStatus = isLiked
-                ? LikeStatus.indifferent
-                : LikeStatus.like;
-            final notifier = ref.read(ytmLibraryActionsProvider.notifier);
-            final feedback = ref.read(actionFeedbackProvider.notifier);
-            Navigator.pop(context);
-            unawaited(() async {
-              final ok = await notifier.rateSong(videoId, nextStatus);
-              feedback.report(
-                ok
-                    ? (nextStatus == LikeStatus.like
-                          ? l10n.ytmSongLiked
-                          : l10n.ytmSongUnliked)
-                    : l10n.ytmActionFailed,
-                kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
-              );
-            }());
-          },
-        ),
-        ActionTile(
-          icon: LucideIcons.listPlus,
-          label: l10n.ytmAddToPlaylist,
-          enabled: !isOffline && isPlayable,
-          onTap: () {
-            Navigator.pop(context);
-            unawaited(showYtmPlaylistPicker(context, videoId: videoId));
-          },
-        ),
         if (canRemoveFromPlaylist)
           ActionTile(
             icon: LucideIcons.trash2,
             label: l10n.ytmRemoveFromPlaylist,
             enabled: !isOffline,
+            destructive: true,
             onTap: () {
               final notifier = ref.read(ytmLibraryActionsProvider.notifier);
               final feedback = ref.read(actionFeedbackProvider.notifier);
@@ -178,6 +364,7 @@ class YtmSongContextActions extends ConsumerWidget {
             icon: LucideIcons.trash2,
             label: l10n.ytmRemoveFromHistory,
             enabled: !isOffline,
+            destructive: true,
             onTap: () {
               final notifier = ref.read(ytmLibraryActionsProvider.notifier);
               final feedback = ref.read(actionFeedbackProvider.notifier);
