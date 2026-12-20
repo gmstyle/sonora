@@ -1,6 +1,6 @@
 name: sonora
 description: A music streaming app.
-version: 2.1.5+90
+version: 2.1.6+91
 publish_to: none
 
 environment:
