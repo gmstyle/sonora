@@ -82,7 +82,7 @@ void main() {
       durationSeconds: 4620,
     );
 
-    expect(_parts(album, en), ['19 songs • 1 hour, 17 minutes']);
+    expect(_parts(album, en), ['19 songs', '1 hour, 17 minutes']);
   });
 
   test('falls back to header trackCount and durationSeconds', () {
@@ -148,10 +148,7 @@ void main() {
 
       await pumpAlbum(tester, album);
 
-      expect(
-        find.textContaining('19 songs • 1 hour, 17 minutes'),
-        findsOneWidget,
-      );
+      expect(find.text('2021 · 19 songs · 1 hour, 17 minutes'), findsOneWidget);
       expect(find.textContaining('2 songs'), findsNothing);
     });
 

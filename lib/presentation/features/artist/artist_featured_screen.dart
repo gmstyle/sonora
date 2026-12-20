@@ -5,6 +5,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/artists_utils.dart';
 import '../../../core/utils/feed_grid.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../providers/android_tv_provider.dart';
+import '../tv/screens/entity/tv_artist_collections_screen.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/playlist_card.dart';
 import '../../shared/widgets/shimmer_loading.dart';
@@ -23,6 +25,9 @@ class ArtistFeaturedScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isAndroidTvProvider)) {
+      return TvArtistFeaturedScreen(artistId: artistId, artistName: artistName);
+    }
     final artistAsync = ref.watch(artistProvider(artistId));
     final l10n = AppLocalizations.of(context)!;
     final name = artistName;

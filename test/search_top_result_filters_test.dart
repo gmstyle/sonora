@@ -1,6 +1,7 @@
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
 import 'package:sonora/l10n/app_localizations.dart';
@@ -51,8 +52,19 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
 }
 
 class _IdlePlayer extends PlayerNotifier {
+  int playVideoIdCalls = 0;
+
   @override
   PlayerState build() => const PlayerState();
+
+  @override
+  Future<void> playVideoId(
+    String videoId, {
+    bool? isVideo,
+    bool? isExplicit,
+  }) async {
+    playVideoIdCalls++;
+  }
 }
 
 PlaylistDetailed _playlist(String id, String name, {bool isExplicit = false}) {
@@ -198,5 +210,75 @@ void main() {
     expect(find.text('Best Of Daft Punk'), findsOneWidget);
     expect(find.text('Community playlists'), findsOneWidget);
     expect(find.text('Featured playlists'), findsOneWidget);
+  });
+
+  testWidgets('SearchScreen dims and disables unplayable song top result', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final player = _IdlePlayer();
+    final repo = _FakeMusicRepository()
+      ..topResults = SearchResults(
+        topResult: SearchTopResult(
+          result: SongDetailed(
+            type: 'SONG',
+            videoId: 'unplayable1',
+            name: 'Unavailable Track',
+            artists: [ArtistBasic(name: 'Artist', artistId: 'UC_a')],
+            thumbnails: const [],
+            isPlayable: false,
+          ),
+          subtitle: 'Song • Artist',
+        ),
+      );
+    final container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        isAndroidTvProvider.overrideWithValue(false),
+        isOfflineProvider.overrideWithValue(false),
+        musicRepositoryProvider.overrideWithValue(repo),
+        playerStateProvider.overrideWith(() => player),
+        downloadedIdsProvider.overrideWithValue(const <String>{}),
+        recentSearchesProvider.overrideWith((ref) async => const []),
+        libraryMatchesProvider.overrideWith(
+          (ref, query) => LibraryMatches.empty,
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.read(activeSearchQueryProvider.notifier).update('unavailable');
+    container.read(searchFilterProvider.notifier).update(0);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: SearchScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(LucideIcons.ban), findsOneWidget);
+    final opacity = tester.widget<Opacity>(
+      find
+          .ancestor(
+            of: find.text('Unavailable Track'),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(opacity.opacity, lessThan(1.0));
+
+    await tester.tap(find.text('Unavailable Track'));
+    await tester.pump();
+    expect(player.playVideoIdCalls, 0);
   });
 }

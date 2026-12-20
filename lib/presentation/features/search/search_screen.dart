@@ -269,6 +269,7 @@ class _SearchResults extends ConsumerWidget {
     String? imageUrl;
     VoidCallback? onTap;
     bool isExplicit = false;
+    bool isPlayable = true;
 
     if (result is SongDetailed) {
       title = result.name;
@@ -278,13 +279,16 @@ class _SearchResults extends ConsumerWidget {
           ? result.thumbnails.last.url
           : null;
       isExplicit = result.isExplicit;
-      onTap = () => ref
-          .read(playerStateProvider.notifier)
-          .playVideoId(
-            result.videoId,
-            isVideo: result.type == 'VIDEO',
-            isExplicit: result.isExplicit,
-          );
+      isPlayable = result.isPlayable;
+      onTap = isPlayable
+          ? () => ref
+                .read(playerStateProvider.notifier)
+                .playVideoId(
+                  result.videoId,
+                  isVideo: result.type == 'VIDEO',
+                  isExplicit: result.isExplicit,
+                )
+          : null;
     } else if (result is VideoDetailed) {
       title = result.name;
       derivedSubtitle = displayArtists(result.artists);
@@ -293,13 +297,16 @@ class _SearchResults extends ConsumerWidget {
           ? result.thumbnails.last.url
           : null;
       isExplicit = result.isExplicit;
-      onTap = () => ref
-          .read(playerStateProvider.notifier)
-          .playVideoId(
-            result.videoId,
-            isVideo: result.type == 'VIDEO',
-            isExplicit: result.isExplicit,
-          );
+      isPlayable = result.isPlayable;
+      onTap = isPlayable
+          ? () => ref
+                .read(playerStateProvider.notifier)
+                .playVideoId(
+                  result.videoId,
+                  isVideo: result.type == 'VIDEO',
+                  isExplicit: result.isExplicit,
+                )
+          : null;
     } else if (result is ArtistDetailed) {
       title = result.name;
       derivedSubtitle = result.monthlyListeners != null
@@ -380,83 +387,92 @@ class _SearchResults extends ConsumerWidget {
           children: [
             InkWell(
               onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    ThumbnailWidget(
-                      imageUrl: imageUrl,
-                      size: 72,
-                      shape: isCircle
-                          ? ThumbnailShape.circle
-                          : ThumbnailShape.rounded,
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: scheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              type,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: scheme.onSecondaryContainer,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  title,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isExplicit) ...[
-                                const SizedBox(width: 6),
-                                const ExplicitBadge(),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+              child: Opacity(
+                opacity: isPlayable ? 1.0 : 0.45,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      ThumbnailWidget(
+                        imageUrl: imageUrl,
+                        size: 72,
+                        shape: isCircle
+                            ? ThumbnailShape.circle
+                            : ThumbnailShape.rounded,
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Icon(
-                      result is PodcastDetailed ||
-                              result is ProfileDetailed ||
-                              result is ArtistDetailed ||
-                              result is AlbumDetailed ||
-                              result is PlaylistDetailed
-                          ? LucideIcons.chevronRight
-                          : LucideIcons.playCircle,
-                      size: 36,
-                      color: scheme.primary,
-                    ),
-                  ],
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                type,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: scheme.onSecondaryContainer,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.bold),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (isExplicit) ...[
+                                  const SizedBox(width: 6),
+                                  const ExplicitBadge(),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Icon(
+                        !isPlayable
+                            ? LucideIcons.ban
+                            : (result is PodcastDetailed ||
+                                      result is ProfileDetailed ||
+                                      result is ArtistDetailed ||
+                                      result is AlbumDetailed ||
+                                      result is PlaylistDetailed
+                                  ? LucideIcons.chevronRight
+                                  : LucideIcons.playCircle),
+                        size: isPlayable ? 36 : 28,
+                        color: isPlayable
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/feed_grid.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../providers/android_tv_provider.dart';
+import '../tv/screens/entity/tv_browse_section_screen.dart';
 import '../../shared/widgets/album_card.dart';
 import '../../shared/widgets/artist_card.dart';
 import '../../shared/widgets/error_retry_widget.dart';
@@ -27,6 +29,13 @@ class BrowseSectionScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isAndroidTvProvider)) {
+      return TvBrowseSectionScreen(
+        browseId: browseId,
+        params: params,
+        title: title,
+      );
+    }
     final resultAsync = ref.watch(
       browseSectionProvider((browseId: browseId, params: params)),
     );
@@ -51,7 +60,7 @@ class BrowseSectionScreen extends ConsumerWidget {
           if (result.sections.isEmpty) {
             return Center(
               child: Text(
-                'No content available',
+                AppLocalizations.of(context)!.noContentAvailable,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             );

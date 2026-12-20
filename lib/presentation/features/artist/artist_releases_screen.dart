@@ -5,6 +5,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/artists_utils.dart';
 import '../../../core/utils/feed_grid.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../providers/android_tv_provider.dart';
+import '../tv/screens/entity/tv_artist_collections_screen.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/release_card.dart';
 import '../../shared/widgets/shimmer_loading.dart';
@@ -36,6 +38,13 @@ class _ArtistReleasesScreenState extends ConsumerState<ArtistReleasesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(isAndroidTvProvider)) {
+      return TvArtistReleasesScreen(
+        artistId: widget.artistId,
+        kind: widget.kind,
+        artistName: widget.artistName,
+      );
+    }
     final releasesAsync = ref.watch(artistReleasesProvider(_key));
     final l10n = AppLocalizations.of(context)!;
     final sectionTitle = switch (widget.kind) {

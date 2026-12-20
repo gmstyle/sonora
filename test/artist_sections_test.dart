@@ -5,9 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sonora/core/theme/app_theme.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
 import 'package:sonora/l10n/app_localizations.dart';
+import 'package:sonora/presentation/features/artist/artist_featured_screen.dart';
+import 'package:sonora/presentation/features/artist/artist_releases_screen.dart';
 import 'package:sonora/presentation/features/artist/artist_screen.dart';
 import 'package:sonora/presentation/features/artist/artist_sections.dart';
+import 'package:sonora/presentation/features/artist/artist_videos_screen.dart';
 import 'package:sonora/presentation/features/artist/providers/artist_provider.dart';
+import 'package:sonora/presentation/features/artist/providers/artist_releases_provider.dart';
+import 'package:sonora/presentation/features/browse_section/browse_section_screen.dart';
+import 'package:sonora/presentation/features/browse_section/providers/browse_section_provider.dart';
+import 'package:sonora/presentation/features/tv/widgets/tv_poster_card.dart';
 import 'package:sonora/presentation/providers/android_tv_provider.dart';
 import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/download_provider.dart';
@@ -265,5 +272,156 @@ void main() {
     expect(find.text('Live Take'), findsOneWidget);
     expect(find.text('By Artist Pick'), findsOneWidget);
     expect(find.text('Featured Pick'), findsOneWidget);
+  });
+
+  group('Android TV collection screen dispatch', () {
+    Future<void> pumpTvScreen(
+      WidgetTester tester, {
+      required Widget child,
+      required List<dynamic> overrides,
+    }) async {
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            isAndroidTvProvider.overrideWithValue(true),
+            isOfflineProvider.overrideWithValue(false),
+            playerStateProvider.overrideWith(_IdlePlayer.new),
+            ...overrides.cast(),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: child,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('BrowseSectionScreen dispatches to TV grid', (tester) async {
+      final album = AlbumDetailed(
+        type: 'ALBUM',
+        albumId: 'MPREb_1',
+        playlistId: 'OLAK_1',
+        name: 'TV Album',
+        artists: [ArtistBasic(name: 'Artist', artistId: 'UC1')],
+        thumbnails: const [],
+        year: 2024,
+      );
+      await pumpTvScreen(
+        tester,
+        child: const BrowseSectionScreen(
+          browseId: 'MPAD1',
+          params: 'p1',
+          title: 'Albums',
+        ),
+        overrides: [
+          browseSectionProvider((browseId: 'MPAD1', params: 'p1')).overrideWith(
+            (ref) async => BrowseHomeResult(
+              chips: const [],
+              sections: [
+                HomeSection(title: 'Studio', contents: [album]),
+              ],
+            ),
+          ),
+        ],
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(TvPosterCard), findsOneWidget);
+      expect(find.text('TV Album'), findsOneWidget);
+    });
+
+    testWidgets('BrowseSectionScreen localizes TV empty state', (tester) async {
+      await pumpTvScreen(
+        tester,
+        child: const BrowseSectionScreen(browseId: 'MPAD_EMPTY', title: 'More'),
+        overrides: [
+          browseSectionProvider((browseId: 'MPAD_EMPTY', params: null))
+              .overrideWith(
+                (ref) async =>
+                    BrowseHomeResult(chips: const [], sections: const []),
+              ),
+        ],
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('No content available'), findsOneWidget);
+    });
+
+    testWidgets('ArtistReleasesScreen dispatches to TV grid', (tester) async {
+      final album = AlbumDetailed(
+        type: 'ALBUM',
+        albumId: 'MPREb_rel',
+        playlistId: 'OLAK_rel',
+        name: 'Release One',
+        artists: [ArtistBasic(name: 'Artist', artistId: 'UC1')],
+        thumbnails: const [],
+        year: 2023,
+      );
+      await pumpTvScreen(
+        tester,
+        child: const ArtistReleasesScreen(
+          artistId: 'UC1',
+          kind: ArtistReleaseKind.albums,
+          artistName: 'Artist',
+        ),
+        overrides: [
+          artistReleasesProvider((
+            artistId: 'UC1',
+            kind: ArtistReleaseKind.albums,
+          )).overrideWith((ref) async => [album]),
+        ],
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(TvPosterCard), findsOneWidget);
+      expect(find.text('Release One'), findsOneWidget);
+    });
+
+    testWidgets('ArtistVideosScreen dispatches to TV grid', (tester) async {
+      await pumpTvScreen(
+        tester,
+        child: const ArtistVideosScreen(artistId: 'UC1', artistName: 'Artist'),
+        overrides: [
+          artistVideosProvider('UC1')
+              .overrideWith((ref) async => [_video('vid1', 'TV Music Video')]),
+        ],
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(TvPosterCard), findsOneWidget);
+      expect(find.text('TV Music Video'), findsOneWidget);
+    });
+
+    testWidgets('ArtistFeaturedScreen dispatches to TV grid', (tester) async {
+      final artist = _artist(
+        featuredOn: [
+          _playlist('p1', 'TV Featured Playlist'),
+          _playlist('p2', 'By Artist'),
+        ],
+        playlistsByArtist: [_playlist('p2', 'By Artist')],
+      );
+      await pumpTvScreen(
+        tester,
+        child: const ArtistFeaturedScreen(
+          artistId: 'UC1',
+          artistName: 'Artist',
+        ),
+        overrides: [artistProvider('UC1').overrideWith((ref) async => artist)],
+      );
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(TvPosterCard), findsOneWidget);
+      expect(find.text('TV Featured Playlist'), findsOneWidget);
+      expect(find.text('By Artist'), findsNothing);
+    });
   });
 }

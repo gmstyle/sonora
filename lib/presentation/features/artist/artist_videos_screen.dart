@@ -8,7 +8,9 @@ import '../../../core/utils/feed_grid.dart';
 import '../../../core/utils/layout_breakpoints.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/action_feedback_provider.dart';
+import '../../providers/android_tv_provider.dart';
 import '../../providers/player_provider.dart';
+import '../tv/screens/entity/tv_artist_collections_screen.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/video_card.dart';
@@ -28,6 +30,9 @@ class ArtistVideosScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isAndroidTvProvider)) {
+      return TvArtistVideosScreen(artistId: artistId, artistName: artistName);
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         return _ArtistVideosBody(

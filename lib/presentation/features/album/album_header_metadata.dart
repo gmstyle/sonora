@@ -15,7 +15,13 @@ List<String> albumCountDurationParts(
   required String Function(Duration duration) formatDuration,
 }) {
   final subtitle = album.secondSubtitle?.trim();
-  if (subtitle != null && subtitle.isNotEmpty) return [subtitle];
+  if (subtitle != null && subtitle.isNotEmpty) {
+    final parts = subtitle
+        .split(RegExp(r'\s*[•·]\s*'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isNotEmpty) return parts;
+  }
 
   final count = album.trackCount ?? album.songs.length;
   final duration = album.durationSeconds != null
