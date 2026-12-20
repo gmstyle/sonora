@@ -24,6 +24,7 @@ import '../../shared/widgets/song_tile.dart';
 import '../../shared/widgets/album_card.dart';
 import '../../shared/widgets/entity_wide_body.dart';
 import '../../shared/widgets/context_menu_sheet.dart';
+import 'album_header_metadata.dart';
 import '../../shared/widgets/expandable_text.dart';
 import '../../shared/widgets/hover_carousel_arrows.dart';
 import '../../shared/widgets/explicit_badge.dart';
@@ -246,7 +247,6 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
         ? widget.album.thumbnails.last.url
         : null;
 
-    final totalDuration = playableDuration(widget.album.songs);
     final unavailableCount = unplayableSongCount(widget.album.songs);
 
     // Filter out the current album and any duplicate album IDs to prevent Hero tag collisions
@@ -292,12 +292,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(
-                    context,
-                    thumbnailUrl,
-                    totalDuration,
-                    unavailableCount,
-                  ),
+                  _buildHeader(context, thumbnailUrl, unavailableCount),
                   if (widget.album.description != null &&
                       widget.album.description!.isNotEmpty) ...[
                     const SizedBox(height: 16),
@@ -417,7 +412,6 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
   Widget _buildHeader(
     BuildContext context,
     String? thumbnailUrl,
-    Duration totalDuration,
     int unavailableCount,
   ) {
     final isTabletOrWide = widget.isTablet || widget.isWide;
@@ -425,6 +419,16 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
     final scheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final textAlign = isTabletOrWide ? TextAlign.start : TextAlign.center;
+    final metaParts = [
+      if (widget.album.year != null) '${widget.album.year}',
+      ...albumCountDurationParts(
+        widget.album,
+        l10n,
+        trackCountLabel: l10n.songCount,
+        formatDuration: _formatDuration,
+      ),
+      if (unavailableCount > 0) l10n.tracksUnavailable(unavailableCount),
+    ];
 
     return EntityDetailHeader(
       eyebrow: l10n.entityKindAlbum,
@@ -451,13 +455,7 @@ class _AlbumContentState extends ConsumerState<_AlbumContent> {
           ),
           SizedBox(height: isTabletOrWide ? 6 : 4),
           Text(
-            [
-              if (widget.album.year != null) '${widget.album.year}',
-              l10n.songCount(widget.album.songs.length),
-              _formatDuration(totalDuration),
-              if (unavailableCount > 0)
-                l10n.tracksUnavailable(unavailableCount),
-            ].join(' · '),
+            metaParts.join(' · '),
             style:
                 (isTabletOrWide
                         ? theme.textTheme.bodyMedium

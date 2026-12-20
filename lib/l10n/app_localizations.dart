@@ -169,6 +169,18 @@ abstract class AppLocalizations {
   /// **'Featured On'**
   String get featuredOn;
 
+  /// No description provided for @livePerformances.
+  ///
+  /// In en, this message translates to:
+  /// **'Live performances'**
+  String get livePerformances;
+
+  /// No description provided for @playlistsByArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists by {artist}'**
+  String playlistsByArtist(String artist);
+
   /// No description provided for @relatedReleases.
   ///
   /// In en, this message translates to:
@@ -1116,6 +1128,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlists'**
   String get searchPlaylists;
+
+  /// No description provided for @searchCommunityPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Community playlists'**
+  String get searchCommunityPlaylists;
+
+  /// No description provided for @searchFeaturedPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured playlists'**
+  String get searchFeaturedPlaylists;
 
   /// No description provided for @searchPodcasts.
   ///

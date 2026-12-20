@@ -12,6 +12,7 @@ import 'package:sonora/domain/repositories/library_repository.dart';
 import 'package:sonora/domain/repositories/llm_completion_repository.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
 import 'package:sonora/domain/usecases/player/play_video_id_use_case.dart';
+import 'package:sonora/presentation/features/player/android_auto/aa_content_styles.dart';
 import 'package:sonora/presentation/features/player/android_auto/aa_media_id.dart';
 import 'package:sonora/presentation/features/player/android_auto_browser_controller.dart';
 
@@ -340,6 +341,63 @@ void main() {
         expect(initialIndex, 1);
       },
     );
+
+    test('artist browse tree exposes dedicated live and playlists-by-artist sections', () async {
+      musicRepo.artist = ArtistFull(
+        artistId: 'UC1',
+        name: 'Artist',
+        type: 'Artist',
+        thumbnails: const [],
+        topSongs: const [],
+        topAlbums: const [],
+        topSingles: const [],
+        topVideos: const [],
+        livePerformances: [
+          VideoDetailed(
+            type: 'VIDEO',
+            videoId: 'live1',
+            name: 'Live Take',
+            artists: [ArtistBasic(name: 'Artist', artistId: 'UC1')],
+            duration: 180,
+            thumbnails: const [],
+          ),
+        ],
+        featuredOn: [
+          PlaylistDetailed(
+            type: 'PLAYLIST',
+            playlistId: 'PL_featured',
+            name: 'Featured Pick',
+            thumbnails: const [],
+          ),
+          PlaylistDetailed(
+            type: 'PLAYLIST',
+            playlistId: 'PL_by',
+            name: 'By Artist Pick',
+            thumbnails: const [],
+          ),
+        ],
+        playlistsByArtist: [
+          PlaylistDetailed(
+            type: 'PLAYLIST',
+            playlistId: 'PL_by',
+            name: 'By Artist Pick',
+            thumbnails: const [],
+          ),
+        ],
+        similarArtists: const [],
+      );
+
+      final children = await controller.getChildren(AaMediaId.artist('UC1'));
+      expect(children.any((e) => e.title == 'Live Take'), isTrue);
+      expect(children.any((e) => e.title == 'Featured Pick'), isTrue);
+      expect(children.any((e) => e.title == 'By Artist Pick'), isTrue);
+      final byArtist = children.where((e) => e.title == 'By Artist Pick');
+      expect(byArtist, hasLength(1));
+      expect(
+        byArtist.single.extras?[AaContentStyles.contentStyleGroupTitle],
+        'Playlists by Artist',
+      );
+    });
 
     test(
       'offline search results for grouped downloads play exact tapped videoId',

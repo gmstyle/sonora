@@ -10,6 +10,7 @@ import '../../../../domain/models/queue_track.dart';
 import '../../../../domain/repositories/library_repository.dart';
 import '../../../../domain/repositories/music_repository.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../artist/artist_sections.dart';
 import 'aa_cache.dart';
 import 'aa_content_mapper.dart';
 import 'aa_content_styles.dart';
@@ -495,11 +496,28 @@ class AaLibraryBuilder {
         AaContentMapper.albumToBrowseItem(single, groupTitle: l10n.singles),
       );
     }
-    for (final playlist in artistInfo.featuredOn) {
+    for (final video in artistInfo.livePerformances) {
+      if (!video.isPlayable) continue;
+      items.add(
+        AaContentMapper.videoToMediaItem(
+          video,
+          groupTitle: l10n.livePerformances,
+        ),
+      );
+    }
+    for (final playlist in artistFeaturedOnOnly(artistInfo)) {
       items.add(
         AaContentMapper.playlistToBrowseItem(
           playlist,
           groupTitle: l10n.featuredOn,
+        ),
+      );
+    }
+    for (final playlist in artistInfo.playlistsByArtist) {
+      items.add(
+        AaContentMapper.playlistToBrowseItem(
+          playlist,
+          groupTitle: l10n.playlistsByArtist(artistInfo.name),
         ),
       );
     }

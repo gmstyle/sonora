@@ -48,6 +48,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get featuredOn => 'Featured On';
 
   @override
+  String get livePerformances => 'Live performances';
+
+  @override
+  String playlistsByArtist(String artist) {
+    return 'Playlists by $artist';
+  }
+
+  @override
   String get relatedReleases => 'Related Releases';
 
   @override
@@ -682,6 +690,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchPlaylists => 'Playlists';
+
+  @override
+  String get searchCommunityPlaylists => 'Community playlists';
+
+  @override
+  String get searchFeaturedPlaylists => 'Featured playlists';
 
   @override
   String get searchPodcasts => 'Podcasts';

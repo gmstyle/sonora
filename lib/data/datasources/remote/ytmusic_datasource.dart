@@ -37,6 +37,16 @@ class YtmusicDatasource {
     int limit = 20,
   }) => client.searchPlaylists(query, limit: limit);
 
+  Future<List<PlaylistDetailed>> searchCommunityPlaylists(
+    String query, {
+    int limit = 20,
+  }) => client.searchCommunityPlaylists(query, limit: limit);
+
+  Future<List<PlaylistDetailed>> searchFeaturedPlaylists(
+    String query, {
+    int limit = 20,
+  }) => client.searchFeaturedPlaylists(query, limit: limit);
+
   Future<List<VideoDetailed>> searchVideos(String query, {int limit = 20}) =>
       client.searchVideos(query, limit: limit);
 
@@ -45,6 +55,9 @@ class YtmusicDatasource {
 
   Future<SearchSuggestionsResult> getRichSearchSuggestions(String query) =>
       client.getRichSearchSuggestions(query);
+
+  Future<SearchResults> searchWithTopResult(String query, {int limit = 20}) =>
+      client.searchWithTopResult(query, limit: limit);
 
   Future<List<SearchResult>> search(String query, {int limit = 20}) =>
       client.search(query, limit: limit);

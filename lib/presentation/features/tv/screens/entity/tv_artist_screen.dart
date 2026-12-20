@@ -19,6 +19,7 @@ import '../../../../shared/widgets/context_menu_sheet.dart';
 import '../../../../shared/widgets/detail_actions_bar.dart';
 import '../../../../shared/widgets/error_retry_widget.dart';
 import '../../../../shared/widgets/thumbnail_widget.dart';
+import '../../../artist/artist_sections.dart';
 import '../../../artist/providers/artist_provider.dart';
 import '../../tv_metrics.dart';
 import '../../widgets/tv_entity_side_column.dart';
@@ -161,6 +162,8 @@ class _TvArtistBodyState extends ConsumerState<_TvArtistBody> {
       playerStateProvider.select((s) => s.currentSong?.id),
     );
     final playable = playableSongs(artist.topSongs);
+    final videosOnly = artistVideosOnly(artist);
+    final featuredOn = artistFeaturedOnOnly(artist);
     final art = artist.thumbnails.isNotEmpty
         ? artist.thumbnails.last.url
         : null;
@@ -548,6 +551,11 @@ class _TvArtistBodyState extends ConsumerState<_TvArtistBody> {
                       SliverToBoxAdapter(
                         child: TvShelf(
                           title: l10n.albums,
+                          onSeeAll: () => _openMore(
+                            context,
+                            artist.albumsMore,
+                            _legacyDiscographyRoute(artist, 'albums'),
+                          ),
                           children: [
                             for (final album in artist.topAlbums)
                               TvPosterCard(
@@ -581,6 +589,11 @@ class _TvArtistBodyState extends ConsumerState<_TvArtistBody> {
                       SliverToBoxAdapter(
                         child: TvShelf(
                           title: l10n.singles,
+                          onSeeAll: () => _openMore(
+                            context,
+                            artist.singlesMore,
+                            _legacyDiscographyRoute(artist, 'singles'),
+                          ),
                           children: [
                             for (final single in artist.topSingles)
                               TvPosterCard(
@@ -610,48 +623,44 @@ class _TvArtistBodyState extends ConsumerState<_TvArtistBody> {
                           ],
                         ),
                       ),
-                    if (artist.topVideos.isNotEmpty)
+                    if (videosOnly.isNotEmpty)
                       SliverToBoxAdapter(
                         child: TvShelf(
                           title: l10n.videos,
+                          onSeeAll: () => context.push(
+                            _legacyDiscographyRoute(artist, 'videos'),
+                          ),
                           children: [
-                            for (final video in artist.topVideos)
-                              TvPosterCard(
-                                title: video.name,
-                                subtitle: [
-                                  displayArtists(video.artists),
-                                  ?formatPlayCount(video.viewCount),
-                                ].where((s) => s.isNotEmpty).join(' • '),
-                                imageUrl: video.thumbnails.isNotEmpty
-                                    ? video.thumbnails.last.url
-                                    : null,
-                                onSelect: video.isPlayable
-                                    ? () => ref
-                                          .read(playerStateProvider.notifier)
-                                          .playVideoId(
-                                            video.videoId,
-                                            isVideo: true,
-                                            isExplicit: video.isExplicit,
-                                          )
-                                    : null,
-                                onLongSelect: () =>
-                                    ContextMenuSheet.showForSong(
-                                      context,
-                                      videoId: video.videoId,
-                                      title: video.name,
-                                      artist: displayArtists(video.artists),
-                                      artists: video.artists,
-                                      thumbnailUrl: video.thumbnails.isNotEmpty
-                                          ? video.thumbnails.last.url
-                                          : null,
-                                      duration: video.duration,
-                                      isVideo: true,
-                                      isExplicit: video.isExplicit,
-                                      isPlayable: video.isPlayable,
-                                      artistId: artist.artistId,
-                                      playCount: video.viewCount,
-                                    ),
-                              ),
+                            for (final video in videosOnly)
+                              _videoCard(context, artist, video),
+                          ],
+                        ),
+                      ),
+                    if (artist.livePerformances.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: TvShelf(
+                          title: l10n.livePerformances,
+                          onSeeAll: _moreAction(
+                            context,
+                            artist.livePerformancesMore,
+                          ),
+                          children: [
+                            for (final video in artist.livePerformances)
+                              _videoCard(context, artist, video),
+                          ],
+                        ),
+                      ),
+                    if (artist.playlistsByArtist.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: TvShelf(
+                          title: l10n.playlistsByArtist(artist.name),
+                          onSeeAll: _moreAction(
+                            context,
+                            artist.playlistsByArtistMore,
+                          ),
+                          children: [
+                            for (final playlist in artist.playlistsByArtist)
+                              _playlistCard(context, playlist),
                           ],
                         ),
                       ),
@@ -684,32 +693,16 @@ class _TvArtistBodyState extends ConsumerState<_TvArtistBody> {
                           ],
                         ),
                       ),
-                    if (artist.featuredOn.isNotEmpty)
+                    if (featuredOn.isNotEmpty)
                       SliverToBoxAdapter(
                         child: TvShelf(
                           title: l10n.featuredOn,
+                          onSeeAll: () => context.push(
+                            _legacyDiscographyRoute(artist, 'featured'),
+                          ),
                           children: [
-                            for (final playlist in artist.featuredOn)
-                              TvPosterCard(
-                                title: playlist.name,
-                                subtitle: displayArtists(playlist.artists),
-                                imageUrl: playlist.thumbnails.isNotEmpty
-                                    ? playlist.thumbnails.last.url
-                                    : null,
-                                onSelect: () => context.push(
-                                  '/playlist/${playlist.playlistId}',
-                                ),
-                                onLongSelect: () =>
-                                    ContextMenuSheet.showForPlaylist(
-                                      context,
-                                      playlistId: playlist.playlistId,
-                                      name: playlist.name,
-                                      thumbnailUrl:
-                                          playlist.thumbnails.isNotEmpty
-                                          ? playlist.thumbnails.last.url
-                                          : null,
-                                    ),
-                              ),
+                            for (final playlist in featuredOn)
+                              _playlistCard(context, playlist),
                           ],
                         ),
                       ),
@@ -719,6 +712,84 @@ class _TvArtistBodyState extends ConsumerState<_TvArtistBody> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  String _legacyDiscographyRoute(ArtistFull artist, String segment) {
+    return '/artist/${artist.artistId}/$segment?name='
+        '${Uri.encodeComponent(artist.name)}';
+  }
+
+  void _openMore(
+    BuildContext context,
+    ArtistBrowseMore? more,
+    String fallbackLocation,
+  ) {
+    context.push(artistBrowseMoreLocation(more) ?? fallbackLocation);
+  }
+
+  VoidCallback? _moreAction(BuildContext context, ArtistBrowseMore? more) {
+    final location = artistBrowseMoreLocation(more);
+    if (location == null) return null;
+    return () => context.push(location);
+  }
+
+  Widget _videoCard(
+    BuildContext context,
+    ArtistFull artist,
+    VideoDetailed video,
+  ) {
+    return TvPosterCard(
+      title: video.name,
+      subtitle: [
+        displayArtists(video.artists),
+        ?formatPlayCount(video.viewCount),
+      ].where((s) => s.isNotEmpty).join(' • '),
+      imageUrl: video.thumbnails.isNotEmpty ? video.thumbnails.last.url : null,
+      onSelect: video.isPlayable
+          ? () => ref
+                .read(playerStateProvider.notifier)
+                .playVideoId(
+                  video.videoId,
+                  isVideo: true,
+                  isExplicit: video.isExplicit,
+                )
+          : null,
+      onLongSelect: () => ContextMenuSheet.showForSong(
+        context,
+        videoId: video.videoId,
+        title: video.name,
+        artist: displayArtists(video.artists),
+        artists: video.artists,
+        thumbnailUrl: video.thumbnails.isNotEmpty
+            ? video.thumbnails.last.url
+            : null,
+        duration: video.duration,
+        isVideo: true,
+        isExplicit: video.isExplicit,
+        isPlayable: video.isPlayable,
+        artistId: artist.artistId,
+        playCount: video.viewCount,
+      ),
+    );
+  }
+
+  Widget _playlistCard(BuildContext context, PlaylistDetailed playlist) {
+    return TvPosterCard(
+      title: playlist.name,
+      subtitle: displayArtists(playlist.artists),
+      imageUrl: playlist.thumbnails.isNotEmpty
+          ? playlist.thumbnails.last.url
+          : null,
+      onSelect: () => context.push('/playlist/${playlist.playlistId}'),
+      onLongSelect: () => ContextMenuSheet.showForPlaylist(
+        context,
+        playlistId: playlist.playlistId,
+        name: playlist.name,
+        thumbnailUrl: playlist.thumbnails.isNotEmpty
+            ? playlist.thumbnails.last.url
+            : null,
       ),
     );
   }

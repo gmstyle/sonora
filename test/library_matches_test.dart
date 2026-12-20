@@ -94,6 +94,8 @@ void main() {
       expect(matches.isEmptyFor(1), isTrue);
       expect(matches.isEmptyFor(4), isFalse);
       expect(matches.isEmptyFor(6), isTrue);
+      expect(matches.isEmptyFor(8), isTrue);
+      expect(matches.isEmptyFor(9), isTrue);
     });
 
     test(

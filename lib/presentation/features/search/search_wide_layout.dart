@@ -23,6 +23,8 @@ List<String> searchFilterLabels(AppLocalizations l10n) {
     l10n.searchPodcasts,
     l10n.searchEpisodes,
     l10n.searchProfiles,
+    l10n.searchCommunityPlaylists,
+    l10n.searchFeaturedPlaylists,
   ];
 }
 

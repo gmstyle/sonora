@@ -34,6 +34,18 @@ class MusicRepositoryImpl implements MusicRepository {
   }) => _ytmusic.searchPlaylists(query, limit: limit);
 
   @override
+  Future<List<PlaylistDetailed>> searchCommunityPlaylists(
+    String query, {
+    int limit = 20,
+  }) => _ytmusic.searchCommunityPlaylists(query, limit: limit);
+
+  @override
+  Future<List<PlaylistDetailed>> searchFeaturedPlaylists(
+    String query, {
+    int limit = 20,
+  }) => _ytmusic.searchFeaturedPlaylists(query, limit: limit);
+
+  @override
   Future<List<VideoDetailed>> searchVideos(String query, {int limit = 20}) =>
       _ytmusic.searchVideos(query, limit: limit);
 
@@ -44,6 +56,10 @@ class MusicRepositoryImpl implements MusicRepository {
   @override
   Future<SearchSuggestionsResult> getRichSearchSuggestions(String query) =>
       _ytmusic.getRichSearchSuggestions(query);
+
+  @override
+  Future<SearchResults> searchWithTopResult(String query, {int limit = 20}) =>
+      _ytmusic.searchWithTopResult(query, limit: limit);
 
   @override
   Future<List<SearchResult>> search(String query, {int limit = 20}) =>

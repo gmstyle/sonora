@@ -136,6 +136,7 @@ Widget buildSearchResultTile(
       playlistId: result.playlistId,
       name: result.name,
       artist: displayArtists(result.artists),
+      isExplicit: result.isExplicit,
       thumbnailUrl: result.thumbnails.isNotEmpty
           ? result.thumbnails.last.url
           : null,

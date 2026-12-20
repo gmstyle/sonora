@@ -32,6 +32,7 @@ import '../../shared/widgets/video_card.dart';
 import '../../shared/widgets/expandable_text.dart';
 import '../../shared/widgets/song_tile.dart';
 import '../../shared/widgets/thumbnail_widget.dart';
+import 'artist_sections.dart';
 import 'discography_kind.dart';
 import 'latest_release.dart';
 import '../../shared/widgets/context_menu_sheet.dart';
@@ -198,6 +199,8 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
   late final ScrollController _albumsScrollController;
   late final ScrollController _singlesScrollController;
   late final ScrollController _videosScrollController;
+  late final ScrollController _livePerformancesScrollController;
+  late final ScrollController _playlistsByArtistScrollController;
   late final ScrollController _featuredOnScrollController;
   late final ScrollController _similarArtistsScrollController;
   double _scrollProgress = 0.0;
@@ -211,6 +214,8 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
     _albumsScrollController = ScrollController();
     _singlesScrollController = ScrollController();
     _videosScrollController = ScrollController();
+    _livePerformancesScrollController = ScrollController();
+    _playlistsByArtistScrollController = ScrollController();
     _featuredOnScrollController = ScrollController();
     _similarArtistsScrollController = ScrollController();
   }
@@ -222,6 +227,8 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
     _albumsScrollController.dispose();
     _singlesScrollController.dispose();
     _videosScrollController.dispose();
+    _livePerformancesScrollController.dispose();
+    _playlistsByArtistScrollController.dispose();
     _featuredOnScrollController.dispose();
     _similarArtistsScrollController.dispose();
     super.dispose();
@@ -248,6 +255,8 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
   Widget build(BuildContext context) {
     final artist = widget.artist;
     final l10n = AppLocalizations.of(context)!;
+    final videosOnly = artistVideosOnly(artist);
+    final featuredOn = artistFeaturedOnOnly(artist);
 
     // Filter out the current artist and any duplicate artist IDs to prevent Hero tag collisions
     final uniqueSimilarArtists = () {
@@ -316,13 +325,15 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
                       artistName: artist.name,
                     ),
                   ..._latestBlock(l10n, latestReleaseAlbum(artist.topAlbums)),
-                  ..._discographySection(context, artist, l10n),
+                  ..._discographySection(context, artist, videosOnly, l10n),
+                  ..._livePerformancesSection(context, artist),
+                  ..._playlistsByArtistSection(context, artist),
                   ..._similarArtistsShelf(
                     context,
                     artist,
                     uniqueSimilarArtists,
                   ),
-                  ..._featuredShelf(context, artist),
+                  ..._featuredShelf(context, artist, featuredOn),
                 ],
               ),
             ),
@@ -345,12 +356,13 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
   List<Widget> _discographySection(
     BuildContext context,
     ArtistFull artist,
+    List<VideoDetailed> videosOnly,
     AppLocalizations l10n,
   ) {
     final kinds = artistDiscographyKinds(
       hasAlbums: artist.topAlbums.isNotEmpty,
       hasSingles: artist.topSingles.isNotEmpty,
-      hasVideos: artist.topVideos.isNotEmpty,
+      hasVideos: videosOnly.isNotEmpty,
     );
     final selected = resolveDiscographyKind(kinds, _discography);
     if (selected == null) return const [];
@@ -377,7 +389,7 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
         ),
       ],
       const SizedBox(height: 8),
-      _discographyCarousel(artist, selected),
+      _discographyCarousel(artist, videosOnly, selected),
       const SizedBox(height: 24),
     ];
   }
@@ -409,7 +421,11 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
     context.push('/artist/${artist.artistId}/featured?name=$name');
   }
 
-  Widget _discographyCarousel(ArtistFull artist, ArtistDiscographyKind kind) {
+  Widget _discographyCarousel(
+    ArtistFull artist,
+    List<VideoDetailed> videosOnly,
+    ArtistDiscographyKind kind,
+  ) {
     return switch (kind) {
       ArtistDiscographyKind.albums => _releaseCarousel(
         controller: _albumsScrollController,
@@ -457,24 +473,98 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
         controller: _videosScrollController,
         scrollAmount: 600,
         height: 180,
-        itemCount: artist.topVideos.length,
-        itemBuilder: (context, index) {
-          final video = artist.topVideos[index];
-          return VideoCard(
-            videoId: video.videoId,
-            title: video.name,
-            artist: displayArtists(video.artists),
-            artists: video.artists,
-            thumbnailUrl: video.thumbnails.isNotEmpty
-                ? video.thumbnails.last.url
-                : null,
-            artistId: primaryArtistId(video.artists),
-            isExplicit: video.isExplicit,
-            isPlayable: video.isPlayable,
-          );
-        },
+        itemCount: videosOnly.length,
+        itemBuilder: (context, index) => _artistVideoCard(videosOnly[index]),
       ),
     };
+  }
+
+  Widget _artistVideoCard(VideoDetailed video) {
+    return VideoCard(
+      videoId: video.videoId,
+      title: video.name,
+      artist: displayArtists(video.artists),
+      artists: video.artists,
+      thumbnailUrl: video.thumbnails.isNotEmpty
+          ? video.thumbnails.last.url
+          : null,
+      artistId: primaryArtistId(video.artists),
+      isExplicit: video.isExplicit,
+      isPlayable: video.isPlayable,
+    );
+  }
+
+  List<Widget> _livePerformancesSection(
+    BuildContext context,
+    ArtistFull artist,
+  ) {
+    final videos = artist.livePerformances;
+    if (videos.isEmpty) return const [];
+    final l10n = AppLocalizations.of(context)!;
+    final moreLocation = artistBrowseMoreLocation(artist.livePerformancesMore);
+    return [
+      _SectionHeader(
+        title: l10n.livePerformances,
+        onShowAll: moreLocation == null
+            ? null
+            : () => context.push(moreLocation),
+      ),
+      const SizedBox(height: 8),
+      _releaseCarousel(
+        controller: _livePerformancesScrollController,
+        scrollAmount: 600,
+        height: 180,
+        itemCount: videos.length,
+        itemBuilder: (context, index) => _artistVideoCard(videos[index]),
+      ),
+      const SizedBox(height: 24),
+    ];
+  }
+
+  List<Widget> _playlistsByArtistSection(
+    BuildContext context,
+    ArtistFull artist,
+  ) {
+    final playlists = artist.playlistsByArtist;
+    if (playlists.isEmpty) return const [];
+    final l10n = AppLocalizations.of(context)!;
+    final moreLocation = artistBrowseMoreLocation(artist.playlistsByArtistMore);
+    return [
+      _SectionHeader(
+        title: l10n.playlistsByArtist(artist.name),
+        onShowAll: moreLocation == null
+            ? null
+            : () => context.push(moreLocation),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 220,
+        child: HoverCarouselArrows(
+          controller: _playlistsByArtistScrollController,
+          scrollAmount: 480.0,
+          child: ListView.separated(
+            controller: _playlistsByArtistScrollController,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 16),
+            itemCount: playlists.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final playlist = playlists[index];
+              return PlaylistCard(
+                playlistId: playlist.playlistId,
+                name: playlist.name,
+                artist: displayArtists(playlist.artists),
+                thumbnailUrl: playlist.thumbnails.isNotEmpty
+                    ? playlist.thumbnails.last.url
+                    : null,
+                heroTag: 'artist_by_playlist_${playlist.playlistId}',
+              );
+            },
+          ),
+        ),
+      ),
+      const SizedBox(height: 24),
+    ];
   }
 
   Widget _releaseCarousel({
@@ -501,8 +591,11 @@ class _ArtistContentState extends ConsumerState<_ArtistContent> {
     );
   }
 
-  List<Widget> _featuredShelf(BuildContext context, ArtistFull artist) {
-    final playlists = artist.featuredOn;
+  List<Widget> _featuredShelf(
+    BuildContext context,
+    ArtistFull artist,
+    List<PlaylistDetailed> playlists,
+  ) {
     if (playlists.isEmpty) return const [];
     final l10n = AppLocalizations.of(context)!;
     return [

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'context_menu_sheet.dart';
+import 'explicit_badge.dart';
 import 'thumbnail_widget.dart';
 
 class PlaylistTile extends ConsumerWidget {
@@ -14,6 +15,7 @@ class PlaylistTile extends ConsumerWidget {
   final String? thumbnailUrl;
   final VoidCallback? onTap;
   final bool showMenuButton;
+  final bool isExplicit;
 
   const PlaylistTile({
     super.key,
@@ -24,6 +26,7 @@ class PlaylistTile extends ConsumerWidget {
     this.thumbnailUrl,
     this.onTap,
     this.showMenuButton = false,
+    this.isExplicit = false,
   });
 
   void _showMenu(BuildContext context) {
@@ -51,7 +54,23 @@ class PlaylistTile extends ConsumerWidget {
           size: 48,
           shape: ThumbnailShape.rounded,
         ),
-        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Text.rich(
+          TextSpan(
+            children: [
+              if (isExplicit)
+                const WidgetSpan(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: ExplicitBadge(),
+                  ),
+                  alignment: PlaceholderAlignment.middle,
+                ),
+              TextSpan(text: name),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         subtitle: resolvedSubtitle != null && resolvedSubtitle.isNotEmpty
             ? Text(
                 resolvedSubtitle,

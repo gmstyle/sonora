@@ -21,6 +21,13 @@
 "similarArtists": "Similar Artists",
   "topSongs": "Top Songs",
   "featuredOn": "Featured On",
+  "livePerformances": "Live performances",
+  "playlistsByArtist": "Playlists by {artist}",
+  "@playlistsByArtist": {
+    "placeholders": {
+      "artist": {"type": "String"}
+    }
+  },
   "relatedReleases": "Related Releases",
   "popular": "Popular",
   "showLess": "Show less",
@@ -349,6 +356,8 @@
   "searchArtists": "Artists",
   "searchAlbums": "Albums",
   "searchPlaylists": "Playlists",
+  "searchCommunityPlaylists": "Community playlists",
+  "searchFeaturedPlaylists": "Featured playlists",
   "searchPodcasts": "Podcasts",
   "searchEpisodes": "Episodes",
   "searchProfiles": "Profiles",

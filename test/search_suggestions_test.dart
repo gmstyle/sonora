@@ -46,6 +46,12 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
   }
 
   @override
+  Future<SearchResults> searchWithTopResult(
+    String query, {
+    int limit = 20,
+  }) async => SearchResults(results: await search(query, limit: limit));
+
+  @override
   Future<List<SearchResult>> search(String query, {int limit = 20}) async =>
       const [];
 }

@@ -8,6 +8,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/playlist_card.dart';
 import '../../shared/widgets/shimmer_loading.dart';
+import 'artist_sections.dart';
 import 'providers/artist_provider.dart';
 
 class ArtistFeaturedScreen extends ConsumerWidget {
@@ -44,7 +45,7 @@ class ArtistFeaturedScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(artistProvider(artistId)),
         ),
         data: (artist) {
-          final playlists = artist.featuredOn;
+          final playlists = artistFeaturedOnOnly(artist);
           if (playlists.isEmpty) {
             return Center(child: Text(l10n.noContentAvailable));
           }

@@ -17,6 +17,7 @@ import '../../../../shared/widgets/context_menu_sheet.dart';
 import '../../../../shared/widgets/detail_actions_bar.dart';
 import '../../../../shared/widgets/error_retry_widget.dart';
 import '../../../../shared/widgets/thumbnail_widget.dart';
+import '../../../album/album_header_metadata.dart';
 import '../../../album/providers/album_provider.dart';
 import '../../tv_metrics.dart';
 import '../../widgets/tv_entity_side_column.dart';
@@ -80,7 +81,6 @@ class _TvAlbumBodyState extends ConsumerState<_TvAlbumBody> {
       playerStateProvider.select((s) => s.currentSong?.id),
     );
     final playable = playableSongs(album.songs);
-    final totalDuration = playableDuration(album.songs);
     final unavailableCount = unplayableSongCount(album.songs);
     final art = album.thumbnails.isNotEmpty ? album.thumbnails.last.url : null;
     final seenRelated = <String>{album.albumId};
@@ -90,8 +90,12 @@ class _TvAlbumBodyState extends ConsumerState<_TvAlbumBody> {
     final metaParts = <String>[
       l10n.entityKindAlbum,
       if (album.year != null) '${album.year}',
-      l10n.catalogSongCount(album.songs.length),
-      if (totalDuration > Duration.zero) formatTotalDuration(totalDuration),
+      ...albumCountDurationParts(
+        album,
+        l10n,
+        trackCountLabel: l10n.catalogSongCount,
+        formatDuration: formatTotalDuration,
+      ),
       if (unavailableCount > 0) l10n.tracksUnavailable(unavailableCount),
     ];
 

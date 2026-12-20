@@ -612,7 +612,7 @@ class _TvCompactLibraryCard extends ConsumerWidget {
 class _TvSearchResultsBody extends ConsumerWidget {
   final String typingQuery;
   final String activeQuery;
-  final AsyncValue<List<SearchResult>> resultsAsync;
+  final AsyncValue<SearchResults> resultsAsync;
   final bool offline;
 
   const _TvSearchResultsBody({
@@ -653,8 +653,10 @@ class _TvSearchResultsBody extends ConsumerWidget {
         message: l10n.noResults,
         onRetry: () => ref.invalidate(searchResultsProvider),
       ),
-      data: (results) {
-        if (!showLibrary && results.isEmpty) {
+      data: (searchResults) {
+        final results = searchResults.results;
+        final topResult = filter == 0 ? searchResults.topResult : null;
+        if (!showLibrary && results.isEmpty && topResult == null) {
           return EmptyStateWidget(
             icon: LucideIcons.searchX,
             title: offline ? l10n.yourLibrary : l10n.noResults,
@@ -667,6 +669,17 @@ class _TvSearchResultsBody extends ConsumerWidget {
                 child: _TvLibraryMatchesShelves(
                   matches: matches,
                   filter: filter,
+                ),
+              ),
+            if (topResult != null)
+              SliverToBoxAdapter(
+                child: TvShelf(
+                  title: l10n.topResult,
+                  children: [
+                    _TvSearchResultCard(result: topResult.result),
+                    for (final item in topResult.items)
+                      _TvSearchResultCard(result: item),
+                  ],
                 ),
               ),
             if (results.isNotEmpty)
@@ -686,7 +699,7 @@ class _TvSearchResultsBody extends ConsumerWidget {
                   ),
                 ),
               )
-            else if (!showLibrary)
+            else if (!showLibrary && topResult == null)
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyStateWidget(

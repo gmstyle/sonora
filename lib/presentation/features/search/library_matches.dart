@@ -46,7 +46,8 @@ class LibraryMatches {
       history.length;
 
   /// Search filter index: 0 all, 1 songs, 2 artists, 3 albums, 4 playlists,
-  /// 5 podcasts. Episodes and profiles have no library collection.
+  /// 5 podcasts. Episodes, profiles, and the YouTube playlist filters have no
+  /// library collection.
   bool isEmptyFor(int filter) {
     return switch (filter) {
       1 => songs.isEmpty,
@@ -54,7 +55,7 @@ class LibraryMatches {
       3 => albums.isEmpty,
       4 => playlists.isEmpty && likedPlaylists.isEmpty,
       5 => podcasts.isEmpty,
-      6 || 7 => true,
+      6 || 7 || 8 || 9 => true,
       _ => isEmpty,
     };
   }

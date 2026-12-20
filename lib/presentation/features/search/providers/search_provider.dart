@@ -92,29 +92,60 @@ final richSearchSuggestionsProvider = FutureProvider<SearchSuggestionsResult>((
 
 /// Filter indices:
 /// 0 All, 1 Songs, 2 Artists, 3 Albums, 4 Playlists,
-/// 5 Podcasts, 6 Episodes, 7 Profiles
-final searchResultsProvider = FutureProvider<List<SearchResult>>((ref) async {
+/// 5 Podcasts, 6 Episodes, 7 Profiles,
+/// 8 Community playlists, 9 Featured playlists
+final searchResultsProvider = FutureProvider<SearchResults>((ref) async {
   final query = ref.watch(activeSearchQueryProvider);
   final filter = ref.watch(searchFilterProvider);
-  if (query.isEmpty || ref.watch(isOfflineProvider)) return [];
+  if (query.isEmpty || ref.watch(isOfflineProvider)) {
+    return const SearchResults();
+  }
   final repo = ref.watch(musicRepositoryProvider);
 
   switch (filter) {
     case 1:
-      return repo.searchSongs(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchSongs(query, limit: kSearchResultLimit),
+      );
     case 2:
-      return repo.searchArtists(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchArtists(query, limit: kSearchResultLimit),
+      );
     case 3:
-      return repo.searchAlbums(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchAlbums(query, limit: kSearchResultLimit),
+      );
     case 4:
-      return repo.searchPlaylists(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchPlaylists(query, limit: kSearchResultLimit),
+      );
     case 5:
-      return repo.searchPodcasts(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchPodcasts(query, limit: kSearchResultLimit),
+      );
     case 6:
-      return repo.searchEpisodes(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchEpisodes(query, limit: kSearchResultLimit),
+      );
     case 7:
-      return repo.searchProfiles(query, limit: kSearchResultLimit);
+      return SearchResults(
+        results: await repo.searchProfiles(query, limit: kSearchResultLimit),
+      );
+    case 8:
+      return SearchResults(
+        results: await repo.searchCommunityPlaylists(
+          query,
+          limit: kSearchResultLimit,
+        ),
+      );
+    case 9:
+      return SearchResults(
+        results: await repo.searchFeaturedPlaylists(
+          query,
+          limit: kSearchResultLimit,
+        ),
+      );
     default:
-      return repo.search(query, limit: kSearchResultLimit);
+      return repo.searchWithTopResult(query, limit: kSearchResultLimit);
   }
 });

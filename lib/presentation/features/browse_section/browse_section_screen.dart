@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/feed_grid.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../shared/widgets/album_card.dart';
+import '../../shared/widgets/artist_card.dart';
 import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/playlist_card.dart';
 import '../../shared/widgets/shimmer_loading.dart';
@@ -135,6 +136,23 @@ class BrowseSectionScreen extends ConsumerWidget {
         isPlayable: item.isPlayable,
       );
     }
+    if (item is VideoDetailed) {
+      return SongCard(
+        videoId: item.videoId,
+        thumbnailUrl: item.thumbnails.isNotEmpty
+            ? item.thumbnails.last.url
+            : null,
+        title: item.name,
+        artist: displayArtists(item.artists),
+        artists: item.artists,
+        duration: item.duration,
+        artistId: primaryArtistId(item.artists),
+        cardWidth: cardWidth,
+        isVideo: true,
+        isExplicit: item.isExplicit,
+        isPlayable: item.isPlayable,
+      );
+    }
     if (item is AlbumDetailed) {
       return AlbumCard(
         albumId: item.albumId,
@@ -159,6 +177,18 @@ class BrowseSectionScreen extends ConsumerWidget {
             : null,
         cardWidth: cardWidth,
         heroTag: 'browse_section_playlist_${item.playlistId}',
+      );
+    }
+    if (item is ArtistDetailed) {
+      return ArtistCard(
+        artistId: item.artistId,
+        name: item.name,
+        thumbnailUrl: item.thumbnails.isNotEmpty
+            ? item.thumbnails.last.url
+            : null,
+        monthlyListeners: item.monthlyListeners,
+        cardWidth: cardWidth,
+        heroTag: 'browse_section_artist_${item.artistId}',
       );
     }
     return const SizedBox.shrink();
