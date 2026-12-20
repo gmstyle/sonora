@@ -374,7 +374,13 @@ class QueueController {
   Future<void> appendUpNext(List<MediaItem> items) async {
     if (items.isEmpty) return;
     for (final item in items) {
-      await _engine.add(toMedia(tagUpNext(item)));
+      // toMedia() normalizes items as QueueSection.user, so re-apply upnext
+      // on the emitted EngineMedia.mediaItem after conversion.
+      final media = toMedia(tagUpNext(item));
+      final taggedItem = media.mediaItem != null
+          ? tagUpNext(media.mediaItem!)
+          : null;
+      await _engine.add(media.copyWith(mediaItem: taggedItem));
     }
   }
 
@@ -458,6 +464,16 @@ class QueueController {
       if (item != null && isUpNext(item)) {
         await _engine.remove(i);
       }
+    }
+  }
+
+  /// Replaces all non-current items tagged as [QueueSection.upnext] with
+  /// [items] (tagged as [QueueSection.upnext]), leaving the currently playing
+  /// track and the user queue intact.
+  Future<void> replaceUpNext(List<MediaItem> items) async {
+    await purgeUpNext();
+    if (items.isNotEmpty) {
+      await appendUpNext(items);
     }
   }
 

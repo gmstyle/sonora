@@ -1772,6 +1772,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedToStartRadio => 'Failed to start radio';
 
   @override
+  String get queueTuneLabel => 'Tune Up Next';
+
+  @override
+  String get failedToTuneQueue => 'Couldn\'t update Up Next';
+
+  @override
   String get addToPlaylist => 'Add to Playlist';
 
   @override

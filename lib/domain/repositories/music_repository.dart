@@ -39,6 +39,7 @@ abstract class MusicRepository {
     String? playlistId,
     bool radio = false,
     bool shuffle = false,
+    String? params,
   });
   Future<List<RelatedSection>> getSongRelated(String browseId);
   Future<List<VideoDetailed>> getArtistVideos(String artistId);

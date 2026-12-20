@@ -18,6 +18,7 @@ import '../../../providers/library_notifier.dart';
 import '../../../providers/player_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/start_radio_use_case_provider.dart';
+import '../../../providers/watch_queue_tuner_provider.dart';
 import '../../../shared/widgets/context_menu/context_menu_presenter.dart';
 import '../../../shared/widgets/thumbnail_widget.dart';
 import '../../player/widgets/lyrics_view.dart'
@@ -313,7 +314,7 @@ class _TvNowPlayingScreenState extends ConsumerState<TvNowPlayingScreen> {
 
             // 4. Slide-in "Up Next" Queue Drawer Overlay
             if (_showQueue)
-              _TvQueueDrawer(
+              TvQueueDrawer(
                 queue: player.queue,
                 currentSong: song,
                 onClose: _closeQueue,
@@ -1015,17 +1016,15 @@ class _TvFullScreenLyricsStage extends StatelessWidget {
 // View 3: Slide-in Queue Drawer Overlay
 // =============================================================================
 
-class _TvQueueDrawer extends StatelessWidget {
-  final List<MediaItem> queue;
-  final MediaItem currentSong;
-  final VoidCallback onClose;
-  final ValueChanged<int> onSelectTrack;
+class _TvQueueTunerBar extends StatelessWidget {
+  final List<WatchQueueChip> chips;
+  final String? applyingChipKey;
+  final ValueChanged<WatchQueueChip> onSelect;
 
-  const _TvQueueDrawer({
-    required this.queue,
-    required this.currentSong,
-    required this.onClose,
-    required this.onSelectTrack,
+  const _TvQueueTunerBar({
+    required this.chips,
+    required this.applyingChipKey,
+    required this.onSelect,
   });
 
   @override
@@ -1033,6 +1032,134 @@ class _TvQueueDrawer extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text(
+              l10n.queueTuneLabel.toUpperCase(),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: Colors.white54,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              itemCount: chips.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final chip = chips[index];
+                final key = watchQueueChipKey(chip);
+                final isApplying = applyingChipKey == key;
+                final selected = chip.isSelected;
+                final pill = TvFocusable(
+                  borderRadius: BorderRadius.circular(999),
+                  onSelect: isApplying ? null : () => onSelect(chip),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? colorScheme.primary.withValues(alpha: 0.25)
+                          : Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: selected
+                            ? colorScheme.primary.withValues(alpha: 0.65)
+                            : Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isApplying) ...[
+                          SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          chip.title,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: selected
+                                ? colorScheme.primary
+                                : Colors.white,
+                            fontWeight: selected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+                if (index == 0) return pill;
+                return Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: (node, event) {
+                    if (event is KeyDownEvent &&
+                        event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+                      FocusScope.of(context)
+                          .focusInDirection(TraversalDirection.left);
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: pill,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+@visibleForTesting
+class TvQueueDrawer extends ConsumerWidget {
+  final List<MediaItem> queue;
+  final MediaItem currentSong;
+  final VoidCallback onClose;
+  final ValueChanged<int> onSelectTrack;
+
+  const TvQueueDrawer({
+    super.key,
+    required this.queue,
+    required this.currentSong,
+    required this.onClose,
+    required this.onSelectTrack,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final isOffline = ref.watch(isOfflineProvider);
+    final autoplay = ref.watch(
+      settingsProvider.select((s) => s.autoPlayUpNext),
+    );
+    final tunerState = ref.watch(watchQueueTunerProvider);
+    final showTunerChips = !isOffline && autoplay && tunerState.hasChips;
 
     return Positioned(
       top: 0,
@@ -1106,6 +1233,27 @@ class _TvQueueDrawer extends StatelessWidget {
                 ),
 
                 const Divider(height: 1, color: Colors.white12),
+
+                if (showTunerChips) ...[
+                  _TvQueueTunerBar(
+                    chips: tunerState.chips,
+                    applyingChipKey: tunerState.applyingChipKey,
+                    onSelect: (chip) async {
+                      final ok = await ref
+                          .read(watchQueueTunerProvider.notifier)
+                          .selectChip(chip);
+                      if (!ok && context.mounted) {
+                        ref
+                            .read(actionFeedbackProvider.notifier)
+                            .report(
+                              l10n.failedToTuneQueue,
+                              kind: FeedbackKind.error,
+                            );
+                      }
+                    },
+                  ),
+                  const Divider(height: 1, color: Colors.white12),
+                ],
 
                 // Queue List
                 Expanded(

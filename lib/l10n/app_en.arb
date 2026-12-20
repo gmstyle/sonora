@@ -785,6 +785,8 @@
   "goToPlaylist": "Go to Playlist",
   "startRadio": "Start Radio",
   "failedToStartRadio": "Failed to start radio",
+  "queueTuneLabel": "Tune Up Next",
+  "failedToTuneQueue": "Couldn't update Up Next",
   "addToPlaylist": "Add to Playlist",
   "downloaded": "Downloaded",
   "download": "Download",

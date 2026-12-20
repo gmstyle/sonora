@@ -629,6 +629,8 @@
   "goToPlaylist": "Vai alla Playlist",
   "startRadio": "Avvia Radio",
   "failedToStartRadio": "Impossibile avviare radio",
+  "queueTuneLabel": "Sintonizza coda",
+  "failedToTuneQueue": "Impossibile aggiornare la coda",
   "addToPlaylist": "Aggiungi a Playlist",
   "downloaded": "Scaricato",
   "download": "Scarica",

@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:audio_service/audio_service.dart';
+import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +17,7 @@ import '../../../providers/player_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/action_feedback_provider.dart';
+import '../../../providers/watch_queue_tuner_provider.dart';
 import '../../../shared/widgets/explicit_badge.dart';
 import '../../../shared/widgets/shimmer_loading.dart';
 import '../../../shared/widgets/video_badge.dart';
@@ -21,6 +25,7 @@ import '../../../shared/widgets/video_badge.dart';
 const double _kQueueTileHeight = 68;
 const double _kAccentRailWidth = 3;
 const double _kSectionHeaderExtent = 48;
+const double _kTunerChipsExtent = 44;
 const double _kHintExtent = 40;
 
 class QueueSheet extends ConsumerStatefulWidget {
@@ -94,6 +99,7 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
     required int userCount,
     required int? upNextStartIndex,
     required bool userEmpty,
+    bool hasTunerChips = false,
   }) {
     var y = _kSectionHeaderExtent; // "In coda" header
 
@@ -106,6 +112,7 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
     }
 
     y += _kSectionHeaderExtent; // "Up Next" header
+    if (hasTunerChips) y += _kTunerChipsExtent;
 
     final start = upNextStartIndex ?? userCount;
     final localIndex = (currentIndex - start).clamp(0, 1 << 30);
@@ -148,11 +155,16 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
     }
 
     final index = _resolveCurrentIndex(playerState);
+    final hasTunerChips =
+        !ref.read(isOfflineProvider) &&
+        ref.read(settingsProvider).autoPlayUpNext &&
+        ref.read(watchQueueTunerProvider).hasChips;
     final tileTop = _estimateCurrentTileTop(
       currentIndex: index,
       userCount: playerState.userQueue.length,
       upNextStartIndex: playerState.upNextStartIndex,
       userEmpty: playerState.userQueue.isEmpty,
+      hasTunerChips: hasTunerChips,
     );
     final tileBottom = tileTop + _kQueueTileHeight;
     final scrollOffset = _scrollController.offset;
@@ -203,11 +215,16 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
 
     final index = _resolveCurrentIndex(playerState);
     final userCount = playerState.userQueue.length;
+    final hasTunerChips =
+        !ref.read(isOfflineProvider) &&
+        ref.read(settingsProvider).autoPlayUpNext &&
+        ref.read(watchQueueTunerProvider).hasChips;
     final tileTop = _estimateCurrentTileTop(
       currentIndex: index,
       userCount: userCount,
       upNextStartIndex: playerState.upNextStartIndex,
       userEmpty: playerState.userQueue.isEmpty,
+      hasTunerChips: hasTunerChips,
     );
 
     final maxExtent = _scrollController.position.maxScrollExtent;
@@ -315,6 +332,9 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
     final autoplayEnabled = ref.watch(
       settingsProvider.select((s) => s.autoPlayUpNext),
     );
+    final isOffline = ref.watch(isOfflineProvider);
+    final tunerState = ref.watch(watchQueueTunerProvider);
+    final showTunerChips = !isOffline && autoplayEnabled && tunerState.hasChips;
 
     // Prefer index when it already points at currentSong; if index is stale
     // (e.g. cold-start queueIndex never published), fall back to identity so
@@ -477,7 +497,7 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
                     pc: pc,
                     theme: theme,
                     autoplayEnabled: autoplayEnabled,
-                    onAutoplayToggle: ref.watch(isOfflineProvider)
+                    onAutoplayToggle: isOffline
                         ? null
                         : () {
                             ref
@@ -486,6 +506,27 @@ class _QueueSheetState extends ConsumerState<QueueSheet> {
                           },
                   ),
                 ),
+                if (showTunerChips)
+                  SliverToBoxAdapter(
+                    child: _WatchTunerChipBar(
+                      chips: tunerState.chips,
+                      applyingChipKey: tunerState.applyingChipKey,
+                      pc: pc,
+                      onSelect: (chip) async {
+                        final ok = await ref
+                            .read(watchQueueTunerProvider.notifier)
+                            .selectChip(chip);
+                        if (!ok && context.mounted) {
+                          ref
+                              .read(actionFeedbackProvider.notifier)
+                              .report(
+                                AppLocalizations.of(context)!.failedToTuneQueue,
+                                kind: FeedbackKind.error,
+                              );
+                        }
+                      },
+                    ),
+                  ),
                 if (upNextQueue.isNotEmpty)
                   SliverFixedExtentList(
                     itemExtent: _kQueueTileHeight,
@@ -960,6 +1001,106 @@ class _EmptyState extends StatelessWidget {
                 ?.copyWith(color: pc.subtitle),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ── Watch queue tuner chips ─────────────────────────────────────────────────
+
+class _WatchTunerChipBar extends StatelessWidget {
+  final List<WatchQueueChip> chips;
+  final String? applyingChipKey;
+  final PlayerColors pc;
+  final ValueChanged<WatchQueueChip> onSelect;
+
+  const _WatchTunerChipBar({
+    required this.chips,
+    required this.applyingChipKey,
+    required this.pc,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Semantics(
+      label: l10n.queueTuneLabel,
+      child: SizedBox(
+        height: _kTunerChipsExtent,
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            dragDevices: {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.mouse,
+              PointerDeviceKind.trackpad,
+            },
+          ),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            itemCount: chips.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final chip = chips[index];
+              final key = watchQueueChipKey(chip);
+              final isApplying = applyingChipKey == key;
+              final selected = chip.isSelected;
+              return Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: isApplying ? null : () => onSelect(chip),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? pc.accent.withValues(alpha: 0.22)
+                          : Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: selected
+                            ? pc.accent.withValues(alpha: 0.65)
+                            : Colors.white.withValues(alpha: 0.12),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isApplying) ...[
+                          SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: pc.accent,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          chip.title,
+                          style: TextStyle(
+                            color: selected
+                                ? pc.titlePrimary
+                                : pc.titleSecondary,
+                            fontSize: 13,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

@@ -1116,6 +1116,11 @@ class PlayerNotifier extends Notifier<PlayerState> with WidgetsBindingObserver {
   ///
   /// When [includeUpNext] is `true` both sections are removed and the
   /// player is stopped.
+  /// Replaces all non-current Up Next items with [items], leaving the current
+  /// track and user queue untouched.
+  Future<void> replaceUpNext(List<MediaItem> items) =>
+      _handler.replaceUpNext(items);
+
   Future<void> clearQueue({bool includeUpNext = false}) async {
     if (includeUpNext) {
       await _handler.clearQueue();

@@ -112,11 +112,13 @@ class MusicRepositoryImpl implements MusicRepository {
     String? playlistId,
     bool radio = false,
     bool shuffle = false,
+    String? params,
   }) => _ytmusic.getWatchPlaylist(
     videoId: videoId,
     playlistId: playlistId,
     radio: radio,
     shuffle: shuffle,
+    params: params,
   );
 
   @override

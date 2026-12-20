@@ -2983,6 +2983,18 @@ abstract class AppLocalizations {
   /// **'Failed to start radio'**
   String get failedToStartRadio;
 
+  /// No description provided for @queueTuneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tune Up Next'**
+  String get queueTuneLabel;
+
+  /// No description provided for @failedToTuneQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update Up Next'**
+  String get failedToTuneQueue;
+
   /// No description provided for @addToPlaylist.
   ///
   /// In en, this message translates to:

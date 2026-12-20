@@ -9,8 +9,19 @@ import 'play_video_id_use_case.dart';
 class RadioResult {
   final MediaItem firstItem;
   final List<UpNextsDetails> remaining;
+  final List<WatchQueueChip> chips;
 
-  const RadioResult(this.firstItem, this.remaining);
+  const RadioResult(this.firstItem, this.remaining, {this.chips = const []});
+}
+
+class WatchQueueTuneResult {
+  final List<MediaItem> pendingItems;
+  final List<WatchQueueChip> chips;
+
+  const WatchQueueTuneResult({
+    required this.pendingItems,
+    this.chips = const [],
+  });
 }
 
 class StartRadioUseCase {
@@ -63,7 +74,33 @@ class StartRadioUseCase {
       firstItem = _toPendingMediaItem(first);
     }
 
-    return RadioResult(firstItem, upNexts.sublist(1));
+    return RadioResult(firstItem, upNexts.sublist(1), chips: watch.chips);
+  }
+
+  /// Fetches tuned radio/Up Next tracks and updated tuner chips for [videoId]
+  /// without resolving stream URLs so the current track keeps playing.
+  Future<WatchQueueTuneResult> fetchTunedUpNext({
+    required String videoId,
+    String? playlistId,
+    String? params,
+  }) async {
+    final hasCustomFilter =
+        (params != null && params.isNotEmpty) ||
+        (playlistId != null && playlistId.isNotEmpty);
+    final watch = await _musicRepository.getWatchPlaylist(
+      videoId: videoId,
+      playlistId: playlistId,
+      radio: !hasCustomFilter,
+      params: params,
+    );
+    final filtered = watch.tracks
+        .where((track) => track.videoId.isNotEmpty && track.videoId != videoId)
+        .toList();
+    final upNexts = filtered.map(_watchTrackToUpNext).toList();
+    return WatchQueueTuneResult(
+      pendingItems: toPendingItems(upNexts),
+      chips: watch.chips,
+    );
   }
 
   /// Creates [MediaItem]s for [items] without resolving stream URLs.

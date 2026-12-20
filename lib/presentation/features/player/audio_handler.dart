@@ -1355,6 +1355,14 @@ class SonoraAudioHandler extends BaseAudioHandler {
     );
   }
 
+  Future<void> replaceUpNext(List<MediaItem> items) async {
+    await _queueController.runBatch(
+      () => _queueController.replaceUpNext(items),
+      isStopping: _isStopping,
+      onSettled: () => _statePublisher.updatePlaybackState(),
+    );
+  }
+
   /// Removes every item currently tagged as [QueueSection.upnext] from the
   /// underlying engine playlist, leaving the user queue untouched.
   ///

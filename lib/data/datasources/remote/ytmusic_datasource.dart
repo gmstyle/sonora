@@ -93,11 +93,13 @@ class YtmusicDatasource {
     String? playlistId,
     bool radio = false,
     bool shuffle = false,
+    String? params,
   }) => client.getWatchPlaylist(
     videoId: videoId,
     playlistId: playlistId,
     radio: radio,
     shuffle: shuffle,
+    params: params,
   );
 
   Future<List<RelatedSection>> getSongRelated(String browseId) =>

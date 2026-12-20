@@ -23,6 +23,7 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
     String? playlistId,
     bool radio = false,
     bool shuffle = false,
+    String? params,
   }) async {
     return watchResult ?? WatchPlaylistResult(tracks: const []);
   }

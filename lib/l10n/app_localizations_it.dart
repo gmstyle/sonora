@@ -1782,6 +1782,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get failedToStartRadio => 'Impossibile avviare radio';
 
   @override
+  String get queueTuneLabel => 'Sintonizza coda';
+
+  @override
+  String get failedToTuneQueue => 'Impossibile aggiornare la coda';
+
+  @override
   String get addToPlaylist => 'Aggiungi a Playlist';
 
   @override
