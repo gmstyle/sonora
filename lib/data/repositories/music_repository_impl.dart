@@ -275,10 +275,38 @@ class MusicRepositoryImpl implements MusicRepository {
   );
 
   @override
+  Future<void> editYtmPlaylist(
+    String playlistId, {
+    String? title,
+    String? description,
+    PlaylistPrivacy? privacy,
+  }) => _ytmusic.editYtmPlaylist(
+    playlistId,
+    title: title,
+    description: description,
+    privacy: privacy,
+  );
+
+  @override
+  Future<void> moveYtmPlaylistVideo(
+    String playlistId, {
+    required String setVideoId,
+    String? beforeSetVideoId,
+  }) => _ytmusic.moveYtmPlaylistVideo(
+    playlistId,
+    setVideoId: setVideoId,
+    beforeSetVideoId: beforeSetVideoId,
+  );
+
+  @override
   Future<void> renameYtmPlaylist(String playlistId, String title) =>
       _ytmusic.renameYtmPlaylist(playlistId, title);
 
   @override
   Future<void> deleteYtmPlaylist(String playlistId) =>
       _ytmusic.deleteYtmPlaylist(playlistId);
+
+  @override
+  Future<void> removeYtmHistoryItem(String feedbackToken) =>
+      _ytmusic.removeYtmHistoryItem(feedbackToken);
 }

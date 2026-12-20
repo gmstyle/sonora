@@ -220,9 +220,34 @@ class YtmusicDatasource {
     videoId: videoId,
   );
 
+  Future<void> editYtmPlaylist(
+    String playlistId, {
+    String? title,
+    String? description,
+    PlaylistPrivacy? privacy,
+  }) => client.editPlaylist(
+    playlistId,
+    title: title,
+    description: description,
+    privacy: privacy,
+  );
+
+  Future<void> moveYtmPlaylistVideo(
+    String playlistId, {
+    required String setVideoId,
+    String? beforeSetVideoId,
+  }) => client.movePlaylistVideo(
+    playlistId,
+    setVideoId: setVideoId,
+    beforeSetVideoId: beforeSetVideoId,
+  );
+
   Future<void> renameYtmPlaylist(String playlistId, String title) =>
       client.renamePlaylist(playlistId, title);
 
   Future<void> deleteYtmPlaylist(String playlistId) =>
       client.deletePlaylist(playlistId);
+
+  Future<void> removeYtmHistoryItem(String feedbackToken) =>
+      client.removeHistoryItem(feedbackToken);
 }

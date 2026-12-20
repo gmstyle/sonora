@@ -321,6 +321,23 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
     await _fetchPage(browseId: feMusicLibraryLanding, preserveHeader: true);
   }
 
+  /// Switches the feed to a specific library [browseId] (such as [feMusicHistory])
+  /// without requiring a matching filter chip from the landing response.
+  Future<void> selectBrowseId(String browseId) async {
+    if (!ref.read(youtubeAccountProvider).signedIn) return;
+    if (state.selectedBrowseId == browseId &&
+        state.selectedParams == null &&
+        state.error == null &&
+        state.items.isNotEmpty &&
+        !state.isLoading) {
+      return;
+    }
+    state = state.copyWith(
+      chips: _markSelectedChip(state.chips, browseId: browseId, params: null),
+    );
+    await _fetchPage(browseId: browseId, preserveHeader: true);
+  }
+
   Future<void> selectSort(LibrarySortOption option) async {
     if (!ref.read(youtubeAccountProvider).signedIn) return;
     if (option.continuation.isEmpty) return;
@@ -510,6 +527,18 @@ class YtmLibraryFeedNotifier extends Notifier<YtmLibraryFeedState> {
               item is! PlaylistDetailed ||
               normalizeYtmPlaylistId(item.playlistId) != cleanId,
         )
+        .toList(growable: false);
+    if (filtered.length != state.items.length) {
+      state = state.copyWith(items: filtered);
+    }
+  }
+
+  /// Optimistically removes a history item identified by [feedbackToken].
+  void applyHistoryItemRemoved(String feedbackToken) {
+    final trimmed = feedbackToken.trim();
+    if (trimmed.isEmpty) return;
+    final filtered = state.items
+        .where((item) => item is! SongDetailed || item.feedbackToken != trimmed)
         .toList(growable: false);
     if (filtered.length != state.items.length) {
       state = state.copyWith(items: filtered);

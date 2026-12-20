@@ -195,6 +195,22 @@ class _YtmLibraryMobileLayoutState
                           },
                   ),
                 ),
+              if (!feed.chips.any((c) => c.browseId == feMusicHistory))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(l10n.history),
+                    selected: feed.selectedBrowseId == feMusicHistory,
+                    onSelected: isOffline
+                        ? null
+                        : (_) {
+                            MobileTopBarScope.expand(context);
+                            ref
+                                .read(ytmLibraryFeedProvider.notifier)
+                                .selectBrowseId(feMusicHistory);
+                          },
+                  ),
+                ),
             ],
           ),
         ),

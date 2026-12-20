@@ -44,6 +44,7 @@ class SongTile extends ConsumerStatefulWidget {
   final VoidCallback? onRemoveFromHistory;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
+  final String? ytmHistoryFeedbackToken;
   final bool showMenuButton;
 
   /// Pulse track-row card (Stitch continue-listening): white/surface fill,
@@ -75,6 +76,7 @@ class SongTile extends ConsumerStatefulWidget {
     this.onRemoveFromHistory,
     this.ytmPlaylistId,
     this.ytmSetVideoId,
+    this.ytmHistoryFeedbackToken,
     this.showMenuButton = false,
     this.elevated = false,
   });
@@ -106,6 +108,7 @@ class _SongTileState extends ConsumerState<SongTile> {
       isPlayable: widget.isPlayable,
       ytmPlaylistId: widget.ytmPlaylistId,
       ytmSetVideoId: widget.ytmSetVideoId,
+      ytmHistoryFeedbackToken: widget.ytmHistoryFeedbackToken,
       onRemoveFromHistory: widget.onRemoveFromHistory,
     );
   }

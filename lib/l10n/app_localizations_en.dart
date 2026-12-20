@@ -3287,6 +3287,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ytmRenamePlaylist => 'Rename YT Music playlist';
 
   @override
+  String get ytmEditPlaylist => 'Edit YT Music playlist';
+
+  @override
   String get ytmDeletePlaylist => 'Delete YT Music playlist';
 
   @override
@@ -3298,6 +3301,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ytmRemoveFromPlaylist => 'Remove from YT Music playlist';
+
+  @override
+  String get ytmRemoveFromHistory => 'Remove from YT Music history';
 
   @override
   String get ytmSectionTitle => 'YouTube Music';
@@ -3360,6 +3366,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ytmPlaylistRenamed => 'YT Music playlist renamed';
 
   @override
+  String get ytmPlaylistUpdated => 'YT Music playlist updated';
+
+  @override
   String get ytmPlaylistDeleted => 'YT Music playlist deleted';
 
   @override
@@ -3367,6 +3376,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ytmRemovedFromPlaylist => 'Removed from YT Music playlist';
+
+  @override
+  String get ytmRemovedFromHistory => 'Removed from YT Music history';
 
   @override
   String get aaYtmLibrarySubtitle => 'Your YouTube Music library';

@@ -87,6 +87,7 @@ class YtmSongContextActions extends ConsumerWidget {
   final String videoId;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
+  final String? ytmHistoryFeedbackToken;
   final bool isPlayable;
 
   const YtmSongContextActions({
@@ -94,6 +95,7 @@ class YtmSongContextActions extends ConsumerWidget {
     required this.videoId,
     this.ytmPlaylistId,
     this.ytmSetVideoId,
+    this.ytmHistoryFeedbackToken,
     this.isPlayable = true,
   });
 
@@ -109,6 +111,8 @@ class YtmSongContextActions extends ConsumerWidget {
         ytmPlaylistId != null &&
         ytmSetVideoId != null &&
         ytmSetVideoId!.isNotEmpty;
+    final canRemoveFromHistory =
+        ytmHistoryFeedbackToken != null && ytmHistoryFeedbackToken!.isNotEmpty;
 
     return _YtmContextBlock(
       children: [
@@ -164,6 +168,26 @@ class YtmSongContextActions extends ConsumerWidget {
                 );
                 feedback.report(
                   ok ? l10n.ytmRemovedFromPlaylist : l10n.ytmActionFailed,
+                  kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
+                );
+              }());
+            },
+          ),
+        if (canRemoveFromHistory)
+          ActionTile(
+            icon: LucideIcons.trash2,
+            label: l10n.ytmRemoveFromHistory,
+            enabled: !isOffline,
+            onTap: () {
+              final notifier = ref.read(ytmLibraryActionsProvider.notifier);
+              final feedback = ref.read(actionFeedbackProvider.notifier);
+              Navigator.pop(context);
+              unawaited(() async {
+                final ok = await notifier.removeHistoryItem(
+                  ytmHistoryFeedbackToken!,
+                );
+                feedback.report(
+                  ok ? l10n.ytmRemovedFromHistory : l10n.ytmActionFailed,
                   kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
                 );
               }());
@@ -362,15 +386,17 @@ class YtmPlaylistContextActions extends ConsumerWidget {
         children: [
           ActionTile(
             icon: LucideIcons.pencil,
-            label: l10n.ytmRenamePlaylist,
+            label: l10n.ytmEditPlaylist,
             enabled: !isOffline,
             onTap: () {
               Navigator.pop(context);
               unawaited(
-                CreateYtmPlaylistDialog.showRename(
+                CreateYtmPlaylistDialog.showEdit(
                   context,
                   playlistId: playlistId,
-                  initialTitle: name,
+                  initialTitle: cached?.name ?? name,
+                  initialDescription: cached?.description,
+                  initialPrivacy: cached?.privacy,
                 ),
               );
             },

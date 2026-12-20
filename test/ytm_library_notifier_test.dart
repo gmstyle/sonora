@@ -95,6 +95,27 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
   }
 
   @override
+  Future<void> editYtmPlaylist(
+    String playlistId, {
+    String? title,
+    String? description,
+    PlaylistPrivacy? privacy,
+  }) async {
+    calls.add('edit:$playlistId:$title:$description:${privacy?.wireValue}');
+    if (shouldFail) throw StateError('edit failed');
+  }
+
+  @override
+  Future<void> moveYtmPlaylistVideo(
+    String playlistId, {
+    required String setVideoId,
+    String? beforeSetVideoId,
+  }) async {
+    calls.add('move:$playlistId:$setVideoId:$beforeSetVideoId');
+    if (shouldFail) throw StateError('move failed');
+  }
+
+  @override
   Future<void> renameYtmPlaylist(String playlistId, String title) async {
     calls.add('rename:$playlistId:$title');
     if (shouldFail) throw StateError('rename failed');
@@ -104,6 +125,12 @@ class _FakeMusicRepository extends Fake implements MusicRepository {
   Future<void> deleteYtmPlaylist(String playlistId) async {
     calls.add('delete:$playlistId');
     if (shouldFail) throw StateError('delete failed');
+  }
+
+  @override
+  Future<void> removeYtmHistoryItem(String feedbackToken) async {
+    calls.add('removeHistory:$feedbackToken');
+    if (shouldFail) throw StateError('removeHistory failed');
   }
 }
 
@@ -422,5 +449,92 @@ void main() {
 
     expect(container.read(ytmLibraryFeedProvider.exists), isFalse);
     expect(repo.calls, ['rateSong:dQw4w9WgXcQ:like']);
+  });
+
+  test(
+    'editPlaylist updates metadata and guards empty, offline, and system ids',
+    () async {
+      final repo = _FakeMusicRepository();
+      final account = _FakeYoutubeAccount(true);
+      final container = ProviderContainer(
+        overrides: [
+          musicRepositoryProvider.overrideWithValue(repo),
+          youtubeAccountProvider.overrideWith(() => account),
+          isOfflineProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(ytmLibraryActionsProvider.notifier);
+      expect(await notifier.editPlaylist('PL_1'), isFalse);
+      expect(await notifier.editPlaylist('LM', title: 'Nope'), isFalse);
+      expect(await notifier.editPlaylist('PL_1', title: '   '), isFalse);
+
+      expect(
+        await notifier.editPlaylist(
+          'VLPL_1',
+          title: '  New Name  ',
+          description: 'New Desc',
+          privacy: PlaylistPrivacy.unlisted,
+        ),
+        isTrue,
+      );
+      expect(repo.calls, ['edit:PL_1:New Name:New Desc:UNLISTED']);
+    },
+  );
+
+  test(
+    'movePlaylistVideo normalizes ids and guards system playlists',
+    () async {
+      final repo = _FakeMusicRepository();
+      final account = _FakeYoutubeAccount(true);
+      final container = ProviderContainer(
+        overrides: [
+          musicRepositoryProvider.overrideWithValue(repo),
+          youtubeAccountProvider.overrideWith(() => account),
+          isOfflineProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(ytmLibraryActionsProvider.notifier);
+      expect(await notifier.movePlaylistVideo('LM', setVideoId: 'S1'), isFalse);
+      expect(
+        await notifier.movePlaylistVideo('PL_1', setVideoId: ' '),
+        isFalse,
+      );
+
+      expect(
+        await notifier.movePlaylistVideo(
+          'VLPL_1',
+          setVideoId: 'SET_2',
+          beforeSetVideoId: 'SET_1',
+        ),
+        isTrue,
+      );
+      expect(
+        await notifier.movePlaylistVideo('PL_1', setVideoId: 'SET_2'),
+        isTrue,
+      );
+      expect(repo.calls, ['move:PL_1:SET_2:SET_1', 'move:PL_1:SET_2:null']);
+    },
+  );
+
+  test('removeHistoryItem calls repo and removes item from feed', () async {
+    final repo = _FakeMusicRepository();
+    final account = _FakeYoutubeAccount(true);
+    final container = ProviderContainer(
+      overrides: [
+        musicRepositoryProvider.overrideWithValue(repo),
+        youtubeAccountProvider.overrideWith(() => account),
+        isOfflineProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(ytmLibraryActionsProvider.notifier);
+    expect(await notifier.removeHistoryItem('  '), isFalse);
+    expect(await notifier.removeHistoryItem('  tok_abc  '), isTrue);
+    expect(repo.calls, ['removeHistory:tok_abc']);
   });
 }

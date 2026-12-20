@@ -468,11 +468,11 @@ void main() {
         signedIn: true,
         isOffline: true,
       );
-      expect(find.text('Rename YT Music playlist'), findsOneWidget);
+      expect(find.text('Edit YT Music playlist'), findsOneWidget);
       expect(find.text('Delete YT Music playlist'), findsOneWidget);
       final renameTile = tester.widget<ListTile>(
         find.ancestor(
-          of: find.text('Rename YT Music playlist'),
+          of: find.text('Edit YT Music playlist'),
           matching: find.byType(ListTile),
         ),
       );
@@ -914,7 +914,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Rename YT Music playlist'), findsOneWidget);
+      expect(find.text('Edit YT Music playlist'), findsOneWidget);
       expect(find.text('Delete YT Music playlist'), findsOneWidget);
       expect(find.text('Save playlist to YT Music library'), findsNothing);
     },

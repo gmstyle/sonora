@@ -93,6 +93,8 @@ class YtmDetailActionButton extends ConsumerWidget {
   final String entityId;
   final String? ytmPlaylistId;
   final String? name;
+  final String? description;
+  final PlaylistPrivacy? privacy;
   final bool? initialActive;
   final bool isEditable;
 
@@ -104,6 +106,8 @@ class YtmDetailActionButton extends ConsumerWidget {
        entityId = artistId,
        ytmPlaylistId = null,
        name = null,
+       description = null,
+       privacy = null,
        initialActive = initialSubscribed,
        isEditable = false;
 
@@ -116,6 +120,8 @@ class YtmDetailActionButton extends ConsumerWidget {
        entityId = albumId,
        ytmPlaylistId = playlistId,
        name = null,
+       description = null,
+       privacy = null,
        initialActive = initialSaved,
        isEditable = false;
 
@@ -123,6 +129,8 @@ class YtmDetailActionButton extends ConsumerWidget {
     super.key,
     required String playlistId,
     required this.name,
+    this.description,
+    this.privacy,
     bool? initialSaved,
     this.isEditable = false,
   }) : _kind = _YtmEntityKind.playlist,
@@ -135,6 +143,8 @@ class YtmDetailActionButton extends ConsumerWidget {
       entityId = browseId,
       ytmPlaylistId = browseId,
       name = null,
+      description = null,
+      privacy = null,
       initialActive = null,
       isEditable = false;
 
@@ -162,12 +172,14 @@ class YtmDetailActionButton extends ConsumerWidget {
           color: isOffline ? cs.onSurface.withValues(alpha: 0.38) : cs.primary,
         ),
         onSelected: (choice) {
-          if (choice == 'rename') {
+          if (choice == 'edit') {
             unawaited(
-              CreateYtmPlaylistDialog.showRename(
+              CreateYtmPlaylistDialog.showEdit(
                 context,
                 playlistId: entityId,
                 initialTitle: name ?? '',
+                initialDescription: description,
+                initialPrivacy: privacy,
               ),
             );
           } else if (choice == 'delete') {
@@ -183,12 +195,12 @@ class YtmDetailActionButton extends ConsumerWidget {
         },
         itemBuilder: (_) => [
           PopupMenuItem<String>(
-            value: 'rename',
+            value: 'edit',
             child: ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               leading: const Icon(LucideIcons.pencil, size: 18),
-              title: Text(l10n.ytmRenamePlaylist),
+              title: Text(l10n.ytmEditPlaylist),
             ),
           ),
           PopupMenuItem<String>(

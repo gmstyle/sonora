@@ -427,4 +427,56 @@ void main() {
     expect(items, hasLength(2));
     expect(items[1], same(existing));
   });
+
+  test(
+    'selectBrowseId switches to history and applyHistoryItemRemoved drops row',
+    () async {
+      final song1 = SongDetailed(
+        type: 'SONG',
+        videoId: 'vid11111111',
+        name: 'First',
+        artists: const [],
+        thumbnails: const [],
+        feedbackToken: 'tok_1',
+      );
+      final song2 = SongDetailed(
+        type: 'SONG',
+        videoId: 'vid22222222',
+        name: 'Second',
+        artists: const [],
+        thumbnails: const [],
+        feedbackToken: 'tok_2',
+      );
+
+      final repo = _FakeFeedRepository()
+        ..handler = (browseId, _, _) {
+          if (browseId == feMusicHistory) {
+            return LibraryPageResult(items: [song1, song2]);
+          }
+          return LibraryPageResult(chips: landingChips, items: const []);
+        };
+
+      final container = ProviderContainer(
+        overrides: [
+          musicRepositoryProvider.overrideWithValue(repo),
+          youtubeAccountProvider.overrideWith(() => _FakeYoutubeAccount(true)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(ytmLibraryFeedProvider);
+      await Future<void>.delayed(Duration.zero);
+
+      final notifier = container.read(ytmLibraryFeedProvider.notifier);
+      await notifier.selectBrowseId(feMusicHistory);
+
+      final afterSelect = container.read(ytmLibraryFeedProvider);
+      expect(afterSelect.selectedBrowseId, feMusicHistory);
+      expect(afterSelect.items, [song1, song2]);
+      expect(afterSelect.chips.every((c) => !c.isSelected), isTrue);
+
+      notifier.applyHistoryItemRemoved('tok_1');
+      expect(container.read(ytmLibraryFeedProvider).items, [song2]);
+    },
+  );
 }

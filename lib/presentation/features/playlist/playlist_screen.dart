@@ -18,6 +18,7 @@ import '../../providers/play_playlist_use_case_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/start_radio_use_case_provider.dart';
 import '../../providers/youtube_account_provider.dart';
+import '../../providers/ytm_library_notifier.dart';
 import '../../shared/widgets/ytm_detail_action_button.dart';
 import '../../shared/widgets/playlist_suggestions_section.dart';
 import '../../shared/widgets/entity_state_scaffold.dart';
@@ -25,6 +26,7 @@ import '../../shared/widgets/error_retry_widget.dart';
 import '../../shared/widgets/entity_shimmer.dart';
 import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/song_tile.dart';
+import '../../shared/widgets/thumbnail_widget.dart';
 import '../../shared/widgets/context_menu_sheet.dart';
 import '../../shared/widgets/entity_wide_body.dart';
 import '../../shared/widgets/expandable_text.dart';
@@ -36,7 +38,6 @@ import '../../shared/widgets/detail_affinity_button.dart';
 import 'providers/playlist_provider.dart';
 import '../../../core/utils/artists_utils.dart';
 import '../../../core/utils/playable_tracks.dart';
-import '../../../core/utils/ytm_ids.dart';
 
 class PlaylistScreen extends ConsumerWidget {
   final String playlistId;
@@ -458,6 +459,8 @@ class _PlaylistActions extends ConsumerWidget {
           ? YtmDetailActionButton.playlist(
               playlistId: playlist.playlistId,
               name: playlist.name,
+              description: playlist.description,
+              privacy: playlist.privacy,
               initialSaved: playlist.isSaved,
               isEditable: isEditable,
             )
@@ -647,7 +650,7 @@ class _LikePlaylistButton extends ConsumerWidget {
   }
 }
 
-class _VideoTracklist extends ConsumerWidget {
+class _VideoTracklist extends ConsumerStatefulWidget {
   final List<VideoDetailed> videos;
   final String playlistId;
   final bool isEditable;
@@ -659,8 +662,28 @@ class _VideoTracklist extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (videos.isEmpty) {
+  ConsumerState<_VideoTracklist> createState() => _VideoTracklistState();
+}
+
+class _VideoTracklistState extends ConsumerState<_VideoTracklist> {
+  List<VideoDetailed>? _optimisticVideos;
+  bool _isReordering = false;
+
+  @override
+  void didUpdateWidget(covariant _VideoTracklist oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.playlistId != widget.playlistId) {
+      _optimisticVideos = null;
+      _isReordering = false;
+    } else if (!_isReordering && oldWidget.videos != widget.videos) {
+      _optimisticVideos = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final displayVideos = _optimisticVideos ?? widget.videos;
+    if (displayVideos.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: Center(
@@ -673,34 +696,156 @@ class _VideoTracklist extends ConsumerWidget {
         ),
       );
     }
-    return Column(
-      children: [
-        for (int i = 0; i < videos.length; i++)
-          SongTile(
-            videoId: videos[i].videoId,
-            title: videos[i].name,
-            artist: displayArtists(videos[i].artists),
-            artists: videos[i].artists,
-            artistId: primaryArtistId(videos[i].artists),
-            thumbnailUrl: videos[i].thumbnails.isNotEmpty
-                ? videos[i].thumbnails.last.url
-                : null,
-            duration: videos[i].duration,
-            isVideo: videos[i].type == 'VIDEO',
-            isExplicit: videos[i].isExplicit,
-            isPlayable: videos[i].isPlayable,
-            ytmPlaylistId: isEditable ? playlistId : null,
-            ytmSetVideoId: isEditable ? videos[i].setVideoId : null,
-            showMenuButton: isEditable,
-            onTap: () => _playFromIndex(context, ref, i),
-          ),
-      ],
+
+    final canReorder =
+        widget.isEditable &&
+        ref.watch(youtubeAccountProvider).signedIn &&
+        !ref.watch(isOfflineProvider) &&
+        displayVideos.length > 1 &&
+        displayVideos.every((v) => (v.setVideoId ?? '').isNotEmpty);
+
+    if (!canReorder) {
+      return Column(
+        children: [
+          for (int i = 0; i < displayVideos.length; i++)
+            _buildTrackTile(context, displayVideos, i, reorderable: false),
+        ],
+      );
+    }
+
+    final cs = Theme.of(context).colorScheme;
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: displayVideos.length,
+      proxyDecorator: (child, index, animation) => Material(
+        color: cs.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        elevation: 4,
+        child: child,
+      ),
+      onReorderItem: (oldIndex, newIndex) =>
+          _reorder(displayVideos, oldIndex, newIndex),
+      itemBuilder: (context, i) =>
+          _buildTrackTile(context, displayVideos, i, reorderable: true),
     );
+  }
+
+  Widget _buildTrackTile(
+    BuildContext context,
+    List<VideoDetailed> videos,
+    int i, {
+    required bool reorderable,
+  }) {
+    final video = videos[i];
+    final thumbUrl = video.thumbnails.isNotEmpty
+        ? video.thumbnails.last.url
+        : null;
+    final cs = Theme.of(context).colorScheme;
+    return SongTile(
+      key: ValueKey(video.setVideoId ?? '${video.videoId}-$i'),
+      videoId: video.videoId,
+      title: video.name,
+      artist: displayArtists(video.artists),
+      artists: video.artists,
+      artistId: primaryArtistId(video.artists),
+      thumbnailUrl: thumbUrl,
+      duration: video.duration,
+      isVideo: video.type == 'VIDEO',
+      isExplicit: video.isExplicit,
+      isPlayable: video.isPlayable,
+      ytmPlaylistId: widget.isEditable ? widget.playlistId : null,
+      ytmSetVideoId: widget.isEditable ? video.setVideoId : null,
+      showMenuButton: widget.isEditable,
+      leadingOverride: reorderable
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReorderableDragStartListener(
+                  index: i,
+                  enabled: !_isReordering,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Icon(
+                      LucideIcons.gripVertical,
+                      size: 20,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                ThumbnailWidget(
+                  imageUrl: thumbUrl,
+                  size: 48,
+                  shape: ThumbnailShape.rounded,
+                ),
+              ],
+            )
+          : null,
+      onTap: () => _playFromIndex(context, videos, i),
+    );
+  }
+
+  Future<void> _reorder(
+    List<VideoDetailed> displayVideos,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (_isReordering || newIndex == oldIndex) return;
+
+    final previous = List<VideoDetailed>.from(displayVideos);
+    final updated = List<VideoDetailed>.from(displayVideos);
+    final moved = updated.removeAt(oldIndex);
+    updated.insert(newIndex, moved);
+    final movedSetId = moved.setVideoId;
+    if (movedSetId == null || movedSetId.isEmpty) return;
+
+    final beforeSetVideoId = (newIndex + 1 < updated.length)
+        ? updated[newIndex + 1].setVideoId
+        : null;
+
+    setState(() {
+      _optimisticVideos = updated;
+      _isReordering = true;
+    });
+
+    final l10n = AppLocalizations.of(context)!;
+    final ok = await ref
+        .read(ytmLibraryActionsProvider.notifier)
+        .movePlaylistVideo(
+          widget.playlistId,
+          setVideoId: movedSetId,
+          beforeSetVideoId: beforeSetVideoId,
+        );
+    if (!mounted) return;
+
+    if (!ok) {
+      setState(() {
+        _optimisticVideos = previous;
+        _isReordering = false;
+      });
+      ref
+          .read(actionFeedbackProvider.notifier)
+          .report(l10n.ytmActionFailed, kind: FeedbackKind.error);
+      return;
+    }
+
+    try {
+      await ref.read(playlistVideosProvider(widget.playlistId).future);
+    } catch (_) {
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isReordering = false;
+          _optimisticVideos = null;
+        });
+      }
+    }
   }
 
   Future<void> _playFromIndex(
     BuildContext context,
-    WidgetRef ref,
+    List<VideoDetailed> videos,
     int startIndex,
   ) async {
     final track = videos[startIndex];

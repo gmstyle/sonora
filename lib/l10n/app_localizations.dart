@@ -5754,6 +5754,12 @@ abstract class AppLocalizations {
   /// **'Rename YT Music playlist'**
   String get ytmRenamePlaylist;
 
+  /// No description provided for @ytmEditPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit YT Music playlist'**
+  String get ytmEditPlaylist;
+
   /// No description provided for @ytmDeletePlaylist.
   ///
   /// In en, this message translates to:
@@ -5777,6 +5783,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from YT Music playlist'**
   String get ytmRemoveFromPlaylist;
+
+  /// No description provided for @ytmRemoveFromHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from YT Music history'**
+  String get ytmRemoveFromHistory;
 
   /// No description provided for @ytmSectionTitle.
   ///
@@ -5898,6 +5910,12 @@ abstract class AppLocalizations {
   /// **'YT Music playlist renamed'**
   String get ytmPlaylistRenamed;
 
+  /// No description provided for @ytmPlaylistUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'YT Music playlist updated'**
+  String get ytmPlaylistUpdated;
+
   /// No description provided for @ytmPlaylistDeleted.
   ///
   /// In en, this message translates to:
@@ -5915,6 +5933,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed from YT Music playlist'**
   String get ytmRemovedFromPlaylist;
+
+  /// No description provided for @ytmRemovedFromHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from YT Music history'**
+  String get ytmRemovedFromHistory;
 
   /// No description provided for @aaYtmLibrarySubtitle.
   ///

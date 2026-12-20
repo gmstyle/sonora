@@ -35,6 +35,7 @@ class ContextMenuSheet {
     bool isPlayable = true,
     String? ytmPlaylistId,
     String? ytmSetVideoId,
+    String? ytmHistoryFeedbackToken,
     VoidCallback? onRemoveFromHistory,
   }) {
     return presentContextMenu(
@@ -57,6 +58,7 @@ class ContextMenuSheet {
         isPlayable: isPlayable,
         ytmPlaylistId: ytmPlaylistId,
         ytmSetVideoId: ytmSetVideoId,
+        ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
         onRemoveFromHistory: onRemoveFromHistory,
       ),
     );

@@ -174,6 +174,19 @@ class _YtmLibrarySplitLayoutState extends ConsumerState<YtmLibrarySplitLayout> {
                               .read(ytmLibraryFeedProvider.notifier)
                               .selectChip(chip),
                   ),
+                if (!feed.chips.any((c) => c.browseId == feMusicHistory))
+                  _navRow(
+                    context: context,
+                    theme: theme,
+                    isSelected: feed.selectedBrowseId == feMusicHistory,
+                    icon: LucideIcons.history,
+                    title: l10n.history,
+                    onTap: isOffline
+                        ? null
+                        : () => ref
+                              .read(ytmLibraryFeedProvider.notifier)
+                              .selectBrowseId(feMusicHistory),
+                  ),
               ],
             ),
           ),

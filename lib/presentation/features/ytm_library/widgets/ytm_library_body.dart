@@ -218,6 +218,7 @@ class YtmLibraryBody extends ConsumerWidget {
         artists: s.artists,
         isVideo: s.type == 'VIDEO',
         isExplicit: s.isExplicit,
+        ytmHistoryFeedbackToken: s.feedbackToken,
         showMenuButton: true,
       ),
       VideoDetailed v => SongTile(

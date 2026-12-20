@@ -230,6 +230,19 @@ class _TvYtmLibraryScreenState extends ConsumerState<TvYtmLibraryScreen> {
                           _focusContent();
                         },
                       ),
+                    if (!feed.chips.any((c) => c.browseId == feMusicHistory))
+                      _TvLibraryChip(
+                        label: l10n.history,
+                        selected: feed.selectedBrowseId == feMusicHistory,
+                        enabled: !isOffline,
+                        onDownAtEdge: _focusContent,
+                        onSelect: () {
+                          ref
+                              .read(ytmLibraryFeedProvider.notifier)
+                              .selectBrowseId(feMusicHistory);
+                          _focusContent();
+                        },
+                      ),
                     _TvLibraryChip(
                       label: l10n.ytmNewPlaylist,
                       selected: false,
@@ -418,6 +431,7 @@ class _TvYtmLibraryScreenState extends ConsumerState<TvYtmLibraryScreen> {
           albumId: s.album?.albumId,
           artists: s.artists,
           isExplicit: s.isExplicit,
+          ytmHistoryFeedbackToken: s.feedbackToken,
         ),
       ),
       VideoDetailed v => TvPosterCard(

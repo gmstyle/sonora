@@ -44,6 +44,7 @@ class SongContextMenuSheet extends ConsumerWidget {
   final bool isPlayable;
   final String? ytmPlaylistId;
   final String? ytmSetVideoId;
+  final String? ytmHistoryFeedbackToken;
   final VoidCallback? onRemoveFromHistory;
 
   const SongContextMenuSheet({
@@ -65,6 +66,7 @@ class SongContextMenuSheet extends ConsumerWidget {
     this.isPlayable = true,
     this.ytmPlaylistId,
     this.ytmSetVideoId,
+    this.ytmHistoryFeedbackToken,
     this.onRemoveFromHistory,
   });
 
@@ -205,6 +207,7 @@ class SongContextMenuSheet extends ConsumerWidget {
                     videoId: videoId,
                     ytmPlaylistId: ytmPlaylistId,
                     ytmSetVideoId: ytmSetVideoId,
+                    ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
                     isPlayable: isPlayable,
                   ),
                   if (isPlayable) ...[

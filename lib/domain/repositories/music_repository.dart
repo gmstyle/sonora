@@ -96,6 +96,18 @@ abstract class MusicRepository {
     required String setVideoId,
     String? videoId,
   });
+  Future<void> editYtmPlaylist(
+    String playlistId, {
+    String? title,
+    String? description,
+    PlaylistPrivacy? privacy,
+  });
+  Future<void> moveYtmPlaylistVideo(
+    String playlistId, {
+    required String setVideoId,
+    String? beforeSetVideoId,
+  });
   Future<void> renameYtmPlaylist(String playlistId, String title);
   Future<void> deleteYtmPlaylist(String playlistId);
+  Future<void> removeYtmHistoryItem(String feedbackToken);
 }

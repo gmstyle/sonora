@@ -454,6 +454,122 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     }
   }
 
+  /// Edits metadata (`title`, `description`, and/or `privacy`) of an editable
+  /// YouTube Music playlist.
+  Future<bool> editPlaylist(
+    String playlistId, {
+    String? title,
+    String? description,
+    PlaylistPrivacy? privacy,
+  }) async {
+    final cleanId = normalizeYtmPlaylistId(playlistId);
+    final trimmedTitle = title?.trim();
+    if (!_canMutate ||
+        cleanId.isEmpty ||
+        isYtmSystemPlaylistId(cleanId) ||
+        (title == null && description == null && privacy == null) ||
+        (title != null && trimmedTitle!.isEmpty)) {
+      return false;
+    }
+    final key = 'edit:$cleanId';
+    if (state.isPending(key)) return false;
+
+    _addPending(key);
+    try {
+      await ref
+          .read(musicRepositoryProvider)
+          .editYtmPlaylist(
+            cleanId,
+            title: trimmedTitle,
+            description: description,
+            privacy: privacy,
+          );
+      if (trimmedTitle != null && ref.read(ytmLibraryFeedProvider.exists)) {
+        ref
+            .read(ytmLibraryFeedProvider.notifier)
+            .applyPlaylistRenamed(cleanId, trimmedTitle);
+      }
+      _refreshLibraryFeed();
+      _invalidatePlaylist(cleanId, includeVideos: false);
+      ref.invalidate(ytmPlaylistTargetsProvider);
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+        playlistId: cleanId,
+      );
+      return true;
+    } catch (e, st) {
+      debugPrint('YtmLibraryNotifier.editPlaylist failed: $e\n$st');
+      return false;
+    } finally {
+      _removePending(key);
+    }
+  }
+
+  /// Moves a track entry (identified by `setVideoId`) inside an editable YTM
+  /// playlist before [beforeSetVideoId], or to the end when null/empty.
+  Future<bool> movePlaylistVideo(
+    String playlistId, {
+    required String setVideoId,
+    String? beforeSetVideoId,
+  }) async {
+    final cleanId = normalizeYtmPlaylistId(playlistId);
+    final trimmedSetId = setVideoId.trim();
+    if (!_canMutate ||
+        cleanId.isEmpty ||
+        isYtmSystemPlaylistId(cleanId) ||
+        trimmedSetId.isEmpty) {
+      return false;
+    }
+    final key = 'move:$cleanId';
+    if (state.isPending(key)) return false;
+
+    _addPending(key);
+    try {
+      await ref
+          .read(musicRepositoryProvider)
+          .moveYtmPlaylistVideo(
+            cleanId,
+            setVideoId: trimmedSetId,
+            beforeSetVideoId: beforeSetVideoId?.trim(),
+          );
+      _invalidatePlaylist(cleanId);
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        browseIds: const [feMusicLikedPlaylists],
+        playlistId: cleanId,
+      );
+      return true;
+    } catch (e, st) {
+      debugPrint('YtmLibraryNotifier.movePlaylistVideo failed: $e\n$st');
+      return false;
+    } finally {
+      _removePending(key);
+    }
+  }
+
+  /// Removes an item from the user's YouTube Music history.
+  Future<bool> removeHistoryItem(String feedbackToken) async {
+    final trimmed = feedbackToken.trim();
+    if (!_canMutate || trimmed.isEmpty) return false;
+    final key = 'removeHistory:$trimmed';
+    if (state.isPending(key)) return false;
+
+    _addPending(key);
+    try {
+      await ref.read(musicRepositoryProvider).removeYtmHistoryItem(trimmed);
+      if (ref.read(ytmLibraryFeedProvider.exists)) {
+        ref
+            .read(ytmLibraryFeedProvider.notifier)
+            .applyHistoryItemRemoved(trimmed);
+      }
+      return true;
+    } catch (e, st) {
+      debugPrint('YtmLibraryNotifier.removeHistoryItem failed: $e\n$st');
+      return false;
+    } finally {
+      _removePending(key);
+    }
+  }
+
   /// Renames an editable YouTube Music playlist.
   Future<bool> renamePlaylist(String playlistId, String title) async {
     final cleanId = normalizeYtmPlaylistId(playlistId);

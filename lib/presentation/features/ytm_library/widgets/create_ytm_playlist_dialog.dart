@@ -9,15 +9,21 @@ import '../../../providers/action_feedback_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/ytm_library_notifier.dart';
 
-/// Adaptive dialog/sheet to create or rename a YouTube Music playlist.
+import '../../playlist/providers/playlist_provider.dart';
+
+/// Adaptive dialog/sheet to create or edit a YouTube Music playlist.
 class CreateYtmPlaylistDialog extends ConsumerStatefulWidget {
-  final String? renamePlaylistId;
+  final String? editPlaylistId;
   final String? initialTitle;
+  final String? initialDescription;
+  final PlaylistPrivacy? initialPrivacy;
   final List<String> initialVideoIds;
 
   const CreateYtmPlaylistDialog._({
-    this.renamePlaylistId,
+    this.editPlaylistId,
     this.initialTitle,
+    this.initialDescription,
+    this.initialPrivacy,
     this.initialVideoIds = const [],
   });
 
@@ -30,17 +36,34 @@ class CreateYtmPlaylistDialog extends ConsumerStatefulWidget {
     return _present<String>(context, isWide: isWide, child: child);
   }
 
+  static Future<bool?> showEdit(
+    BuildContext context, {
+    required String playlistId,
+    required String initialTitle,
+    String? initialDescription,
+    PlaylistPrivacy? initialPrivacy,
+  }) {
+    final isWide = MediaQuery.sizeOf(context).width >= kExpandedBreakpoint;
+    final child = CreateYtmPlaylistDialog._(
+      editPlaylistId: playlistId,
+      initialTitle: initialTitle,
+      initialDescription: initialDescription,
+      initialPrivacy: initialPrivacy,
+    );
+    return _present<bool>(context, isWide: isWide, child: child);
+  }
+
   static Future<String?> showRename(
     BuildContext context, {
     required String playlistId,
     required String initialTitle,
-  }) {
-    final isWide = MediaQuery.sizeOf(context).width >= kExpandedBreakpoint;
-    final child = CreateYtmPlaylistDialog._(
-      renamePlaylistId: playlistId,
+  }) async {
+    final ok = await showEdit(
+      context,
+      playlistId: playlistId,
       initialTitle: initialTitle,
     );
-    return _present<String>(context, isWide: isWide, child: child);
+    return ok == true ? initialTitle : null;
   }
 
   static Future<T?> _present<T>(
@@ -81,16 +104,30 @@ class CreateYtmPlaylistDialog extends ConsumerStatefulWidget {
 class _CreateYtmPlaylistDialogState
     extends ConsumerState<CreateYtmPlaylistDialog> {
   late final TextEditingController _nameController;
-  final TextEditingController _descController = TextEditingController();
-  PlaylistPrivacy _privacy = PlaylistPrivacy.private;
+  late final TextEditingController _descController;
+  PlaylistPrivacy? _privacy;
+  bool _userEditedDesc = false;
+  bool _userEditedPrivacy = false;
+  bool _hydratedDesc = false;
+  bool _hydratedPrivacy = false;
+  String? _resolvedInitialDesc;
+  PlaylistPrivacy? _resolvedInitialPrivacy;
   bool _submitting = false;
 
-  bool get _isRename => widget.renamePlaylistId != null;
+  bool get _isEdit => widget.editPlaylistId != null;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.initialTitle ?? '');
+    _resolvedInitialDesc = widget.initialDescription;
+    _descController = TextEditingController(
+      text: widget.initialDescription ?? '',
+    );
+    _resolvedInitialPrivacy = widget.initialPrivacy;
+    _privacy = _isEdit ? widget.initialPrivacy : PlaylistPrivacy.private;
+    if (widget.initialDescription != null) _hydratedDesc = true;
+    if (widget.initialPrivacy != null) _hydratedPrivacy = true;
   }
 
   @override
@@ -108,23 +145,49 @@ class _CreateYtmPlaylistDialogState
     final l10n = AppLocalizations.of(context)!;
     final notifier = ref.read(ytmLibraryActionsProvider.notifier);
 
-    if (_isRename) {
-      final ok = await notifier.renamePlaylist(widget.renamePlaylistId!, name);
+    if (_isEdit) {
+      final desc = _descController.text.trim();
+      final initialName = (widget.initialTitle ?? '').trim();
+      final initialDesc = (_resolvedInitialDesc ?? '').trim();
+      final titleChanged = name != initialName ? name : null;
+      final descChanged =
+          (_userEditedDesc || desc != initialDesc) && desc != initialDesc
+          ? desc
+          : null;
+      final privacyChanged =
+          _privacy != null && _privacy != _resolvedInitialPrivacy
+          ? _privacy
+          : null;
+
+      if (titleChanged == null &&
+          descChanged == null &&
+          privacyChanged == null) {
+        if (!mounted) return;
+        Navigator.of(context).pop(true);
+        return;
+      }
+
+      final ok = await notifier.editPlaylist(
+        widget.editPlaylistId!,
+        title: titleChanged,
+        description: descChanged,
+        privacy: privacyChanged,
+      );
       if (!mounted) return;
       ref
           .read(actionFeedbackProvider.notifier)
           .report(
-            ok ? l10n.ytmPlaylistRenamed : l10n.ytmActionFailed,
+            ok ? l10n.ytmPlaylistUpdated : l10n.ytmActionFailed,
             kind: ok ? FeedbackKind.confirm : FeedbackKind.error,
           );
-      Navigator.of(context).pop(ok ? name : null);
+      Navigator.of(context).pop(ok);
       return;
     }
 
     final desc = _descController.text.trim();
     final createdId = await notifier.createPlaylist(
       name,
-      privacy: _privacy,
+      privacy: _privacy ?? PlaylistPrivacy.private,
       videoIds: widget.initialVideoIds,
       description: desc.isEmpty ? null : desc,
     );
@@ -147,6 +210,28 @@ class _CreateYtmPlaylistDialogState
     final isWide = MediaQuery.sizeOf(context).width >= kExpandedBreakpoint;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
+    if (_isEdit && (!_hydratedDesc || !_hydratedPrivacy) && !isOffline) {
+      final cached = ref
+          .watch(playlistProvider(widget.editPlaylistId!))
+          .asData
+          ?.value;
+      if (cached != null) {
+        if (!_hydratedDesc && !_userEditedDesc) {
+          _hydratedDesc = true;
+          _resolvedInitialDesc = cached.description;
+          final fetchedDesc = cached.description ?? '';
+          if (_descController.text != fetchedDesc) {
+            _descController.text = fetchedDesc;
+          }
+        }
+        if (!_hydratedPrivacy && !_userEditedPrivacy) {
+          _hydratedPrivacy = true;
+          _resolvedInitialPrivacy = cached.privacy;
+          _privacy = cached.privacy;
+        }
+      }
+    }
+
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 20, 24, 24 + (isWide ? 0 : bottomInset)),
       child: Column(
@@ -157,9 +242,7 @@ class _CreateYtmPlaylistDialogState
             children: [
               Expanded(
                 child: Text(
-                  _isRename
-                      ? l10n.ytmRenamePlaylist
-                      : l10n.ytmCreatePlaylistTitle,
+                  _isEdit ? l10n.ytmEditPlaylist : l10n.ytmCreatePlaylistTitle,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -176,53 +259,47 @@ class _CreateYtmPlaylistDialogState
           TextField(
             controller: _nameController,
             autofocus: true,
-            textInputAction: _isRename
-                ? TextInputAction.done
-                : TextInputAction.next,
+            textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: l10n.ytmPlaylistNameLabel,
               border: const OutlineInputBorder(),
             ),
-            onSubmitted: (_) {
-              if (_isRename) _submit();
-            },
             onChanged: (_) => setState(() {}),
           ),
-          if (!_isRename) ...[
-            const SizedBox(height: 12),
-            TextField(
-              controller: _descController,
-              maxLines: 2,
-              decoration: InputDecoration(
-                labelText: l10n.ytmPlaylistDescriptionLabel,
-                border: const OutlineInputBorder(),
-              ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _descController,
+            maxLines: 2,
+            decoration: InputDecoration(
+              labelText: l10n.ytmPlaylistDescriptionLabel,
+              border: const OutlineInputBorder(),
             ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.ytmPlaylistPrivacyLabel,
-              style: theme.textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final privacy in PlaylistPrivacy.values)
-                  ChoiceChip(
-                    label: Text(switch (privacy) {
-                      PlaylistPrivacy.private => l10n.ytmPrivacyPrivate,
-                      PlaylistPrivacy.unlisted => l10n.ytmPrivacyUnlisted,
-                      PlaylistPrivacy.public => l10n.ytmPrivacyPublic,
-                    }),
-                    selected: _privacy == privacy,
-                    onSelected: _submitting
-                        ? null
-                        : (_) => setState(() => _privacy = privacy),
-                  ),
-              ],
-            ),
-          ],
+            onChanged: (_) => _userEditedDesc = true,
+          ),
+          const SizedBox(height: 16),
+          Text(l10n.ytmPlaylistPrivacyLabel, style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final privacy in PlaylistPrivacy.values)
+                ChoiceChip(
+                  label: Text(switch (privacy) {
+                    PlaylistPrivacy.private => l10n.ytmPrivacyPrivate,
+                    PlaylistPrivacy.unlisted => l10n.ytmPrivacyUnlisted,
+                    PlaylistPrivacy.public => l10n.ytmPrivacyPublic,
+                  }),
+                  selected: _privacy == privacy,
+                  onSelected: _submitting
+                      ? null
+                      : (_) => setState(() {
+                          _userEditedPrivacy = true;
+                          _privacy = privacy;
+                        }),
+                ),
+            ],
+          ),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
@@ -245,7 +322,7 @@ class _CreateYtmPlaylistDialogState
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isRename ? l10n.save : l10n.createPlaylist),
+                    : Text(_isEdit ? l10n.save : l10n.createPlaylist),
               ),
             ],
           ),
