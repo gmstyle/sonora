@@ -93,7 +93,7 @@ SearchResults _sampleTopResults() {
 }
 
 void main() {
-  group('searchResultsProvider Tier 2', () {
+  group('searchResultsProvider top result and playlist filters', () {
     test('All filter uses top result search', () async {
       final repo = _FakeMusicRepository()..topResults = _sampleTopResults();
       final container = ProviderContainer(

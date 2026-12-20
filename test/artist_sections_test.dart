@@ -1,10 +1,30 @@
 import 'package:dart_ytmusic_api/dart_ytmusic_api.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sonora/core/theme/app_theme.dart';
 import 'package:sonora/domain/repositories/music_repository.dart';
+import 'package:sonora/l10n/app_localizations.dart';
+import 'package:sonora/presentation/features/artist/artist_screen.dart';
 import 'package:sonora/presentation/features/artist/artist_sections.dart';
 import 'package:sonora/presentation/features/artist/providers/artist_provider.dart';
+import 'package:sonora/presentation/providers/android_tv_provider.dart';
+import 'package:sonora/presentation/providers/connectivity_provider.dart';
+import 'package:sonora/presentation/providers/download_provider.dart';
+import 'package:sonora/presentation/providers/library_notifier.dart';
 import 'package:sonora/presentation/providers/music_repository_provider.dart';
+import 'package:sonora/presentation/providers/player_provider.dart';
+import 'package:sonora/presentation/providers/youtube_account_provider.dart';
+
+class _GuestAccount extends YoutubeAccountNotifier {
+  @override
+  YoutubeAccountState build() => const YoutubeAccountState(signedIn: false);
+}
+
+class _IdlePlayer extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
+}
 
 VideoDetailed _video(String id, String name) {
   return VideoDetailed(
@@ -196,5 +216,54 @@ void main() {
       expect(repo.legacyVideoCalls, 1);
       expect(videos.map((v) => v.videoId), ['legacy']);
     });
+  });
+
+  testWidgets('ArtistScreen renders dedicated live and playlist sections', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final artist = _artist(
+      topVideos: [_video('v1', 'Official Video'), _video('l1', 'Live Take')],
+      livePerformances: [_video('l1', 'Live Take')],
+      featuredOn: [
+        _playlist('p1', 'Featured Pick'),
+        _playlist('p2', 'By Artist Pick'),
+      ],
+      playlistsByArtist: [_playlist('p2', 'By Artist Pick')],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          isAndroidTvProvider.overrideWithValue(false),
+          isOfflineProvider.overrideWithValue(false),
+          youtubeAccountProvider.overrideWith(_GuestAccount.new),
+          playerStateProvider.overrideWith(_IdlePlayer.new),
+          downloadedIdsProvider.overrideWithValue(const <String>{}),
+          followedArtistProvider.overrideWith((ref, _) => Stream.value(null)),
+          artistProvider.overrideWith((ref, id) async => artist),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ArtistScreen(artistId: 'UC1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Live performances'), findsOneWidget);
+    expect(find.text('Playlists by Artist'), findsOneWidget);
+    expect(find.text('Featured On'), findsOneWidget);
+    expect(find.text('Official Video'), findsOneWidget);
+    expect(find.text('Live Take'), findsOneWidget);
+    expect(find.text('By Artist Pick'), findsOneWidget);
+    expect(find.text('Featured Pick'), findsOneWidget);
   });
 }
