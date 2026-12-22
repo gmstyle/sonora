@@ -118,11 +118,15 @@ Grab the latest build from [GitHub Releases](https://github.com/gmstyle/sonora/r
 
 #### Obtainium (Android)
 
-You can track releases directly in [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/gmstyle/sonora`. Recommended APK filter regex:
+<a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.gmstyle.sonora%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fgmstyle%252Fsonora%2522%252C%2522author%2522%253A%2522gmstyle%2522%252C%2522name%2522%253A%2522Sonora%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522app-%2528arm64-v8a%257Carmeabi-v7a%2529-release%255C%255C%255C%255C.apk%255C%2522%252C%255C%2522autoApkFilterByArch%255C%2522%253Atrue%257D%2522%257D"><img alt="Get it on Obtainium" src="https://img.shields.io/badge/Get_it_on-Obtainium-8A2BE2?style=flat-square&logo=android&logoColor=white"></a>
+
+Or add `https://github.com/gmstyle/sonora` manually in [Obtainium](https://github.com/ImranR98/Obtainium) with one of these APK filter regexes:
 
 - `app-arm64-v8a-release\.apk` — most modern Android phones, tablets, and TVs
 - `app-armeabi-v7a-release\.apk` — older 32-bit devices
 - `app-release\.apk` — universal build
+
+> If you manage updates with Obtainium, you can turn off Sonora's built-in automatic update check in **Settings**.
 
 ## 🚀 Getting Started
 
