@@ -13,6 +13,10 @@
   <a href="https://github.com/gmstyle/sonora/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/gmstyle/sonora/total?style=flat-square&label=downloads"></a>
 </p>
 
+<p align="center">
+  <a href="#download">⬇️ Download</a>
+</p>
+
 Sonora uses **YouTube Music** as its data source and runs on **Android** (phone and tablet), **Android TV** (sideload) and **Linux desktop**, with one adaptive UI per form factor.
 
 ## 📸 Screenshots
@@ -104,9 +108,12 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 
 Windows, macOS and iOS are not planned.
 
+<a id="download"></a>
 ## ⬇️ Download
 
-Grab the latest build from [GitHub Releases](https://github.com/gmstyle/sonora/releases/latest).
+Grab the latest build from [GitHub Releases](https://github.com/gmstyle/sonora/releases/latest) or add Sonora via Obtainium on Android:
+
+<a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.gmstyle.sonora%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fgmstyle%252Fsonora%2522%252C%2522author%2522%253A%2522gmstyle%2522%252C%2522name%2522%253A%2522Sonora%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522app-%2528arm64-v8a%257Carmeabi-v7a%2529-release%255C%255C%255C%255C.apk%255C%2522%252C%255C%2522autoApkFilterByArch%255C%2522%253Atrue%257D%2522%257D"><img alt="Get it on Obtainium" src="https://img.shields.io/badge/Get_it_on-Obtainium-8A2BE2?style=flat-square&logo=android&logoColor=white"></a>
 
 | Platform | File | Notes |
 |----------|------|-------|
@@ -118,9 +125,7 @@ Grab the latest build from [GitHub Releases](https://github.com/gmstyle/sonora/r
 
 #### Obtainium (Android)
 
-<a href="https://apps.obtainium.imranr.dev/redirect.html?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.gmstyle.sonora%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fgmstyle%252Fsonora%2522%252C%2522author%2522%253A%2522gmstyle%2522%252C%2522name%2522%253A%2522Sonora%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522app-%2528arm64-v8a%257Carmeabi-v7a%2529-release%255C%255C%255C%255C.apk%255C%2522%252C%255C%2522autoApkFilterByArch%255C%2522%253Atrue%257D%2522%257D"><img alt="Get it on Obtainium" src="https://img.shields.io/badge/Get_it_on-Obtainium-8A2BE2?style=flat-square&logo=android&logoColor=white"></a>
-
-Or add `https://github.com/gmstyle/sonora` manually in [Obtainium](https://github.com/ImranR98/Obtainium) with one of these APK filter regexes:
+To add `https://github.com/gmstyle/sonora` manually in [Obtainium](https://github.com/ImranR98/Obtainium), use one of these APK filter regexes:
 
 - `app-arm64-v8a-release\.apk` — most modern Android phones, tablets, and TVs
 - `app-armeabi-v7a-release\.apk` — older 32-bit devices
