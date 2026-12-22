@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  🎵 A cross-platform music streaming app for YouTube Music, built with Flutter.
+  🎵 An unofficial cross-platform music streaming app for YouTube Music, built with Flutter.
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 
 - Songs, albums, artists, playlists, music videos, podcasts and episodes from YouTube Music
 - Music videos play as audio; background playback with a media notification
-- Resilient audio streaming across direct and SABR/UMP streams (with PO token support), disk caching, and seeking
+- Resilient audio streaming, disk caching, and seeking
 - Crossfade, 5-band equalizer (Android; Linux uses the system EQ), sleep timer
 - Synced lyrics with optional translation
 - Unplayable lead tracks are skipped automatically when an album or playlist starts
@@ -64,7 +64,7 @@ Sonora uses **YouTube Music** as its data source and runs on **Android** (phone 
 
 ### 🔐 YouTube account & YT Music library
 
-- **Optional sign-in**: use Sonora anonymously out of the box, or sign in with your YouTube Music account for personalized Home shelves, Quick Picks, and age-gated tracks (sessions are stored encrypted on-device)
+- **Optional sign-in**: use Sonora anonymously out of the box, or sign in with your YouTube Music account for personalized Home shelves and Quick Picks (sessions are stored encrypted on-device)
 - **YouTube Music library & remote sync**: browse your YouTube Music playlists, liked songs, albums, followed artists, and podcasts inside the unified **Library** hub on phone, tablet, and desktop (or in the dedicated **YT Music** sidebar tab on Android TV), create/rename/delete playlists, and sync likes, subscriptions, library saves, and playlist track edits directly from detail screens, context menus, and the player
 - **Unified Profile & Settings**: access account details, sign-in, device linking, and Settings from the single profile avatar across phone, tablet, and desktop
 - **Android**: sign in directly inside the app via WebView
@@ -115,6 +115,14 @@ Grab the latest build from [GitHub Releases](https://github.com/gmstyle/sonora/r
 | 📺 Android TV | Same APKs | Sideload, Leanback launcher |
 | 🐧 Linux | `sonora-linux-x64.tar.gz` | Portable, with install scripts |
 | 🐧 Linux | `.deb` / `.rpm` | Debian/Ubuntu, Fedora/RHEL |
+
+#### Obtainium (Android)
+
+You can track releases directly in [Obtainium](https://github.com/ImranR98/Obtainium) using `https://github.com/gmstyle/sonora`. Recommended APK filter regex:
+
+- `app-arm64-v8a-release\.apk` — most modern Android phones, tablets, and TVs
+- `app-armeabi-v7a-release\.apk` — older 32-bit devices
+- `app-release\.apk` — universal build
 
 ## 🚀 Getting Started
 
@@ -210,4 +218,4 @@ The complete source code is available at <https://github.com/gmstyle/sonora>.
 
 ### Disclaimer
 
-Sonora is an independent project and is not endorsed by YouTube or Google. It does not collect personal data and does not host, distribute, or sell copyrighted material. All content belongs to the respective owners. Sonora is for educational purposes only. The developer does not encourage illegal activity and is not responsible for misuse of the software.
+Sonora is an independent, unofficial third-party client and is not affiliated with, endorsed by, or sponsored by YouTube or Google LLC. YouTube and YouTube Music are trademarks of Google LLC, and all other trademarks belong to their respective owners. The developer does not collect personal data, and Sonora does not host, distribute, or sell copyrighted material; all content belongs to its respective owners. This project is for educational purposes only. The developer does not encourage illegal activity and is not responsible for misuse of the software.

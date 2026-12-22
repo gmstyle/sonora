@@ -208,7 +208,7 @@ jobs:
           cat > "$OUTDIR/com.gmstyle.sonora.desktop" << 'DESKTOP'
           [Desktop Entry]
           Name=Sonora
-          Comment=A music streaming app powered by YouTube Music
+          Comment=An unofficial cross-platform music streaming client
           Exec=sonora %u
           Icon=/opt/sonora/sonora.png
           Terminal=false

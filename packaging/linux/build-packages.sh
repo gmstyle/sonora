@@ -4,7 +4,7 @@ set -euo pipefail
 # ─── Config ──────────────────────────────────────────────────────────────────
 APP_NAME="sonora"
 APP_ID="com.gmstyle.sonora"
-DESCRIPTION="A music streaming app powered by YouTube Music"
+DESCRIPTION="An unofficial cross-platform music streaming client"
 LICENSE="GPL-3.0"
 VENDOR="Gabriele Martina"
 MAINTAINER="Gabriele Martina <gabriele.martina@example.com>"
