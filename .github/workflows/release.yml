@@ -74,9 +74,10 @@ jobs:
       - name: Check Version Not Already Released
         id: version_check
         run: |
-          TAG="v${{ steps.get_version.outputs.APP_VERSION }}+${{ steps.get_version.outputs.BUILD_NUMBER }}"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists. Skipping release."
+          TAG="v${{ steps.get_version.outputs.APP_VERSION }}"
+          LEGACY_TAG="v${{ steps.get_version.outputs.APP_VERSION }}+${{ steps.get_version.outputs.BUILD_NUMBER }}"
+          if git rev-parse "$TAG" >/dev/null 2>&1 || git rev-parse "$LEGACY_TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG (or $LEGACY_TAG) already exists. Skipping release."
             echo "SKIP_RELEASE=true" >> "$GITHUB_OUTPUT"
           else
             echo "SKIP_RELEASE=false" >> "$GITHUB_OUTPUT"
@@ -342,7 +343,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ needs.prepare.outputs.APP_VERSION }}+${{ needs.prepare.outputs.BUILD_NUMBER }}
+          tag_name: v${{ needs.prepare.outputs.APP_VERSION }}
           name: Release v${{ needs.prepare.outputs.APP_VERSION }} (${{ needs.prepare.outputs.BUILD_NUMBER }})
           body_path: release-notes.md
           files: |
