@@ -17,17 +17,24 @@ class AndroidTv {
   /// `FlutterSharedPreferences` (without the `flutter.` prefix).
   static const String nativeCachePrefKey = 'sonora_native_is_android_tv';
 
+  /// Compile-time override (`--dart-define=FORCE_TV=true`) for previewing the
+  /// Android TV shell on desktop or non-TV devices in non-release builds.
+  static const bool _forceTvDefine = bool.fromEnvironment('FORCE_TV');
+
   /// Whether the current device should use the TV shell.
   ///
-  /// Returns `false` off Android. When the `MainActivity` method channel is
-  /// not yet registered (e.g. headless `AudioService` warmup at boot or an
-  /// early cold-start race), falls back to [prefs]'s [nativeCachePrefKey] or
-  /// retries the channel briefly.
+  /// Non-release builds can force TV mode via `--dart-define=FORCE_TV=true`.
+  /// Otherwise returns `false` off Android. When the `MainActivity` method
+  /// channel is not yet registered (e.g. headless `AudioService` warmup at boot
+  /// or an early cold-start race), falls back to [prefs]'s [nativeCachePrefKey]
+  /// or retries the channel briefly.
   static Future<bool> isAndroidTv({
     SharedPreferences? prefs,
     @visibleForTesting bool? isAndroidOverride,
+    @visibleForTesting bool? forceTvOverride,
     @visibleForTesting Duration retryDelay = const Duration(milliseconds: 100),
   }) async {
+    if (!kReleaseMode && (forceTvOverride ?? _forceTvDefine)) return true;
     if (!(isAndroidOverride ?? Platform.isAndroid)) return false;
     final direct = await _invokeIsAndroidTv();
     if (direct != null) return direct;

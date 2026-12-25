@@ -133,4 +133,26 @@ void main() {
       expect(called, isFalse);
     },
   );
+
+  test(
+    'returns true immediately off Android when forceTvOverride is true',
+    () async {
+      var called = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            called = true;
+            return false;
+          });
+
+      expect(
+        await AndroidTv.isAndroidTv(
+          isAndroidOverride: false,
+          forceTvOverride: true,
+          retryDelay: Duration.zero,
+        ),
+        isTrue,
+      );
+      expect(called, isFalse);
+    },
+  );
 }
