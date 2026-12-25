@@ -3569,6 +3569,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsWeeklyDistribution => 'Weekly distribution';
 
   @override
+  String get statsPeriod7Days => 'Last 7 days';
+
+  @override
+  String get statsPeriod30Days => 'Last 30 days';
+
+  @override
+  String get statsPeriodThisYear => 'This year';
+
+  @override
+  String get statsPeriodAllTime => 'All time';
+
+  @override
+  String get statsNoDataForPeriod => 'No listening activity in this period';
+
+  @override
+  String get statsNoDataForPeriodHint => 'Try selecting a wider period above.';
+
+  @override
+  String get statsTotalPlays => 'Plays';
+
+  @override
+  String get statsUniqueTracks => 'Tracks';
+
+  @override
+  String get statsUniqueArtists => 'Artists';
+
+  @override
+  String get statsActiveDays => 'Active days';
+
+  @override
+  String get statsActivityDaily => 'Daily activity';
+
+  @override
+  String get statsActivityMonthly => 'Monthly activity';
+
+  @override
+  String statsHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String statsInsightYearBadge(int year) {
+    return 'Wrapped $year';
+  }
+
+  @override
   String get viewSongCredits => 'View song credits';
 
   @override

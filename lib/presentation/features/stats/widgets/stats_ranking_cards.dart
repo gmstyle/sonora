@@ -127,9 +127,10 @@ class StatsTopArtistsCard extends StatelessWidget {
 }
 
 class StatsTopSongsCard extends StatelessWidget {
-  const StatsTopSongsCard({super.key, required this.songs});
+  const StatsTopSongsCard({super.key, required this.songs, this.onSongTap});
 
   final List<HistoryData> songs;
+  final ValueChanged<HistoryData>? onSongTap;
 
   @override
   Widget build(BuildContext context) {
@@ -141,40 +142,51 @@ class StatsTopSongsCard extends StatelessWidget {
       title: l10n.topSongs,
       children: [
         for (final song in songs)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                _roundedThumb(
-                  theme,
-                  imageUrl: song.thumbnailUrl,
-                  fallbackIcon: LucideIcons.music,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        song.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        song.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+          InkWell(
+            onTap: onSongTap != null ? () => onSongTap!(song) : null,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  _roundedThumb(
+                    theme,
+                    imageUrl: song.thumbnailUrl,
+                    fallbackIcon: LucideIcons.music,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          song.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${song.playCount} ${l10n.plays}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
@@ -293,6 +305,13 @@ class StatsTopEpisodesCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${episode.playCount} ${l10n.plays}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

@@ -1370,5 +1370,41 @@ void main() {
       expect(byId['v_dup']!.playCount, 7);
       expect(byId['v_dup']!.playedAt.year, 2026);
     });
+
+    test('watchAllPlayEvents, getPlayEventsInRange, watchPlayEventYears, and uncapped getPlayEvents', () async {
+      await historyDao.insertPlayEventRaw(
+        'y2024',
+        'Old 2024',
+        'Artist',
+        playedAt: DateTime(2024, 3, 10, 12),
+      );
+      await historyDao.insertPlayEventRaw(
+        'y2026_a',
+        'A',
+        'Artist',
+        playedAt: DateTime(2026, 2, 1, 9),
+      );
+      await historyDao.insertPlayEventRaw(
+        'y2026_b',
+        'B',
+        'Artist',
+        playedAt: DateTime(2026, 11, 15, 20),
+      );
+
+      final all = await historyDao.watchAllPlayEvents().first;
+      expect(all.map((e) => e.videoId), ['y2026_b', 'y2026_a', 'y2024']);
+
+      final inRange = await historyDao.getPlayEventsInRange(
+        DateTime(2026, 1, 1),
+        DateTime(2027, 1, 1),
+      );
+      expect(inRange.map((e) => e.videoId), ['y2026_b', 'y2026_a']);
+
+      final years = await historyDao.watchPlayEventYears().first;
+      expect(years, [2026, 2024]);
+
+      final uncapped = await historyDao.getPlayEvents();
+      expect(uncapped, hasLength(3));
+    });
   });
 }

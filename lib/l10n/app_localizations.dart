@@ -6240,6 +6240,90 @@ abstract class AppLocalizations {
   /// **'Weekly distribution'**
   String get statsWeeklyDistribution;
 
+  /// No description provided for @statsPeriod7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get statsPeriod7Days;
+
+  /// No description provided for @statsPeriod30Days.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get statsPeriod30Days;
+
+  /// No description provided for @statsPeriodThisYear.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get statsPeriodThisYear;
+
+  /// No description provided for @statsPeriodAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statsPeriodAllTime;
+
+  /// No description provided for @statsNoDataForPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No listening activity in this period'**
+  String get statsNoDataForPeriod;
+
+  /// No description provided for @statsNoDataForPeriodHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try selecting a wider period above.'**
+  String get statsNoDataForPeriodHint;
+
+  /// No description provided for @statsTotalPlays.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays'**
+  String get statsTotalPlays;
+
+  /// No description provided for @statsUniqueTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get statsUniqueTracks;
+
+  /// No description provided for @statsUniqueArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get statsUniqueArtists;
+
+  /// No description provided for @statsActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get statsActiveDays;
+
+  /// No description provided for @statsActivityDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily activity'**
+  String get statsActivityDaily;
+
+  /// No description provided for @statsActivityMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly activity'**
+  String get statsActivityMonthly;
+
+  /// No description provided for @statsHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String statsHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @statsInsightYearBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrapped {year}'**
+  String statsInsightYearBadge(int year);
+
   /// No description provided for @viewSongCredits.
   ///
   /// In en, this message translates to:

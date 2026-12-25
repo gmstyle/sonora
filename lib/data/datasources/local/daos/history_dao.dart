@@ -267,14 +267,53 @@ LIMIT ?
         .watch();
   }
 
-  Future<List<PlayEvent>> getPlayEvents({int limit = 10000}) {
+  Stream<List<PlayEvent>> watchAllPlayEvents() {
+    return (select(db.playEvents)..orderBy([
+          (t) => OrderingTerm.desc(t.playedAt),
+          (t) => OrderingTerm.desc(t.id),
+        ]))
+        .watch();
+  }
+
+  Future<List<PlayEvent>> getPlayEventsInRange(DateTime start, DateTime end) {
     return (select(db.playEvents)
+          ..where(
+            (t) =>
+                t.playedAt.isBiggerOrEqualValue(start) &
+                t.playedAt.isSmallerThanValue(end),
+          )
           ..orderBy([
             (t) => OrderingTerm.desc(t.playedAt),
             (t) => OrderingTerm.desc(t.id),
-          ])
-          ..limit(limit))
+          ]))
         .get();
+  }
+
+  /// Watches distinct calendar years present in `play_events`, newest first.
+  Stream<List<int>> watchPlayEventYears() {
+    final query = selectOnly(db.playEvents)
+      ..addColumns([db.playEvents.playedAt]);
+    return query.watch().map((rows) {
+      final years = <int>{};
+      for (final row in rows) {
+        final dt = row.read(db.playEvents.playedAt);
+        if (dt != null) years.add(dt.year);
+      }
+      final sorted = years.toList()..sort((a, b) => b.compareTo(a));
+      return sorted;
+    });
+  }
+
+  Future<List<PlayEvent>> getPlayEvents({int? limit}) {
+    final query = select(db.playEvents)
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.playedAt),
+        (t) => OrderingTerm.desc(t.id),
+      ]);
+    if (limit != null) {
+      query.limit(limit);
+    }
+    return query.get();
   }
 
   Future<void> insertPlayEventRaw(

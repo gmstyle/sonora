@@ -3594,6 +3594,53 @@ class AppLocalizationsIt extends AppLocalizations {
   String get statsWeeklyDistribution => 'Distribuzione settimanale';
 
   @override
+  String get statsPeriod7Days => 'Ultimi 7 giorni';
+
+  @override
+  String get statsPeriod30Days => 'Ultimi 30 giorni';
+
+  @override
+  String get statsPeriodThisYear => 'Quest\'anno';
+
+  @override
+  String get statsPeriodAllTime => 'Sempre';
+
+  @override
+  String get statsNoDataForPeriod => 'Nessun ascolto in questo periodo';
+
+  @override
+  String get statsNoDataForPeriodHint =>
+      'Prova a selezionare un periodo più ampio qui sopra.';
+
+  @override
+  String get statsTotalPlays => 'Ascolti';
+
+  @override
+  String get statsUniqueTracks => 'Brani';
+
+  @override
+  String get statsUniqueArtists => 'Artisti';
+
+  @override
+  String get statsActiveDays => 'Giorni attivi';
+
+  @override
+  String get statsActivityDaily => 'Attività giornaliera';
+
+  @override
+  String get statsActivityMonthly => 'Attività mensile';
+
+  @override
+  String statsHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String statsInsightYearBadge(int year) {
+    return 'Wrapped $year';
+  }
+
+  @override
   String get viewSongCredits => 'Mostra crediti brano';
 
   @override

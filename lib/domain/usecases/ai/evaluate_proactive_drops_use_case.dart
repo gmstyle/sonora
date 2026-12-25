@@ -190,22 +190,27 @@ class EvaluateProactiveDropsUseCase {
         ((now.weekday == DateTime.friday && now.hour >= 15) ||
             (now.weekday == DateTime.sunday && now.hour >= 16))) {
       final weekCutoff = now.subtract(const Duration(days: 7));
-      final weeklyTracks = history
-          .where((h) => !h.playedAt.isBefore(weekCutoff))
-          .toList(growable: false);
-      final weeklyPlays = weeklyTracks.fold<int>(
+      final weeklyEvents = await _library.getPlayEventsInRange(weekCutoff, now);
+      final weeklyPlays = weeklyEvents.fold<int>(
         0,
-        (sum, item) => sum + item.playCount,
+        (sum, item) => sum + (item.playCount > 0 ? item.playCount : 1),
       );
       final weekKey = _isoWeekKey(now);
       final seed = 'weekly_recap:${weekKey.toLowerCase()}';
       if (weeklyPlays >= 5 && !usedSeeds.contains(seed)) {
         final weeklyArtistCounts = <String, int>{};
-        for (final h in weeklyTracks) {
-          final artist = h.artist.trim();
-          if (artist.isEmpty) continue;
-          weeklyArtistCounts[artist] =
-              (weeklyArtistCounts[artist] ?? 0) + h.playCount;
+        final sampleTracks = <String>[];
+        final seenTrackIds = <String>{};
+        for (final event in weeklyEvents) {
+          final weight = event.playCount > 0 ? event.playCount : 1;
+          final artist = event.artist.trim();
+          if (artist.isNotEmpty) {
+            weeklyArtistCounts[artist] =
+                (weeklyArtistCounts[artist] ?? 0) + weight;
+          }
+          if (sampleTracks.length < 3 && seenTrackIds.add(event.videoId)) {
+            sampleTracks.add('${event.title} - ${event.artist}');
+          }
         }
         final topWeeklyArtists = weeklyArtistCounts.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
@@ -218,9 +223,7 @@ class EvaluateProactiveDropsUseCase {
             'topArtists': [
               for (final entry in topWeeklyArtists.take(3)) entry.key,
             ],
-            'sampleTracks': [
-              for (final h in weeklyTracks.take(3)) '${h.title} - ${h.artist}',
-            ],
+            'sampleTracks': sampleTracks,
           },
         );
       }
@@ -265,15 +268,32 @@ class EvaluateProactiveDropsUseCase {
     }
 
     if (_isEnabled(remoteConfig, 'heavy_rotation')) {
-      for (final entry in rankedArtists) {
+      final rotationEvents = await _library.getPlayEventsInRange(
+        now.subtract(const Duration(days: 14)),
+        now,
+      );
+      final rotationCounts = <String, int>{};
+      for (final event in rotationEvents) {
+        final artist = event.artist.trim();
+        if (artist.isEmpty) continue;
+        final weight = event.playCount > 0 ? event.playCount : 1;
+        rotationCounts[artist] = (rotationCounts[artist] ?? 0) + weight;
+      }
+      final rankedRotation = rotationCounts.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      for (final entry in rankedRotation) {
         if (entry.value < 4) break;
         final seed = 'heavy:${entry.key.toLowerCase()}';
         if (usedSeeds.contains(seed)) continue;
-        final topSongs = history
-            .where((h) => h.artist.trim() == entry.key)
-            .take(3)
-            .map((h) => h.title)
-            .toList(growable: false);
+        final seenTitles = <String>{};
+        final topSongs = <String>[];
+        for (final event in rotationEvents) {
+          if (event.artist.trim() != entry.key) continue;
+          if (seenTitles.add(event.videoId)) {
+            topSongs.add(event.title);
+            if (topSongs.length >= 3) break;
+          }
+        }
         return _DropSignal(
           kind: 'heavy_rotation',
           seedId: seed,

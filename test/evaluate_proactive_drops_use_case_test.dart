@@ -11,6 +11,7 @@ import 'package:sonora/domain/usecases/ai/evaluate_proactive_drops_use_case.dart
 
 class _FakeLibraryRepo extends Fake implements LibraryRepository {
   List<HistoryModel> history = [];
+  List<PlayEventModel>? playEvents;
   List<LikedSongModel> forgotten = [];
   List<LikedSongModel> liked = [];
   List<FollowedArtistModel> followedArtists = [];
@@ -20,6 +21,35 @@ class _FakeLibraryRepo extends Fake implements LibraryRepository {
   @override
   Future<List<HistoryModel>> getRecentHistory({int limit = 50}) async =>
       history;
+
+  @override
+  Future<List<PlayEventModel>> getPlayEventsInRange(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final source =
+        playEvents ??
+        [
+          for (final h in history)
+            PlayEventModel(
+              id: h.id,
+              videoId: h.videoId,
+              title: h.title,
+              artist: h.artist,
+              thumbnailUrl: h.thumbnailUrl,
+              playedAt: h.playedAt,
+              playCount: h.playCount,
+              isVideo: h.isVideo,
+              duration: h.duration,
+              isExplicit: h.isExplicit,
+              contentType: h.contentType,
+              podcastBrowseId: h.podcastBrowseId,
+            ),
+        ];
+    return source
+        .where((e) => !e.playedAt.isBefore(start) && e.playedAt.isBefore(end))
+        .toList();
+  }
 
   @override
   Future<List<LikedSongModel>> getForgottenFavorites({
@@ -736,6 +766,51 @@ void main() {
 
       expect(rejected, isNull);
       expect(garbageStorage.activeDrops, isEmpty);
+    });
+
+    test('weekly_recap and heavy_rotation use play_events window instead of lifetime history playCount', () async {
+      final fridayEvening = DateTime(2026, 11, 20, 18);
+      final lib = _FakeLibraryRepo()
+        ..history = [
+          HistoryModel(
+            id: 1,
+            videoId: 'old_fav',
+            title: 'Old Fav',
+            artist: 'Legacy Artist',
+            playedAt: fridayEvening.subtract(const Duration(hours: 1)),
+            playCount: 50,
+          ),
+        ]
+        ..playEvents = [
+          PlayEventModel(
+            id: 1,
+            videoId: 'old_fav',
+            title: 'Old Fav',
+            artist: 'Legacy Artist',
+            playedAt: fridayEvening.subtract(const Duration(hours: 1)),
+            playCount: 1,
+          ),
+        ];
+      final storage = _FakeAskStorageRepo();
+      final chat = _FakeChatRepo(
+        replyContent:
+            '{"title":"Recap","body":"Body.","starterPrompt":"Prompt"}',
+      );
+
+      final drop =
+          await EvaluateProactiveDropsUseCase(
+            lib,
+            storage,
+            chat,
+            now: () => fridayEvening,
+          ).execute(
+            locale: 'en',
+            remoteConfig: const AskPulseRemoteConfig(
+              enabledTriggers: {'weekly_recap', 'heavy_rotation'},
+            ),
+          );
+      expect(drop, isNull);
+      expect(chat.calls, 0);
     });
   });
 }

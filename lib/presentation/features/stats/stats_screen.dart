@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/layout_breakpoints.dart';
+import '../../../core/utils/stats_period.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../providers/connectivity_provider.dart';
+import '../../providers/player_provider.dart';
 import '../../providers/stats_provider.dart';
 import '../../shared/widgets/empty_state_widget.dart';
 import '../../shared/widgets/mobile_shared_top_bar.dart';
@@ -24,6 +27,10 @@ class StatsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final statsState = ref.watch(statsProvider);
+    final selectedPeriod = ref.watch(statsPeriodProvider);
+    final availableYearsAsync = ref.watch(statsAvailableYearsProvider);
+    final now = ref.watch(wrappedClockProvider)();
+    final isOffline = ref.watch(isOfflineProvider);
     final size = MediaQuery.sizeOf(context);
     final isCompact = isCompactShell(size);
     final isWide = isWideShell(size);
@@ -36,31 +43,36 @@ class StatsScreen extends ConsumerWidget {
         ? kCompactContentPadding
         : kTabletContentPadding;
 
+    final availableYears = availableYearsAsync.asData?.value ?? const <int>[];
+    final pastYears = [
+      for (final y in availableYears)
+        if (y < now.year) y,
+    ];
+
+    final effectivePeriod =
+        selectedPeriod.kind == StatsPeriodKind.year &&
+            !pastYears.contains(selectedPeriod.year)
+        ? const StatsPeriod.allTime()
+        : selectedPeriod;
+
+    final periodBar = _StatsPeriodBar(
+      selected: effectivePeriod,
+      pastYears: pastYears,
+      onSelected: (period) =>
+          ref.read(statsPeriodProvider.notifier).select(period),
+    );
+
     Widget buildBody() {
       if (statsState.isLoading) {
         return const Center(child: CircularProgressIndicator());
       }
 
-      if (statsState.topSongs.isEmpty &&
+      final isEmptyStats =
+          statsState.topSongs.isEmpty &&
           statsState.topEpisodes.isEmpty &&
-          statsState.topPodcasts.isEmpty) {
-        return Column(
-          children: [
-            if (useSharedBar) const MobileTopBarInset(),
-            Expanded(
-              child: EmptyStateWidget(
-                icon: LucideIcons.barChart2,
-                title: l10n.stats,
-                body: l10n.insufficientData,
-              ),
-            ),
-          ],
-        );
-      }
+          statsState.topPodcasts.isEmpty;
 
       final wrappedState = ref.watch(wrappedStatsProvider);
-      final narrativeState = ref.watch(wrappedNarrativeProvider);
-      final narrative = narrativeState.narrative;
       final wrappedBanner =
           !wrappedState.isLoading &&
               wrappedState.isWrappedAvailable &&
@@ -70,26 +82,114 @@ class StatsScreen extends ConsumerWidget {
               onOpen: () => openSonoraWrapped(context, ref),
             )
           : null;
+
+      if (isEmptyStats) {
+        final hasAnyData = availableYears.isNotEmpty || wrappedBanner != null;
+        if (!hasAnyData) {
+          return Column(
+            children: [
+              if (useSharedBar) const MobileTopBarInset(),
+              Expanded(
+                child: EmptyStateWidget(
+                  icon: LucideIcons.barChart2,
+                  title: l10n.stats,
+                  body: l10n.insufficientData,
+                ),
+              ),
+            ],
+          );
+        }
+
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            useSharedBar ? 0 : (isCompact ? 16 : 24),
+            horizontalPadding,
+            24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (useSharedBar) ...[
+                const MobileTopBarInset(),
+                const SizedBox(height: 8),
+              ],
+              if (!isCompact) ...[
+                Text(
+                  l10n.stats,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              periodBar,
+              const SizedBox(height: 16),
+              if (wrappedBanner != null) ...[
+                wrappedBanner,
+                const SizedBox(height: 16),
+              ],
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48),
+                child: EmptyStateWidget(
+                  icon: LucideIcons.calendarX,
+                  title: l10n.statsNoDataForPeriod,
+                  body: l10n.statsNoDataForPeriodHint,
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+
+      final narrativeState = ref.watch(wrappedNarrativeProvider);
+      final narrative = narrativeState.narrative;
       final aiInsightCard =
           wrappedState.isWrappedAvailable &&
               narrative?.fromAi == true &&
               narrativeState.facts?.year == wrappedState.wrappedYear
-          ? StatsAiInsightCard(title: narrative!.title, hook: narrative.hook)
+          ? StatsAiInsightCard(
+              title: narrative!.title,
+              hook: narrative.hook,
+              year: wrappedState.wrappedYear,
+            )
           : null;
       final listeningTimeCard = StatsListeningTimeCard(
         totalDurationMinutes: statsState.totalDurationMinutes,
+        totalPlays: statsState.totalPlays,
+        uniqueTracksCount: statsState.uniqueTracksCount,
+        uniqueArtistsCount: statsState.uniqueArtistsCount,
+        activeDaysCount: statsState.activeDaysCount,
       );
       final topArtistsCard = statsState.topArtists.isNotEmpty
           ? StatsTopArtistsCard(artists: statsState.topArtists)
           : null;
       final topSongsCard = statsState.topSongs.isNotEmpty
-          ? StatsTopSongsCard(songs: statsState.topSongs)
+          ? StatsTopSongsCard(
+              songs: statsState.topSongs,
+              onSongTap: isOffline
+                  ? null
+                  : (song) => ref
+                        .read(playerStateProvider.notifier)
+                        .playVideoId(
+                          song.videoId,
+                          isVideo: song.isVideo,
+                          isExplicit: song.isExplicit,
+                        ),
+            )
           : null;
       final topPodcastsCard = statsState.topPodcasts.isNotEmpty
           ? StatsTopPodcastsCard(podcasts: statsState.topPodcasts)
           : null;
       final topEpisodesCard = statsState.topEpisodes.isNotEmpty
           ? StatsTopEpisodesCard(episodes: statsState.topEpisodes)
+          : null;
+      final trendChart = statsState.activityTrend.isNotEmpty
+          ? StatsActivityTrendChart(
+              buckets: statsState.activityTrend,
+              granularity: statsState.activityGranularity,
+            )
           : null;
       final hourlyChart = StatsHourlyChart(
         hourlyData: statsState.hourlyDistribution,
@@ -117,6 +217,7 @@ class StatsScreen extends ConsumerWidget {
           topPodcastsCard: topPodcastsCard,
           topEpisodesCard: topEpisodesCard,
           podcastTimeLabel: podcastTimeLabel,
+          trendChart: trendChart,
           hourlyChart: hourlyChart,
           weeklyChart: weeklyChart,
         );
@@ -130,6 +231,7 @@ class StatsScreen extends ConsumerWidget {
           topPodcastsCard: topPodcastsCard,
           topEpisodesCard: topEpisodesCard,
           podcastTimeLabel: podcastTimeLabel,
+          trendChart: trendChart,
           hourlyChart: hourlyChart,
           weeklyChart: weeklyChart,
         );
@@ -143,6 +245,7 @@ class StatsScreen extends ConsumerWidget {
           topPodcastsCard: topPodcastsCard,
           topEpisodesCard: topEpisodesCard,
           podcastTimeLabel: podcastTimeLabel,
+          trendChart: trendChart,
           hourlyChart: hourlyChart,
           weeklyChart: weeklyChart,
         );
@@ -170,8 +273,10 @@ class StatsScreen extends ConsumerWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
             ],
+            periodBar,
+            const SizedBox(height: 16),
             ...sections,
           ],
         ),
@@ -204,6 +309,7 @@ class StatsScreen extends ConsumerWidget {
     required Widget? topPodcastsCard,
     required Widget? topEpisodesCard,
     required Widget? podcastTimeLabel,
+    required Widget? trendChart,
     required Widget hourlyChart,
     required Widget weeklyChart,
   }) {
@@ -229,6 +335,7 @@ class StatsScreen extends ConsumerWidget {
         podcastTimeLabel,
         const SizedBox(height: 16),
       ],
+      if (trendChart != null) ...[trendChart, const SizedBox(height: 16)],
       hourlyChart,
       const SizedBox(height: 16),
       weeklyChart,
@@ -244,6 +351,7 @@ class StatsScreen extends ConsumerWidget {
     required Widget? topPodcastsCard,
     required Widget? topEpisodesCard,
     required Widget? podcastTimeLabel,
+    required Widget? trendChart,
     required Widget hourlyChart,
     required Widget weeklyChart,
   }) {
@@ -263,6 +371,7 @@ class StatsScreen extends ConsumerWidget {
         ],
         const SizedBox(height: 16),
       ],
+      if (trendChart != null) ...[trendChart, const SizedBox(height: 16)],
       _pairRow(hourlyChart, weeklyChart, gap: 16),
     ];
   }
@@ -276,6 +385,7 @@ class StatsScreen extends ConsumerWidget {
     required Widget? topPodcastsCard,
     required Widget? topEpisodesCard,
     required Widget? podcastTimeLabel,
+    required Widget? trendChart,
     required Widget hourlyChart,
     required Widget weeklyChart,
   }) {
@@ -325,6 +435,7 @@ class StatsScreen extends ConsumerWidget {
         ],
         const SizedBox(height: 20),
       ],
+      if (trendChart != null) ...[trendChart, const SizedBox(height: 20)],
       _pairRow(hourlyChart, weeklyChart, gap: 20),
     ];
   }
@@ -341,5 +452,47 @@ class StatsScreen extends ConsumerWidget {
       );
     }
     return left ?? right ?? const SizedBox.shrink();
+  }
+}
+
+class _StatsPeriodBar extends StatelessWidget {
+  const _StatsPeriodBar({
+    required this.selected,
+    required this.pastYears,
+    required this.onSelected,
+  });
+
+  final StatsPeriod selected;
+  final List<int> pastYears;
+  final ValueChanged<StatsPeriod> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final items = <(StatsPeriod, String)>[
+      (const StatsPeriod.last7Days(), l10n.statsPeriod7Days),
+      (const StatsPeriod.last30Days(), l10n.statsPeriod30Days),
+      (const StatsPeriod.thisYear(), l10n.statsPeriodThisYear),
+      (const StatsPeriod.allTime(), l10n.statsPeriodAllTime),
+      for (final y in pastYears) (StatsPeriod.year(y), '$y'),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            ChoiceChip(
+              label: Text(items[i].$2),
+              selected: selected == items[i].$1,
+              onSelected: (_) => onSelected(items[i].$1),
+              shape: const StadiumBorder(),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

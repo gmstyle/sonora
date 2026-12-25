@@ -1421,6 +1421,37 @@
   "accountGuestHint": "Accedi per sincronizzare la tua libreria YouTube Music",
   "statsHourlyDistribution": "Distribuzione oraria (24h)",
   "statsWeeklyDistribution": "Distribuzione settimanale",
+  "statsPeriod7Days": "Ultimi 7 giorni",
+  "statsPeriod30Days": "Ultimi 30 giorni",
+  "statsPeriodThisYear": "Quest'anno",
+  "statsPeriodAllTime": "Sempre",
+  "statsNoDataForPeriod": "Nessun ascolto in questo periodo",
+  "statsNoDataForPeriodHint": "Prova a selezionare un periodo più ampio qui sopra.",
+  "statsTotalPlays": "Ascolti",
+  "statsUniqueTracks": "Brani",
+  "statsUniqueArtists": "Artisti",
+  "statsActiveDays": "Giorni attivi",
+  "statsActivityDaily": "Attività giornaliera",
+  "statsActivityMonthly": "Attività mensile",
+  "statsHoursMinutes": "{hours}h {minutes}m",
+  "@statsHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "statsInsightYearBadge": "Wrapped {year}",
+  "@statsInsightYearBadge": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
   "viewSongCredits": "Mostra crediti brano",
   "songCredits": "Crediti brano",
   "songCreditsUnavailable": "Nessun credito disponibile per questo brano",

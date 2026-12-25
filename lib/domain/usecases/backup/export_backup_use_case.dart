@@ -21,7 +21,7 @@ class ExportBackupUseCase {
     final likedEpisodes = await libraryRepository.getAllLikedEpisodes();
     final playlists = await libraryRepository.getAllPlaylists();
     final history = await libraryRepository.getRecentHistory(limit: 500);
-    final playEvents = await libraryRepository.getPlayEvents(limit: 10000);
+    final playEvents = await libraryRepository.getPlayEvents();
     final searchHistory = await libraryRepository.getRecentSearches(limit: 100);
 
     final playlistEntries = <String, List<Map<String, dynamic>>>{};

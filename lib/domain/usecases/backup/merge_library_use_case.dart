@@ -300,9 +300,7 @@ class MergeLibraryUseCase {
     }
 
     // 6. Synchronize Listening History (History) & Play Events
-    final existingPlayEvents = await libraryRepository.getPlayEvents(
-      limit: 10000,
-    );
+    final existingPlayEvents = await libraryRepository.getPlayEvents();
     final playEventKeys = existingPlayEvents
         .map((e) => '${e.videoId}_${e.playedAt.millisecondsSinceEpoch}')
         .toSet();

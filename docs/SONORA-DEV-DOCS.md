@@ -1369,22 +1369,25 @@ Sonora features a local-first **Listening Statistics** dashboard and an interact
 
 ### 20.1 Offline Data Aggregation
 
-- **Database Query**: The dashboard listens to a real-time reactive Stream of the `history` table (`db.history`), which triggers recalculations automatically when new tracks are listened to.
+- **Database Query**: Both `StatsScreen` (`statsProvider`) and Sonora Wrapped (`wrappedStatsProvider`) read from real-time reactive streams of `play_events` (schema v28, indexed on `played_at` and `video_id`). Legacy `history` rows are backfilled into `play_events` on schema v27 → v28 upgrade (and on legacy pre-v28 backup imports/merges) preserving cumulative `playCount` at `playedAt`.
+- **Period Filtering**: `StatsScreen` defaults to **Last 30 days** (`statsPeriodProvider`) and offers pill `ChoiceChip` filters for **Last 7 days**, **Last 30 days**, **This year**, **All time**, and dynamic past calendar years discovered via `statsAvailableYearsProvider` (`watchPlayEventYears()`).
 - **Music vs podcast split**: Rows with `contentType == 'episode'` are aggregated separately from music (`song` / `video` / default).
-- **Listening Time Calculation**:
-  - For each history row, total listening time is `duration * playCount`.
-  - Missing duration fallback: **210s** for music, **1800s (30 min)** for episodes.
+- **Listening Time & KPIs**:
+  - For each event row, listening time is `duration * playCount` (missing duration fallback: **210s** for music, **1800s (30 min)** for episodes).
+  - Durations `>= 60 min` are formatted as `{hours}h {minutes}m`.
+  - `StatsListeningTimeCard` also displays period KPIs: total plays, unique tracks, unique artists (music only), and active days.
 - **Top Items**:
-  - **Top Songs**: Music history sorted by `playCount`, limited to 5.
-  - **Top Artists**: Music history grouped by `artist` name (sum of play counts) + latest thumbnail.
-  - **Top Episodes**: Episode history sorted by `playCount`, limited to 5.
-  - **Top Podcasts**: Episode history grouped by `podcastBrowseId` / podcast name into `PodcastStats`, limited to 5.
+  - **Top Songs**: Music events grouped by `videoId`, sorted by `playCount`, limited to 5, displaying play counts and launching playback on tap when online.
+  - **Top Artists**: Music events grouped by `artist` name (sum of play counts) + latest thumbnail.
+  - **Top Episodes**: Episode events grouped by `videoId`, sorted by `playCount`, limited to 5, displaying play counts.
+  - **Top Podcasts**: Episode events grouped by `podcastBrowseId` / podcast name into `PodcastStats`, limited to 5.
 - **Activity Charts**:
-  - **Hourly Distribution**: Play counts into 24 bins by hour of `playedAt` (0–23).
-  - **Weekly Distribution**: Play counts into 7 bins by weekday (Monday–Sunday).
+  - **Activity Trend** (`StatsActivityTrendChart`): Daily buckets for 7d/30d, monthly buckets for calendar years and trailing 12 months on All time, with tooltips showing plays and minutes.
+  - **Hourly Distribution**: Exact per-event play counts into 24 bins by hour of `playedAt` (0–23).
+  - **Weekly Distribution**: Exact per-event play counts into 7 bins by weekday (Monday–Sunday) with tooltips.
 - **Availability Guard**: Sonora Wrapped unlocks only during the end-of-year season (**December 1 – January 7**; Jan 1–7 targets `year - 1`) when `play_events` for that Wrapped calendar year contains at least **3 unique music tracks** and total listening duration of at least **5 minutes**.
-- **Scope**: `StatsScreen` displays all-time aggregates from `history` via `statsProvider`. Sonora Wrapped uses annual aggregates from `play_events` via `wrappedStatsProvider` (with `activeWrappedYearProvider` refreshed on app resume). Legacy `history` rows are backfilled into `play_events` on schema v27 → v28 upgrade (and on legacy pre-v28 backup imports/merges) preserving cumulative `playCount` at `playedAt`.
-- **AI Narrator**: `WrappedFacts` carries `year` in `toPromptMap()` / `fingerprint`, and both client BYOK (`generate_wrapped_narrative_use_case.dart`) and proxy (`workers/ask-proxy/src/prompts.ts`) prompts frame the narration for that calendar year. `openSonoraWrapped` skips the preparing gate when a matching AI narrative is already cached.
+- **AI Narrator & Pulse Drops**: `WrappedFacts` carries `year` in `toPromptMap()` / `fingerprint`, and both client BYOK (`generate_wrapped_narrative_use_case.dart`) and proxy (`workers/ask-proxy/src/prompts.ts`) prompts frame the narration for that calendar year. `StatsAiInsightCard` displays a `Wrapped {year}` pill badge to stay unambiguous alongside period filters. `EvaluateProactiveDropsUseCase` reads `play_events` via `getPlayEventsInRange` for `weekly_recap` (7d) and `heavy_rotation` (14d) so lifetime `history.playCount` never inflates recent windows.
+- **Uncapped Backup & Sync**: `ExportBackupUseCase`, `ImportBackupUseCase`, and `MergeLibraryUseCase` read all `play_events` without the previous 10,000-row cap.
 
 ### 20.2 Sonora Wrapped Stories UI (`sonora_wrapped_view.dart`)
 

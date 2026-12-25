@@ -951,9 +951,25 @@ class LibraryRepositoryImpl implements LibraryRepository {
   );
 
   @override
-  Future<List<PlayEventModel>> getPlayEvents({int limit = 10000}) async {
+  Future<List<PlayEventModel>> getPlayEvents({int? limit}) async {
     final rows = await _historyDao.getPlayEvents(limit: limit);
     return rows.map(_mapPlayEvent).toList();
+  }
+
+  @override
+  Future<List<PlayEventModel>> getPlayEventsInRange(
+    DateTime start,
+    DateTime end,
+  ) async {
+    final rows = await _historyDao.getPlayEventsInRange(start, end);
+    return rows.map(_mapPlayEvent).toList();
+  }
+
+  @override
+  Stream<List<PlayEventModel>> watchAllPlayEvents() {
+    return _historyDao.watchAllPlayEvents().map(
+      (rows) => rows.map(_mapPlayEvent).toList(),
+    );
   }
 
   @override
@@ -965,6 +981,9 @@ class LibraryRepositoryImpl implements LibraryRepository {
         .watchPlayEventsInRange(start, end)
         .map((rows) => rows.map(_mapPlayEvent).toList());
   }
+
+  @override
+  Stream<List<int>> watchPlayEventYears() => _historyDao.watchPlayEventYears();
 
   @override
   Future<void> insertPlayEvent(
