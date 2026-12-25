@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/player_provider.dart';
+import '../../../providers/youtube_account_provider.dart';
 import '../../../shared/layouts/shell_destinations.dart';
 import '../../../shared/widgets/action_feedback_listener.dart';
 import '../../../shared/widgets/branch_fade_transition.dart';
@@ -47,7 +48,6 @@ class _TvShellState extends ConsumerState<TvShell> {
   final FocusNode _nowPlayingNavNode = FocusNode(debugLabel: 'tvNavNowPlaying');
   final FocusNode _pillFocusNode = FocusNode(debugLabel: 'tvNowPlayingPill');
   final FocusNode _accountNavNode = FocusNode(debugLabel: 'tvNavAccount');
-  final FocusNode _settingsNavNode = FocusNode(debugLabel: 'tvNavSettings');
   bool _drawerExpanded = false;
   bool _exitDialogOpen = false;
   bool _isCurrentRoute = true;
@@ -70,7 +70,6 @@ class _TvShellState extends ConsumerState<TvShell> {
     _nowPlayingNavNode.dispose();
     _pillFocusNode.dispose();
     _accountNavNode.dispose();
-    _settingsNavNode.dispose();
     super.dispose();
   }
 
@@ -596,11 +595,19 @@ class _TvShellState extends ConsumerState<TvShell> {
                                   ),
                                 Consumer(
                                   builder: (context, ref, _) {
-                                    final accountLabel =
-                                        resolveYoutubeAccountLabel(
-                                          context,
-                                          ref,
-                                        );
+                                    final signedIn = ref
+                                        .watch(youtubeAccountProvider)
+                                        .signedIn;
+                                    final info = ref
+                                        .watch(youtubeAccountInfoProvider)
+                                        .asData
+                                        ?.value;
+                                    final displayLabel = signedIn
+                                        ? (info?.name ?? l10n.accountSignedIn)
+                                        : l10n.profileGuestLabel;
+                                    final isOnSettings =
+                                        GoRouterState.of(context).uri.path ==
+                                        '/settings';
                                     return _TvNavItem(
                                       key: const Key('tv-account-button'),
                                       focusNode: _accountNavNode,
@@ -610,29 +617,22 @@ class _TvShellState extends ConsumerState<TvShell> {
                                             size: TvMetrics.railIconSize,
                                             iconColor: fg,
                                           ),
-                                      label: accountLabel,
-                                      selected: false,
+                                      trailingBuilder: (fg) => Icon(
+                                        LucideIcons.settings,
+                                        size: 18,
+                                        color: fg,
+                                      ),
+                                      label: displayLabel,
+                                      subtitle: l10n.profileAndSettings,
+                                      selected: isOnSettings,
                                       expanded: showLabels,
                                       onSelect: () {
                                         _setExpanded(false);
                                         unawaited(
-                                          handleYoutubeAccountTap(context, ref),
+                                          YoutubeAccountSheet.show(context),
                                         );
                                       },
                                     );
-                                  },
-                                ),
-                                _TvNavItem(
-                                  focusNode: _settingsNavNode,
-                                  icon: LucideIcons.settings,
-                                  label: l10n.settingsLabel,
-                                  selected:
-                                      GoRouterState.of(context).uri.path ==
-                                      '/settings',
-                                  expanded: showLabels,
-                                  onSelect: () {
-                                    context.go('/settings');
-                                    _setExpanded(false);
                                   },
                                 ),
                                 const SizedBox(height: 16),
@@ -658,7 +658,9 @@ class _TvNavItem extends StatefulWidget {
   final FocusNode focusNode;
   final IconData icon;
   final Widget Function(Color color)? leadingBuilder;
+  final Widget Function(Color color)? trailingBuilder;
   final String label;
+  final String? subtitle;
   final bool selected;
   final bool expanded;
   final VoidCallback onSelect;
@@ -668,7 +670,9 @@ class _TvNavItem extends StatefulWidget {
     required this.focusNode,
     required this.icon,
     this.leadingBuilder,
+    this.trailingBuilder,
     required this.label,
+    this.subtitle,
     required this.selected,
     required this.expanded,
     required this.onSelect,
@@ -727,7 +731,7 @@ class _TvNavItemState extends State<_TvNavItem> {
           onTap: widget.onSelect,
           child: AnimatedContainer(
             duration: TvMetrics.drawerAnimDuration,
-            height: 48,
+            height: widget.expanded && widget.subtitle != null ? 58 : 48,
             padding: EdgeInsets.symmetric(horizontal: widget.expanded ? 14 : 0),
             decoration: BoxDecoration(
               color: bg,
@@ -753,18 +757,54 @@ class _TvNavItemState extends State<_TvNavItem> {
                           ),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Text(
-                          widget.label,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                color: fg,
-                                fontWeight: active
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                        child: widget.subtitle != null
+                            ? Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(
+                                          color: fg,
+                                          fontWeight: active
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                        ),
+                                  ),
+                                  Text(
+                                    widget.subtitle!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: TvColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
+                              )
+                            : Text(
+                                widget.label,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      color: fg,
+                                      fontWeight: active
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                overflow: TextOverflow.ellipsis,
                               ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ),
+                      if (widget.trailingBuilder != null) ...[
+                        const SizedBox(width: 8),
+                        widget.trailingBuilder!(fg),
+                      ],
                     ],
                   )
                 : Center(

@@ -393,7 +393,7 @@ void main() {
   );
 
   testWidgets(
-    'TvShell shows Account above Settings in sidebar and opens TV account dialog',
+    'TvShell shows unified Profile & Settings footer and opens TV hub dialog',
     (tester) async {
       tester.view.physicalSize = const Size(
         TvMetrics.designWidth,
@@ -431,20 +431,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Open TV sidebar with Left from first content card.
+      // Collapsed rail shows only the unified footer button (no standalone Settings icon).
+      final accountBtn = find.byKey(const Key('tv-account-button'));
+      expect(accountBtn, findsOneWidget);
+      expect(find.byIcon(LucideIcons.settings), findsNothing);
+
+      // Expand TV sidebar with Left from first content card.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
 
-      final accountBtn = find.byKey(const Key('tv-account-button'));
-      final settingsBtn = find.byIcon(LucideIcons.settings);
-      expect(accountBtn, findsOneWidget);
-      expect(settingsBtn, findsOneWidget);
+      expect(find.text('Gabriele'), findsOneWidget);
+      expect(find.text('Profile & Settings'), findsOneWidget);
       expect(
-        tester.getTopLeft(accountBtn).dy,
-        lessThan(tester.getTopLeft(settingsBtn).dy),
+        find.descendant(
+          of: accountBtn,
+          matching: find.byIcon(LucideIcons.settings),
+        ),
+        findsOneWidget,
       );
 
-      // Navigate down from Home -> Search -> Library -> Account.
+      // Navigate down from Home -> Search -> Library -> Profile & Settings.
       for (var i = 0; i < 3; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
@@ -452,20 +458,87 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
+      expect(find.text('Profile & Settings'), findsWidgets);
       expect(find.text('Gabriele'), findsWidgets);
       expect(find.text('@gmstyle'), findsOneWidget);
       expect(find.text('g@example.com'), findsOneWidget);
+      expect(
+        find.byKey(const Key('tv-profile-hub-settings-button')),
+        findsOneWidget,
+      );
       expect(find.text('Sign out'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
 
-      // Move left from Close (autofocused) to Sign out, then press Enter.
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      // Move down from Settings (autofocused) to Sign out and press Enter.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
 
       expect(accountNotifier.signOutCalls, 1);
       expect(find.text('@gmstyle'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'TvShell guest Profile & Settings dialog shows sign-in and opens Settings',
+    (tester) async {
+      tester.view.physicalSize = const Size(
+        TvMetrics.designWidth,
+        TvMetrics.designHeight,
+      );
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final router = _shellRouter(
+        (_, _, shell) => TvShell(navigationShell: shell),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isAndroidTvProvider.overrideWithValue(true),
+            isOfflineProvider.overrideWithValue(false),
+            playerStateProvider.overrideWith(_FakePlayer.new),
+            downloadBannerSummaryProvider.overrideWithValue(null),
+            youtubeAccountProvider.overrideWith(
+              () => _FakeYoutubeAccount(false),
+            ),
+            youtubeAccountInfoProvider.overrideWith((_) async => null),
+          ],
+          child: MaterialApp.router(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('tv-account-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Guest'), findsOneWidget);
+      expect(
+        find.byKey(const Key('tv-profile-hub-signin-button')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('tv-profile-hub-settings-button')),
+        findsOneWidget,
+      );
+      expect(find.text('Close'), findsOneWidget);
+
+      // Settings row is autofocused -> Enter opens /settings.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Settings'), findsOneWidget);
     },
   );
 }
