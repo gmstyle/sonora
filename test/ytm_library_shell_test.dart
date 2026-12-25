@@ -24,7 +24,6 @@ import 'package:sonora/presentation/providers/youtube_account_provider.dart';
 import 'package:sonora/presentation/shared/layouts/mobile_shell.dart';
 import 'package:sonora/presentation/shared/layouts/tablet_shell.dart';
 import 'package:sonora/presentation/shared/layouts/wide_shell.dart';
-import 'package:sonora/presentation/shared/widgets/ytm_logo_icon.dart';
 
 class _FakeYoutubeAccount extends YoutubeAccountNotifier {
   _FakeYoutubeAccount(this.initialSignedIn);
@@ -314,13 +313,14 @@ void main() {
   );
 
   testWidgets(
-    'TvShell shows YT Music in sidebar when guest and opens TV sign-in card',
+    'TvShell shows 3 unified destinations (Home, Search, Library) and switches Library sources',
     (tester) async {
       final router = _eightBranchRouter(
         (_, _, shell) => TvShell(navigationShell: shell),
+        libraryBuilder: (_, _) => const LibraryScreen(),
       );
 
-      await _pumpShell(
+      final container = await _pumpShell(
         tester,
         size: const Size(TvMetrics.designWidth, TvMetrics.designHeight),
         isTv: true,
@@ -328,18 +328,143 @@ void main() {
         router: router,
       );
 
-      expect(find.byType(YtmLogoIcon), findsOneWidget);
-
-      // Expand sidebar via D-pad Left, verify YT Music label and select it.
+      // Expand sidebar via D-pad Left: only Home, Search, Library (no standalone
+      // YT Music or Downloads entries).
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
-      expect(find.text('YT Music'), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Search'), findsOneWidget);
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.text('YT Music'), findsNothing);
+      expect(find.text('Downloads'), findsNothing);
 
-      await tester.tap(find.text('YT Music'));
+      // Open Library -> shows unified TV source bar (Local | YT Music | Downloads).
+      await tester.tap(find.text('Library'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tv-library-source-local')), findsOneWidget);
+      expect(
+        find.byKey(const Key('tv-library-source-ytmusic')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('tv-library-source-downloads')),
+        findsOneWidget,
+      );
+
+      // Switch to YT Music while guest -> shows embedded TV sign-in card.
+      await tester.tap(find.byKey(const Key('tv-library-source-ytmusic')));
+      await tester.pumpAndSettle();
+      expect(container.read(librarySourceProvider), LibrarySource.ytMusic);
       expect(find.byKey(const Key('tv-ytm-signin-button')), findsOneWidget);
+
+      // Switch to Downloads -> updates librarySourceProvider to downloads.
+      await tester.tap(find.byKey(const Key('tv-library-source-downloads')));
+      await tester.pumpAndSettle();
+      expect(container.read(librarySourceProvider), LibrarySource.downloads);
     },
   );
+
+  testWidgets('Android TV /downloads and /ytmusic redirect into Library hub', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => TvShell(navigationShell: shell),
+          branches: [
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (_, _) => const Scaffold(body: Text('HomePage')),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/search',
+                  builder: (_, _) => const Scaffold(body: Text('SearchPage')),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/library',
+                  builder: (_, state) => LibraryScreen(
+                    initialSource: librarySourceFromQuery(
+                      state.uri.queryParameters['source'],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/downloads',
+                  redirect: (_, _) => '/library?source=downloads',
+                  builder: (_, _) => const SizedBox.shrink(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/ask',
+                  builder: (_, _) => const Scaffold(body: Text('AskPage')),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/ytmusic',
+                  redirect: (_, _) => '/library?source=ytmusic',
+                  builder: (_, _) => const SizedBox.shrink(),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/settings',
+                  builder: (_, _) => const Scaffold(body: Text('SettingsPage')),
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: '/stats',
+                  builder: (_, _) => const Scaffold(body: Text('StatsPage')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final container = await _pumpShell(
+      tester,
+      size: const Size(TvMetrics.designWidth, TvMetrics.designHeight),
+      isTv: true,
+      signedIn: false,
+      router: router,
+    );
+
+    router.go('/downloads');
+    await tester.pumpAndSettle();
+    expect(container.read(librarySourceProvider), LibrarySource.downloads);
+
+    router.go('/ytmusic');
+    await tester.pumpAndSettle();
+    expect(container.read(librarySourceProvider), LibrarySource.ytMusic);
+    expect(find.byKey(const Key('tv-ytm-signin-button')), findsOneWidget);
+  });
 
   testWidgets(
     'Repeated /downloads redirect re-selects Downloads after switching back to Local',

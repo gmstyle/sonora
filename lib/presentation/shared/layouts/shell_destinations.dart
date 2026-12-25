@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../widgets/ask_icon.dart';
-import '../widgets/ytm_logo_icon.dart';
 
 const int kHomeBranchIndex = 0;
 const int kSearchBranchIndex = 1;
@@ -89,21 +88,6 @@ final ShellDestination _libraryDest = ShellDestination(
       Icon(LucideIcons.library, size: size, color: color),
 );
 
-final ShellDestination _ytMusicDest = ShellDestination(
-  branchIndex: kYtmLibraryBranchIndex,
-  label: (l) => l.navYtMusic,
-  iconBuilder: (_, {required selected, color, size = 24}) =>
-      YtmLogoIcon(size: size, color: color, filled: selected),
-);
-
-final ShellDestination _downloadsDest = ShellDestination(
-  branchIndex: kDownloadsBranchIndex,
-  label: (l) => l.downloads,
-  fallbackIconData: LucideIcons.download,
-  iconBuilder: (_, {required selected, color, size = 24}) =>
-      Icon(LucideIcons.download, size: size, color: color),
-);
-
 final ShellDestination _statsDest = ShellDestination(
   branchIndex: kStatsBranchIndex,
   label: (l) => l.stats,
@@ -133,13 +117,8 @@ List<ShellDestination> primaryShellDestinations({
   ];
 }
 
-/// Android TV sidebar destinations (Ask is hidden on TV).
-List<ShellDestination> tvDestinations({required bool hasYtmBranch}) {
-  return [
-    _homeDest,
-    _searchDest,
-    _libraryDest,
-    if (hasYtmBranch) _ytMusicDest,
-    _downloadsDest,
-  ];
+/// Android TV sidebar destinations (unified Library hosts Local, YT Music, and
+/// Downloads; Ask and Stats are hidden on TV).
+List<ShellDestination> tvDestinations() {
+  return [_homeDest, _searchDest, _libraryDest];
 }

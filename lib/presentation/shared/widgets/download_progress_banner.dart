@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../features/library/providers/library_provider.dart';
-import '../../providers/android_tv_provider.dart';
 import '../../providers/download_provider.dart';
 import 'dock_progress_banner.dart';
 
@@ -53,18 +52,14 @@ class DownloadProgressBanner extends ConsumerWidget {
         }
       },
       onTap: () {
-        if (ref.read(isAndroidTvProvider)) {
-          context.go('/downloads');
-        } else {
-          ref.read(openDownloadGroupKeyProvider.notifier).close();
-          ref
-              .read(downloadsNavTabProvider.notifier)
-              .update(DownloadsNavTab.active);
-          ref
-              .read(librarySourceProvider.notifier)
-              .update(LibrarySource.downloads);
-          context.go('/library');
-        }
+        ref.read(openDownloadGroupKeyProvider.notifier).close();
+        ref
+            .read(downloadsNavTabProvider.notifier)
+            .update(DownloadsNavTab.active);
+        ref
+            .read(librarySourceProvider.notifier)
+            .update(LibrarySource.downloads);
+        context.go('/library');
       },
     );
   }

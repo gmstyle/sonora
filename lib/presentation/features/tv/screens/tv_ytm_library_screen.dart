@@ -27,7 +27,9 @@ import '../widgets/tv_shimmer.dart';
 
 /// Dedicated 10-foot Android TV screen for YouTube Music personal library.
 class TvYtmLibraryScreen extends ConsumerStatefulWidget {
-  const TvYtmLibraryScreen({super.key});
+  final bool embedded;
+
+  const TvYtmLibraryScreen({super.key, this.embedded = false});
 
   @override
   ConsumerState<TvYtmLibraryScreen> createState() => _TvYtmLibraryScreenState();
@@ -109,7 +111,7 @@ class _TvYtmLibraryScreenState extends ConsumerState<TvYtmLibraryScreen> {
                 const SizedBox(height: 24),
                 TvFocusable(
                   key: const Key('tv-ytm-signin-button'),
-                  autofocus: true,
+                  autofocus: !widget.embedded,
                   onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
                   onSelect: isOffline
                       ? null
@@ -173,85 +175,90 @@ class _TvYtmLibraryScreenState extends ConsumerState<TvYtmLibraryScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(
+          padding: EdgeInsets.fromLTRB(
             TvMetrics.contentPadding,
-            TvMetrics.browseTopPadding,
-            220,
+            widget.embedded ? 8 : TvMetrics.browseTopPadding,
+            widget.embedded ? TvMetrics.contentPadding : 220,
             8,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  YtmLogoIcon(size: 24, color: cs.primary),
-                  const SizedBox(width: 10),
-                  Text(
-                    l10n.ytmLibraryTitle,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: TvColors.textPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 36,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
+              if (!widget.embedded) ...[
+                Row(
                   children: [
-                    _TvLibraryChip(
-                      label: l10n.ytmAll,
-                      selected:
-                          !hasSelectedChip &&
-                          feed.selectedBrowseId == feMusicLibraryLanding,
-                      autofocus: true,
-                      enabled: !isOffline,
-                      onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
-                      onDownAtEdge: _focusContent,
-                      onSelect: () {
-                        ref
-                            .read(ytmLibraryFeedProvider.notifier)
-                            .selectLanding();
-                        _focusContent();
-                      },
-                    ),
-                    for (final chip in feed.chips)
-                      _TvLibraryChip(
-                        label: chip.title,
-                        selected: chip.isSelected,
-                        enabled: !isOffline,
-                        onDownAtEdge: _focusContent,
-                        onSelect: () {
-                          ref
-                              .read(ytmLibraryFeedProvider.notifier)
-                              .selectChip(chip);
-                          _focusContent();
-                        },
+                    YtmLogoIcon(size: 24, color: cs.primary),
+                    const SizedBox(width: 10),
+                    Text(
+                      l10n.ytmLibraryTitle,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: TvColors.textPrimary,
+                        fontWeight: FontWeight.w800,
                       ),
-                    if (!feed.chips.any((c) => c.browseId == feMusicHistory))
-                      _TvLibraryChip(
-                        label: l10n.history,
-                        selected: feed.selectedBrowseId == feMusicHistory,
-                        enabled: !isOffline,
-                        onDownAtEdge: _focusContent,
-                        onSelect: () {
-                          ref
-                              .read(ytmLibraryFeedProvider.notifier)
-                              .selectBrowseId(feMusicHistory);
-                          _focusContent();
-                        },
-                      ),
-                    _TvLibraryChip(
-                      label: l10n.ytmNewPlaylist,
-                      selected: false,
-                      enabled: !isOffline,
-                      onDownAtEdge: _focusContent,
-                      onSelect: () =>
-                          CreateYtmPlaylistDialog.showCreate(context),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              SizedBox(
+                height: 36,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _TvLibraryChip(
+                        label: l10n.ytmAll,
+                        selected:
+                            !hasSelectedChip &&
+                            feed.selectedBrowseId == feMusicLibraryLanding,
+                        autofocus: !widget.embedded,
+                        enabled: !isOffline,
+                        onLeftAtEdge: () =>
+                            TvShellFocus.requestSidebar(context),
+                        onDownAtEdge: _focusContent,
+                        onSelect: () {
+                          ref
+                              .read(ytmLibraryFeedProvider.notifier)
+                              .selectLanding();
+                          _focusContent();
+                        },
+                      ),
+                      for (final chip in feed.chips)
+                        _TvLibraryChip(
+                          label: chip.title,
+                          selected: chip.isSelected,
+                          enabled: !isOffline,
+                          onDownAtEdge: _focusContent,
+                          onSelect: () {
+                            ref
+                                .read(ytmLibraryFeedProvider.notifier)
+                                .selectChip(chip);
+                            _focusContent();
+                          },
+                        ),
+                      if (!feed.chips.any((c) => c.browseId == feMusicHistory))
+                        _TvLibraryChip(
+                          label: l10n.history,
+                          selected: feed.selectedBrowseId == feMusicHistory,
+                          enabled: !isOffline,
+                          onDownAtEdge: _focusContent,
+                          onSelect: () {
+                            ref
+                                .read(ytmLibraryFeedProvider.notifier)
+                                .selectBrowseId(feMusicHistory);
+                            _focusContent();
+                          },
+                        ),
+                      _TvLibraryChip(
+                        label: l10n.ytmNewPlaylist,
+                        selected: false,
+                        enabled: !isOffline,
+                        onDownAtEdge: _focusContent,
+                        onSelect: () =>
+                            CreateYtmPlaylistDialog.showCreate(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

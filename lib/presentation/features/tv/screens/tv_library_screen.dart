@@ -11,6 +11,7 @@ import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/smart_mix_card.dart';
 import '../../../shared/widgets/thumbnail_widget.dart';
+import '../../../shared/widgets/ytm_logo_icon.dart';
 import '../../library/providers/library_provider.dart';
 import '../tv_metrics.dart';
 import '../tv_shell_focus.dart';
@@ -19,10 +20,13 @@ import '../widgets/tv_poster_card.dart';
 import '../widgets/tv_poster_grid.dart';
 import '../widgets/tv_shelf.dart';
 import '../widgets/tv_shimmer.dart';
+import 'tv_downloads_screen.dart';
+import 'tv_ytm_library_screen.dart';
 
 enum _TvLibrarySection { liked, playlists, artists, albums, podcasts, mixes }
 
-/// TV library: category chips + poster shelves/grids.
+/// Unified 10-foot Android TV library hub (`Local | YT Music | Downloads`)
+/// using a D-pad source switcher and lazy [IndexedStack].
 class TvLibraryScreen extends ConsumerStatefulWidget {
   const TvLibraryScreen({super.key});
 
@@ -32,6 +36,9 @@ class TvLibraryScreen extends ConsumerStatefulWidget {
 
 class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
   _TvLibrarySection _section = _TvLibrarySection.liked;
+  final Set<LibrarySource> _mountedSources = <LibrarySource>{
+    LibrarySource.local,
+  };
   final FocusNode _firstContentFocus = FocusNode(
     debugLabel: 'libraryFirstItem',
   );
@@ -61,11 +68,12 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+  Widget _buildLocalBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
     final likedCount = ref.watch(likedSongsProvider).asData?.value.length;
     final localPlaylistsCount = ref
         .watch(playlistsProvider)
@@ -107,79 +115,63 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(
             TvMetrics.contentPadding,
-            TvMetrics.browseTopPadding,
+            8,
             TvMetrics.contentPadding,
             12,
           ),
-          child: Row(
-            children: [
-              Text(
-                l10n.library,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: TvColors.textPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(width: 24),
-              Expanded(
-                child: SizedBox(
-                  height: 38,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      for (final section in _TvLibrarySection.values)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: TvFocusable(
-                            onSelect: () {
-                              setState(() => _section = section);
-                              _focusContent();
-                            },
-                            onLeftAtEdge: section == _TvLibrarySection.liked
-                                ? () => TvShellFocus.requestSidebar(context)
-                                : null,
-                            onDownAtEdge: _focusContent,
+          child: SizedBox(
+            height: 38,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final section in _TvLibrarySection.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: TvFocusable(
+                        onSelect: () {
+                          setState(() => _section = section);
+                          _focusContent();
+                        },
+                        onLeftAtEdge: section == _TvLibrarySection.liked
+                            ? () => TvShellFocus.requestSidebar(context)
+                            : null,
+                        onDownAtEdge: _focusContent,
+                        borderRadius: BorderRadius.circular(99),
+                        child: AnimatedContainer(
+                          duration: TvMetrics.drawerAnimDuration,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _section == section
+                                ? colorScheme.primary.withValues(alpha: 0.18)
+                                : Colors.white.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(99),
-                            child: AnimatedContainer(
-                              duration: TvMetrics.drawerAnimDuration,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
+                            border: Border.all(
+                              color: _section == section
+                                  ? colorScheme.primary.withValues(alpha: 0.45)
+                                  : TvColors.border,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              labels[section]!,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
                                 color: _section == section
-                                    ? colorScheme.primary.withValues(
-                                        alpha: 0.18,
-                                      )
-                                    : Colors.white.withValues(alpha: 0.05),
-                                borderRadius: BorderRadius.circular(99),
-                                border: Border.all(
-                                  color: _section == section
-                                      ? colorScheme.primary.withValues(
-                                          alpha: 0.45,
-                                        )
-                                      : TvColors.border,
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  labels[section]!,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: _section == section
-                                        ? colorScheme.primary
-                                        : TvColors.textSecondary,
-                                  ),
-                                ),
+                                    ? colorScheme.primary
+                                    : TvColors.textSecondary,
                               ),
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
+                      ),
+                    ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         Expanded(
@@ -208,6 +200,150 @@ class _TvLibraryScreenState extends ConsumerState<TvLibraryScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final source = ref.watch(librarySourceProvider);
+    _mountedSources.add(source);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            TvMetrics.contentPadding,
+            TvMetrics.browseTopPadding,
+            TvMetrics.contentPadding,
+            10,
+          ),
+          child: Row(
+            children: [
+              Text(
+                l10n.library,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: TvColors.textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 24),
+              const _TvLibrarySourceBar(),
+            ],
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: source.index,
+            children: [
+              _mountedSources.contains(LibrarySource.local)
+                  ? _buildLocalBody(context, l10n, theme, colorScheme)
+                  : const SizedBox.shrink(),
+              _mountedSources.contains(LibrarySource.ytMusic)
+                  ? const TvYtmLibraryScreen(embedded: true)
+                  : const SizedBox.shrink(),
+              _mountedSources.contains(LibrarySource.downloads)
+                  ? const TvDownloadsScreen(embedded: true)
+                  : const SizedBox.shrink(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TvLibrarySourceBar extends ConsumerWidget {
+  const _TvLibrarySourceBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final selected = ref.watch(librarySourceProvider);
+
+    Widget buildPill({
+      required Key key,
+      required LibrarySource source,
+      required String label,
+      required Widget Function(Color fg, bool isSelected) iconBuilder,
+      VoidCallback? onLeftAtEdge,
+    }) {
+      final isSelected = selected == source;
+      final fg = isSelected ? cs.primary : TvColors.textSecondary;
+
+      return TvFocusable(
+        key: key,
+        onSelect: () => ref.read(librarySourceProvider.notifier).update(source),
+        onLeftAtEdge: onLeftAtEdge,
+        borderRadius: BorderRadius.circular(99),
+        child: AnimatedContainer(
+          duration: TvMetrics.drawerAnimDuration,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? cs.primary.withValues(alpha: 0.18)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              iconBuilder(fg, isSelected),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: TvColors.surface,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: TvColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buildPill(
+            key: const Key('tv-library-source-local'),
+            source: LibrarySource.local,
+            label: l10n.librarySourceLocal,
+            onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
+            iconBuilder: (fg, _) =>
+                Icon(LucideIcons.library, size: 16, color: fg),
+          ),
+          buildPill(
+            key: const Key('tv-library-source-ytmusic'),
+            source: LibrarySource.ytMusic,
+            label: l10n.navYtMusic,
+            iconBuilder: (fg, isSelected) =>
+                YtmLogoIcon(size: 16, color: fg, filled: isSelected),
+          ),
+          buildPill(
+            key: const Key('tv-library-source-downloads'),
+            source: LibrarySource.downloads,
+            label: l10n.downloads,
+            iconBuilder: (fg, _) =>
+                Icon(LucideIcons.download, size: 16, color: fg),
+          ),
+        ],
+      ),
     );
   }
 }

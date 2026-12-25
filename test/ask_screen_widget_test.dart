@@ -623,7 +623,7 @@ void main() {
     },
   );
 
-  testWidgets('TvShell hides Ask destination and keeps 4 navigation items', (
+  testWidgets('TvShell hides Ask destination and keeps 3 navigation items', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(
@@ -695,7 +695,7 @@ void main() {
     expect(find.byIcon(LucideIcons.home), findsOneWidget);
     expect(find.byIcon(LucideIcons.search), findsOneWidget);
     expect(find.byIcon(LucideIcons.library), findsOneWidget);
-    expect(find.byIcon(LucideIcons.download), findsOneWidget);
+    expect(find.byIcon(LucideIcons.download), findsNothing);
     expect(find.byIcon(LucideIcons.sparkles), findsNothing);
     expect(find.text(l10n.askNavLabel), findsNothing);
   });

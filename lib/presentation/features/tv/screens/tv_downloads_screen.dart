@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,7 +35,6 @@ class TvDownloadsScreen extends ConsumerStatefulWidget {
 }
 
 class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
-  DownloadsNavTab _section = DownloadsNavTab.all;
   final FocusNode _firstContentFocus = FocusNode(
     debugLabel: 'tvDownloadsFirstItem',
   );
@@ -68,35 +66,42 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
   }
 
   DownloadsNavTab _resolveSection(
+    DownloadsNavTab selectedTab,
     List<DownloadGroup> groups,
     Map<String, ActiveDownload> active,
   ) {
     if (groups.isEmpty && active.isNotEmpty) {
       return DownloadsNavTab.active;
     }
-    if (_section == DownloadsNavTab.active && active.isEmpty) {
+    if (selectedTab == DownloadsNavTab.active && active.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _section != DownloadsNavTab.all) {
-          setState(() => _section = DownloadsNavTab.all);
+        if (mounted &&
+            ref.read(downloadsNavTabProvider) != DownloadsNavTab.all) {
+          ref
+              .read(downloadsNavTabProvider.notifier)
+              .update(DownloadsNavTab.all);
         }
       });
       return DownloadsNavTab.all;
     }
-    final cat = _section.filterCategory;
+    final cat = selectedTab.filterCategory;
     if (cat != null && cat != DownloadFilterCategory.all) {
       final exists = groups.any(
         (g) => downloadFilterCategoryForKind(g.kind) == cat,
       );
       if (!exists) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _section != DownloadsNavTab.all) {
-            setState(() => _section = DownloadsNavTab.all);
+          if (mounted &&
+              ref.read(downloadsNavTabProvider) != DownloadsNavTab.all) {
+            ref
+                .read(downloadsNavTabProvider.notifier)
+                .update(DownloadsNavTab.all);
           }
         });
         return DownloadsNavTab.all;
       }
     }
-    return _section;
+    return selectedTab;
   }
 
   @override
@@ -107,236 +112,222 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
     final allAsync = ref.watch(allDownloadsProvider);
     final groups = ref.watch(downloadGroupsProvider);
     final active = ref.watch(activeDownloadsProvider);
+    final selectedTab = ref.watch(downloadsNavTabProvider);
 
-    return Focus(
-      skipTraversal: true,
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent &&
-            event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-          TvShellFocus.requestSidebar(context);
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: allAsync.when(
-        loading: () => const TvPosterGridShimmer(),
-        error: (e, _) => ErrorRetryWidget(
+    return allAsync.when(
+      loading: () => const TvPosterGridShimmer(),
+      error: (e, _) => TvFocusable(
+        onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
+        child: ErrorRetryWidget(
           message: l10n.failedToLoadDownloads,
           onRetry: () => ref.invalidate(allDownloadsProvider),
         ),
-        data: (_) {
-          if (groups.isEmpty && active.isEmpty) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!widget.embedded)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      TvMetrics.contentPadding,
-                      TvMetrics.browseTopPadding,
-                      TvMetrics.contentPadding,
-                      12,
+      ),
+      data: (_) {
+        if (groups.isEmpty && active.isEmpty) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!widget.embedded)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    TvMetrics.contentPadding,
+                    TvMetrics.browseTopPadding,
+                    TvMetrics.contentPadding,
+                    12,
+                  ),
+                  child: Text(
+                    l10n.downloads,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: TvColors.textPrimary,
+                      fontWeight: FontWeight.w800,
                     ),
-                    child: Text(
+                  ),
+                ),
+              Expanded(
+                child: TvFocusable(
+                  onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
+                  child: EmptyStateWidget(
+                    icon: LucideIcons.download,
+                    title: l10n.noDownloadsYet,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        final effectiveTab = _resolveSection(selectedTab, groups, active);
+        final failedCount = active.values
+            .where((d) => d.status == DownloadStatus.error)
+            .length;
+        final totalBytes = groups.fold<int>(0, (sum, g) => sum + g.totalBytes);
+
+        int countForCategory(DownloadFilterCategory cat) {
+          if (cat == DownloadFilterCategory.singles) {
+            return groups
+                .where((g) => g.kind == DownloadGroupKind.singles)
+                .fold<int>(0, (sum, g) => sum + g.tracks.length);
+          }
+          return groups
+              .where((g) => downloadFilterCategoryForKind(g.kind) == cat)
+              .length;
+        }
+
+        final albumsCount = countForCategory(DownloadFilterCategory.albums);
+        final playlistsCount = countForCategory(
+          DownloadFilterCategory.playlists,
+        );
+        final podcastsCount = countForCategory(DownloadFilterCategory.podcasts);
+        final singlesCount = countForCategory(DownloadFilterCategory.singles);
+
+        final chips = <({DownloadsNavTab tab, String label, bool alert})>[
+          if (groups.isNotEmpty)
+            (tab: DownloadsNavTab.all, label: l10n.all, alert: false),
+          if (albumsCount > 0)
+            (
+              tab: DownloadsNavTab.albums,
+              label: '${l10n.albums} ($albumsCount)',
+              alert: false,
+            ),
+          if (playlistsCount > 0)
+            (
+              tab: DownloadsNavTab.playlists,
+              label: '${l10n.playlists} ($playlistsCount)',
+              alert: false,
+            ),
+          if (podcastsCount > 0)
+            (
+              tab: DownloadsNavTab.podcasts,
+              label: '${l10n.podcasts} ($podcastsCount)',
+              alert: false,
+            ),
+          if (singlesCount > 0)
+            (
+              tab: DownloadsNavTab.singles,
+              label: '${l10n.downloadSingles} ($singlesCount)',
+              alert: false,
+            ),
+          if (active.isNotEmpty)
+            (
+              tab: DownloadsNavTab.active,
+              label: '${l10n.activeDownloads} (${active.length})',
+              alert: failedCount > 0,
+            ),
+        ];
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                TvMetrics.contentPadding,
+                widget.embedded ? 8 : TvMetrics.browseTopPadding,
+                TvMetrics.contentPadding,
+                12,
+              ),
+              child: Row(
+                children: [
+                  if (!widget.embedded) ...[
+                    Text(
                       l10n.downloads,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         color: TvColors.textPrimary,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: TvFocusable(
-                    onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
-                    child: EmptyStateWidget(
-                      icon: LucideIcons.download,
-                      title: l10n.noDownloadsYet,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
-
-          final effectiveTab = _resolveSection(groups, active);
-          final failedCount = active.values
-              .where((d) => d.status == DownloadStatus.error)
-              .length;
-          final totalBytes = groups.fold<int>(
-            0,
-            (sum, g) => sum + g.totalBytes,
-          );
-
-          int countForCategory(DownloadFilterCategory cat) {
-            if (cat == DownloadFilterCategory.singles) {
-              return groups
-                  .where((g) => g.kind == DownloadGroupKind.singles)
-                  .fold<int>(0, (sum, g) => sum + g.tracks.length);
-            }
-            return groups
-                .where((g) => downloadFilterCategoryForKind(g.kind) == cat)
-                .length;
-          }
-
-          final albumsCount = countForCategory(DownloadFilterCategory.albums);
-          final playlistsCount = countForCategory(
-            DownloadFilterCategory.playlists,
-          );
-          final podcastsCount = countForCategory(
-            DownloadFilterCategory.podcasts,
-          );
-          final singlesCount = countForCategory(DownloadFilterCategory.singles);
-
-          final chips = <({DownloadsNavTab tab, String label, bool alert})>[
-            if (groups.isNotEmpty)
-              (tab: DownloadsNavTab.all, label: l10n.all, alert: false),
-            if (albumsCount > 0)
-              (
-                tab: DownloadsNavTab.albums,
-                label: '${l10n.albums} ($albumsCount)',
-                alert: false,
-              ),
-            if (playlistsCount > 0)
-              (
-                tab: DownloadsNavTab.playlists,
-                label: '${l10n.playlists} ($playlistsCount)',
-                alert: false,
-              ),
-            if (podcastsCount > 0)
-              (
-                tab: DownloadsNavTab.podcasts,
-                label: '${l10n.podcasts} ($podcastsCount)',
-                alert: false,
-              ),
-            if (singlesCount > 0)
-              (
-                tab: DownloadsNavTab.singles,
-                label: '${l10n.downloadSingles} ($singlesCount)',
-                alert: false,
-              ),
-            if (active.isNotEmpty)
-              (
-                tab: DownloadsNavTab.active,
-                label: '${l10n.activeDownloads} (${active.length})',
-                alert: failedCount > 0,
-              ),
-          ];
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  TvMetrics.contentPadding,
-                  widget.embedded ? 8 : TvMetrics.browseTopPadding,
-                  TvMetrics.contentPadding,
-                  12,
-                ),
-                child: Row(
-                  children: [
-                    if (!widget.embedded) ...[
-                      Text(
-                        l10n.downloads,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: TvColors.textPrimary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                    ],
-                    Expanded(
-                      child: SizedBox(
-                        height: 38,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < chips.length; i++)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: TvFocusable(
-                                    onSelect: () {
-                                      setState(() => _section = chips[i].tab);
-                                      _focusContent();
-                                    },
-                                    onLeftAtEdge: i == 0
-                                        ? () => TvShellFocus.requestSidebar(
-                                            context,
-                                          )
-                                        : null,
-                                    borderRadius: BorderRadius.circular(999),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      decoration: BoxDecoration(
+                    const SizedBox(width: 24),
+                  ],
+                  Expanded(
+                    child: SizedBox(
+                      height: 38,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < chips.length; i++)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: TvFocusable(
+                                  onSelect: () {
+                                    ref
+                                        .read(downloadsNavTabProvider.notifier)
+                                        .update(chips[i].tab);
+                                    _focusContent();
+                                  },
+                                  onLeftAtEdge: i == 0
+                                      ? () =>
+                                            TvShellFocus.requestSidebar(context)
+                                      : null,
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: effectiveTab == chips[i].tab
+                                          ? (chips[i].alert
+                                                ? cs.error
+                                                : cs.primary)
+                                          : TvColors.surfaceCard,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
                                         color: effectiveTab == chips[i].tab
-                                            ? (chips[i].alert
-                                                  ? cs.error
-                                                  : cs.primary)
-                                            : TvColors.surfaceCard,
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        border: Border.all(
-                                          color: effectiveTab == chips[i].tab
-                                              ? Colors.transparent
-                                              : (chips[i].alert
-                                                    ? cs.error.withValues(
-                                                        alpha: 0.65,
-                                                      )
-                                                    : TvColors.border),
-                                        ),
+                                            ? Colors.transparent
+                                            : (chips[i].alert
+                                                  ? cs.error.withValues(
+                                                      alpha: 0.65,
+                                                    )
+                                                  : TvColors.border),
                                       ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        chips[i].label,
-                                        style: theme.textTheme.labelMedium
-                                            ?.copyWith(
-                                              color:
-                                                  effectiveTab == chips[i].tab
-                                                  ? (chips[i].alert
-                                                        ? cs.onError
-                                                        : cs.onPrimary)
-                                                  : (chips[i].alert
-                                                        ? cs.error
-                                                        : TvColors.textPrimary),
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      chips[i].label,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            color: effectiveTab == chips[i].tab
+                                                ? (chips[i].alert
+                                                      ? cs.onError
+                                                      : cs.onPrimary)
+                                                : (chips[i].alert
+                                                      ? cs.error
+                                                      : TvColors.textPrimary),
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                    if (totalBytes > 0) ...[
-                      const SizedBox(width: 12),
-                      Text(
-                        formatDownloadBytes(totalBytes),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: TvColors.textSecondary,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w700,
-                        ),
+                  ),
+                  if (totalBytes > 0) ...[
+                    const SizedBox(width: 12),
+                    Text(
+                      formatDownloadBytes(totalBytes),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: TvColors.textSecondary,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w700,
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
-              Expanded(
-                child: KeyedSubtree(
-                  key: ValueKey(effectiveTab),
-                  child: _buildBody(context, effectiveTab, groups, active),
-                ),
+            ),
+            Expanded(
+              child: KeyedSubtree(
+                key: ValueKey(effectiveTab),
+                child: _buildBody(context, effectiveTab, groups, active),
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -422,7 +413,7 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
       return TvShelf(
         title: title,
         onSeeAll: () {
-          setState(() => _section = seeAllTab);
+          ref.read(downloadsNavTabProvider.notifier).update(seeAllTab);
           _focusContent();
         },
         children: [
@@ -469,7 +460,9 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
           TvShelf(
             title: l10n.downloadSingles,
             onSeeAll: () {
-              setState(() => _section = DownloadsNavTab.singles);
+              ref
+                  .read(downloadsNavTabProvider.notifier)
+                  .update(DownloadsNavTab.singles);
               _focusContent();
             },
             children: [

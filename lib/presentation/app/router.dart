@@ -29,7 +29,6 @@ import '../features/user/user_videos_screen.dart';
 import '../features/user/user_playlists_screen.dart';
 import '../features/library/widgets/smart_mix_detail_view.dart';
 import '../features/ytm_library/ytm_library_screen.dart';
-import '../providers/android_tv_provider.dart';
 import '../shared/layouts/app_shell.dart';
 import '../shared/layouts/shell_destinations.dart';
 import '../shared/widgets/mobile_shared_top_bar.dart';
@@ -412,9 +411,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/downloads',
-                redirect: (_, _) => ref.read(isAndroidTvProvider)
-                    ? null
-                    : '/library?source=downloads',
+                redirect: (_, _) => '/library?source=downloads',
                 builder: (context, state) => const DownloadsScreen(),
               ),
             ],
@@ -436,9 +433,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/ytmusic',
-                redirect: (_, _) => ref.read(isAndroidTvProvider)
-                    ? null
-                    : '/library?source=ytmusic',
+                redirect: (_, _) => '/library?source=ytmusic',
                 builder: (context, state) => const YtmLibraryScreen(),
               ),
             ],

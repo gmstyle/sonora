@@ -243,4 +243,33 @@ void main() {
     expect(find.text('Full Circle'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'honors pre-selected DownloadsNavTab.active in downloadsNavTabProvider',
+    (tester) async {
+      final container = await pumpTvDownloads(
+        tester,
+        embedded: true,
+        active: {
+          'err-1': const ActiveDownload(
+            videoId: 'err-1',
+            title: 'Queued Failed Track',
+            artist: 'Artist X',
+            status: DownloadStatus.error,
+            error: DownloadError.network,
+          ),
+        },
+      );
+
+      container
+          .read(downloadsNavTabProvider.notifier)
+          .update(DownloadsNavTab.active);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retry failed'), findsOneWidget);
+      expect(find.text('Cancel all'), findsOneWidget);
+      expect(find.text('Queued Failed Track'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

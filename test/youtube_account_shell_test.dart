@@ -444,8 +444,8 @@ void main() {
         lessThan(tester.getTopLeft(settingsBtn).dy),
       );
 
-      // Navigate down from Home -> Search -> Library -> Downloads -> Account.
-      for (var i = 0; i < 4; i++) {
+      // Navigate down from Home -> Search -> Library -> Account.
+      for (var i = 0; i < 3; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
       }

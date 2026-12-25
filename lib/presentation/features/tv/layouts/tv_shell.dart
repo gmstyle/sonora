@@ -541,14 +541,7 @@ class _TvShellState extends ConsumerState<TvShell> {
                                       vertical: 4,
                                     ),
                                     children: [
-                                      for (final dest in tvDestinations(
-                                        hasYtmBranch:
-                                            navigationShell
-                                                .route
-                                                .branches
-                                                .length >
-                                            kYtmLibraryBranchIndex,
-                                      ))
+                                      for (final dest in tvDestinations())
                                         _TvNavItem(
                                           focusNode: _nodeForBranch(
                                             dest.branchIndex,
