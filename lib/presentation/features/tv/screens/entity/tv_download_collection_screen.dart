@@ -8,7 +8,7 @@ import '../../../../providers/download_provider.dart';
 import '../../../../providers/player_provider.dart';
 import '../../../../shared/widgets/context_menu_sheet.dart';
 import '../../../../shared/widgets/thumbnail_widget.dart';
-import '../../../downloads/widgets/completed_downloads_view.dart';
+import '../../../downloads/widgets/download_group_actions.dart';
 import '../../tv_metrics.dart';
 import '../../widgets/tv_entity_side_column.dart';
 import '../../widgets/tv_focusable.dart';

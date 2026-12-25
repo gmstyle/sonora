@@ -10,8 +10,11 @@ import 'package:path_provider/path_provider.dart';
 import '../../../../domain/models/download_group.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../domain/models/queue_track.dart';
+import '../../../../domain/usecases/player/play_video_id_use_case.dart';
+import '../../../../domain/utils/download_grouping.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../providers/action_feedback_provider.dart';
+import '../../../providers/android_tv_provider.dart';
 import '../../../providers/connectivity_provider.dart';
 import '../../../providers/download_provider.dart';
 import '../../../providers/play_video_id_use_case_provider.dart';
@@ -22,7 +25,89 @@ import '../../../shared/widgets/context_menu/context_menu_presenter.dart';
 import '../../../shared/widgets/thumbnail_widget.dart';
 import '../../library/providers/library_provider.dart';
 import '../../library/widgets/playlist_detail_view.dart';
-import 'completed_downloads_view.dart';
+
+String downloadGroupSectionTitle(
+  AppLocalizations l10n,
+  DownloadGroupKind kind,
+) {
+  return switch (kind) {
+    DownloadGroupKind.album => l10n.albums,
+    DownloadGroupKind.playlist => l10n.playlists,
+    DownloadGroupKind.podcast => l10n.podcasts,
+    DownloadGroupKind.localPlaylist => l10n.myPlaylists,
+    DownloadGroupKind.inferred => l10n.downloadGroupFolders,
+    DownloadGroupKind.singles => l10n.downloadSingles,
+  };
+}
+
+List<DownloadGroup> sortDownloadGroups(
+  List<DownloadGroup> groups,
+  DownloadsSort sort,
+) {
+  final sorted = List<DownloadGroup>.of(groups);
+  switch (sort) {
+    case DownloadsSort.newest:
+      sorted.sort((a, b) {
+        final cmp = latestDownloadGroupAt(b)
+            .compareTo(latestDownloadGroupAt(a));
+        if (cmp != 0) return cmp;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    case DownloadsSort.title:
+      sorted.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+    case DownloadsSort.largest:
+      sorted.sort((a, b) {
+        final cmp = b.totalBytes.compareTo(a.totalBytes);
+        if (cmp != 0) return cmp;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  }
+  return sorted;
+}
+
+List<DownloadModel> sortDownloadTracks(
+  List<DownloadModel> items,
+  DownloadsSort sort,
+) {
+  final sorted = List<DownloadModel>.of(items);
+  switch (sort) {
+    case DownloadsSort.newest:
+      sorted.sort((a, b) {
+        final aIndex = a.collectionIndex;
+        final bIndex = b.collectionIndex;
+        if (aIndex != null && bIndex != null) {
+          return aIndex.compareTo(bIndex);
+        }
+        if (aIndex != null) return -1;
+        if (bIndex != null) return 1;
+        return (b.downloadedAt ?? DateTime(0)).compareTo(
+          a.downloadedAt ?? DateTime(0),
+        );
+      });
+    case DownloadsSort.title:
+      sorted.sort(
+        (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+      );
+    case DownloadsSort.largest:
+      sorted.sort((a, b) => (b.fileSize ?? 0).compareTo(a.fileSize ?? 0));
+  }
+  return sorted;
+}
+
+String formatDownloadBytes(int? bytes) {
+  if (bytes == null || bytes <= 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  var size = bytes.toDouble();
+  var unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit++;
+  }
+  final digits = unit == 0 ? 0 : 1;
+  return '${size.toStringAsFixed(digits)} ${units[unit]}';
+}
 
 /// Builds a [QueueTrack] from a completed [DownloadModel], preserving album
 /// and podcast episode metadata so Now Playing / lyrics / history behave like
@@ -47,11 +132,10 @@ QueueTrack downloadToQueueTrack(DownloadModel d, String url) {
 }
 
 Future<({List<MediaItem> items, int initialIndex})> _resolveTracksForPlayback(
-  WidgetRef ref,
+  PlayVideoIdUseCase resolve,
   List<DownloadModel> tracks, {
   int startIndex = 0,
 }) async {
-  final resolve = ref.read(playVideoIdUseCaseProvider);
   final items = <MediaItem>[];
   var resolvedIndex = 0;
   var foundTarget = false;
@@ -75,6 +159,31 @@ Future<({List<MediaItem> items, int initialIndex})> _resolveTracksForPlayback(
   return (items: items, initialIndex: resolvedIndex);
 }
 
+Future<void> _playDownloadGroupWithContainer(
+  ProviderContainer container,
+  DownloadGroup group,
+  DownloadsSort sort, {
+  int startIndex = 0,
+  bool shuffle = false,
+}) async {
+  if (group.tracks.isEmpty) return;
+  final resolve = container.read(playVideoIdUseCaseProvider);
+  final player = container.read(playerStateProvider.notifier);
+  final ordered = sortDownloadTracks(group.tracks, sort);
+  final targetList = shuffle
+      ? (List<DownloadModel>.of(ordered)..shuffle())
+      : ordered;
+  final targetIndex = shuffle ? 0 : startIndex.clamp(0, targetList.length - 1);
+
+  final resolved = await _resolveTracksForPlayback(
+    resolve,
+    targetList,
+    startIndex: targetIndex,
+  );
+  if (resolved.items.isEmpty) return;
+  await player.playNow(resolved.items, initialIndex: resolved.initialIndex);
+}
+
 /// Plays a download group starting at [startIndex] (or shuffled from index 0).
 Future<void> playDownloadGroup(
   WidgetRef ref,
@@ -84,6 +193,8 @@ Future<void> playDownloadGroup(
   bool shuffle = false,
 }) async {
   if (group.tracks.isEmpty) return;
+  final resolve = ref.read(playVideoIdUseCaseProvider);
+  final player = ref.read(playerStateProvider.notifier);
   final ordered = sortDownloadTracks(group.tracks, sort);
   final targetList = shuffle
       ? (List<DownloadModel>.of(ordered)..shuffle())
@@ -91,14 +202,34 @@ Future<void> playDownloadGroup(
   final targetIndex = shuffle ? 0 : startIndex.clamp(0, targetList.length - 1);
 
   final resolved = await _resolveTracksForPlayback(
-    ref,
+    resolve,
     targetList,
     startIndex: targetIndex,
   );
   if (resolved.items.isEmpty) return;
-  await ref
-      .read(playerStateProvider.notifier)
-      .playNow(resolved.items, initialIndex: resolved.initialIndex);
+  await player.playNow(resolved.items, initialIndex: resolved.initialIndex);
+}
+
+Future<void> _enqueueDownloadGroupWithContainer(
+  BuildContext context,
+  ProviderContainer container,
+  DownloadGroup group,
+  DownloadsSort sort,
+) async {
+  if (group.tracks.isEmpty) return;
+  final l10n = AppLocalizations.of(context)!;
+  final resolve = container.read(playVideoIdUseCaseProvider);
+  final player = container.read(playerStateProvider.notifier);
+  final feedback = container.read(actionFeedbackProvider.notifier);
+  final ordered = sortDownloadTracks(group.tracks, sort);
+  final resolved = await _resolveTracksForPlayback(resolve, ordered);
+  if (resolved.items.isEmpty) return;
+  await player.addAllToQueue(resolved.items);
+  feedback.report(
+    group.kind == DownloadGroupKind.podcast
+        ? l10n.addedEpisodesToQueue(resolved.items.length)
+        : l10n.addedToQueue(resolved.items.length),
+  );
 }
 
 /// Appends all tracks in [group] to the playback queue in the active sort order.
@@ -110,11 +241,13 @@ Future<void> enqueueDownloadGroup(
 ) async {
   if (group.tracks.isEmpty) return;
   final l10n = AppLocalizations.of(context)!;
+  final resolve = ref.read(playVideoIdUseCaseProvider);
+  final player = ref.read(playerStateProvider.notifier);
   final feedback = ref.read(actionFeedbackProvider.notifier);
   final ordered = sortDownloadTracks(group.tracks, sort);
-  final resolved = await _resolveTracksForPlayback(ref, ordered);
+  final resolved = await _resolveTracksForPlayback(resolve, ordered);
   if (resolved.items.isEmpty) return;
-  await ref.read(playerStateProvider.notifier).addAllToQueue(resolved.items);
+  await player.addAllToQueue(resolved.items);
   feedback.report(
     group.kind == DownloadGroupKind.podcast
         ? l10n.addedEpisodesToQueue(resolved.items.length)
@@ -134,6 +267,8 @@ Future<void> playAllDownloads(
   bool excludePodcasts = false,
 }) async {
   if (groups.isEmpty) return;
+  final resolve = ref.read(playVideoIdUseCaseProvider);
+  final player = ref.read(playerStateProvider.notifier);
   final sourceGroups = excludePodcasts
       ? () {
           final musicOnly = groups
@@ -149,18 +284,18 @@ Future<void> playAllDownloads(
   if (tracks.isEmpty) return;
   if (shuffle) tracks.shuffle();
 
-  final resolved = await _resolveTracksForPlayback(ref, tracks);
+  final resolved = await _resolveTracksForPlayback(resolve, tracks);
   if (resolved.items.isEmpty) return;
-  await ref.read(playerStateProvider.notifier).playNow(resolved.items);
+  await player.playNow(resolved.items);
 }
 
-/// Prompts for confirmation and deletes every track in [group].
-Future<void> confirmDeleteDownloadGroup(
+Future<void> _confirmDeleteDownloadGroupWithContainer(
   BuildContext context,
-  WidgetRef ref,
+  ProviderContainer container,
   DownloadGroup group,
 ) async {
   final l10n = AppLocalizations.of(context)!;
+  final notifier = container.read(activeDownloadsProvider.notifier);
   final name = group.kind == DownloadGroupKind.singles
       ? l10n.downloadSingles
       : group.name;
@@ -184,7 +319,42 @@ Future<void> confirmDeleteDownloadGroup(
     ),
   );
   if (confirm != true) return;
+  for (final track in group.tracks) {
+    await notifier.deleteDownload(track.videoId);
+  }
+}
+
+/// Prompts for confirmation and deletes every track in [group].
+Future<void> confirmDeleteDownloadGroup(
+  BuildContext context,
+  WidgetRef ref,
+  DownloadGroup group,
+) async {
+  final l10n = AppLocalizations.of(context)!;
   final notifier = ref.read(activeDownloadsProvider.notifier);
+  final name = group.kind == DownloadGroupKind.singles
+      ? l10n.downloadSingles
+      : group.name;
+  final confirm = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.deleteDownloadCollection),
+      content: Text(
+        l10n.deleteDownloadCollectionConfirm(group.tracks.length, name),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(l10n.delete),
+        ),
+      ],
+    ),
+  );
+  if (confirm != true) return;
   for (final track in group.tracks) {
     await notifier.deleteDownload(track.videoId);
   }
@@ -197,6 +367,7 @@ Future<void> confirmDeleteSingleDownload(
   DownloadModel download,
 ) async {
   final l10n = AppLocalizations.of(context)!;
+  final notifier = ref.read(activeDownloadsProvider.notifier);
   final confirm = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -215,9 +386,7 @@ Future<void> confirmDeleteSingleDownload(
     ),
   );
   if (confirm == true) {
-    await ref
-        .read(activeDownloadsProvider.notifier)
-        .deleteDownload(download.videoId);
+    await notifier.deleteDownload(download.videoId);
   }
 }
 
@@ -250,9 +419,14 @@ Future<void> openDownloadFolderOnDesktop(
   if (!Platform.isLinux) return;
   try {
     final customPath = ref.read(settingsProvider).downloadPath;
-    final basePath = (customPath != null && customPath.isNotEmpty)
-        ? customPath
-        : '${(await getDownloadsDirectory())?.path}/Sonora';
+    final String basePath;
+    if (customPath != null && customPath.isNotEmpty) {
+      basePath = customPath;
+    } else {
+      final downloadsDir = await getDownloadsDirectory();
+      if (downloadsDir == null) return;
+      basePath = '${downloadsDir.path}/Sonora';
+    }
     final dir = Directory(basePath);
     if (!await dir.exists()) {
       await dir.create(recursive: true);
@@ -288,6 +462,7 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final isOffline = ref.watch(isOfflineProvider);
+    final isTv = ref.watch(isAndroidTvProvider);
     final title = group.kind == DownloadGroupKind.singles
         ? l10n.downloadSingles
         : group.name;
@@ -350,16 +525,37 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
                       icon: LucideIcons.play,
                       label: l10n.playAll,
                       onTap: () {
+                        final rootContext = Navigator.of(
+                          context,
+                          rootNavigator: true,
+                        ).context;
+                        final container = ProviderScope.containerOf(
+                          rootContext,
+                          listen: false,
+                        );
                         Navigator.pop(context);
-                        playDownloadGroup(ref, group, sort);
+                        _playDownloadGroupWithContainer(container, group, sort);
                       },
                     ),
                     ActionTile(
                       icon: LucideIcons.shuffle,
                       label: l10n.shufflePlay,
                       onTap: () {
+                        final rootContext = Navigator.of(
+                          context,
+                          rootNavigator: true,
+                        ).context;
+                        final container = ProviderScope.containerOf(
+                          rootContext,
+                          listen: false,
+                        );
                         Navigator.pop(context);
-                        playDownloadGroup(ref, group, sort, shuffle: true);
+                        _playDownloadGroupWithContainer(
+                          container,
+                          group,
+                          sort,
+                          shuffle: true,
+                        );
                       },
                     ),
                     ActionTile(
@@ -370,8 +566,17 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
                           context,
                           rootNavigator: true,
                         ).context;
+                        final container = ProviderScope.containerOf(
+                          rootContext,
+                          listen: false,
+                        );
                         Navigator.pop(context);
-                        enqueueDownloadGroup(rootContext, ref, group, sort);
+                        _enqueueDownloadGroupWithContainer(
+                          rootContext,
+                          container,
+                          group,
+                          sort,
+                        );
                       },
                     ),
                   ],
@@ -406,7 +611,8 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
                         '/podcast/$collectionId',
                       ),
                     ),
-                  if (collectionId != null &&
+                  if (!isTv &&
+                      collectionId != null &&
                       group.kind == DownloadGroupKind.localPlaylist)
                     ActionTile(
                       icon: LucideIcons.listVideo,
@@ -426,6 +632,11 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
                           }
                         }
                         final nav = Navigator.of(context, rootNavigator: true);
+                        final router = GoRouter.maybeOf(context);
+                        final container = ProviderScope.containerOf(
+                          nav.context,
+                          listen: false,
+                        );
                         Navigator.pop(context);
                         if (target != null) {
                           final resolved = target;
@@ -438,7 +649,10 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
                             ),
                           );
                         } else {
-                          context.go('/library');
+                          container
+                              .read(librarySourceProvider.notifier)
+                              .update(LibrarySource.local);
+                          router?.go('/library');
                         }
                       },
                     ),
@@ -452,8 +666,16 @@ class _DownloadGroupMenuSheet extends ConsumerWidget {
                           context,
                           rootNavigator: true,
                         ).context;
+                        final container = ProviderScope.containerOf(
+                          rootContext,
+                          listen: false,
+                        );
                         Navigator.pop(context);
-                        confirmDeleteDownloadGroup(rootContext, ref, group);
+                        _confirmDeleteDownloadGroupWithContainer(
+                          rootContext,
+                          container,
+                          group,
+                        );
                       },
                     ),
                   const SizedBox(height: 8),

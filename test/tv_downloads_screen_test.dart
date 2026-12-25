@@ -7,6 +7,7 @@ import 'package:sonora/domain/usecases/player/play_video_id_use_case.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 import 'package:sonora/presentation/features/tv/screens/tv_downloads_screen.dart';
 import 'package:sonora/presentation/providers/android_tv_provider.dart';
+import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/download_provider.dart';
 import 'package:sonora/presentation/providers/play_video_id_use_case_provider.dart';
 import 'package:sonora/presentation/providers/player_provider.dart';
@@ -32,11 +33,17 @@ class _RecordingPlayer extends PlayerNotifier {
 
 class _FakeActiveDownloads extends DownloadsNotifier {
   final Map<String, ActiveDownload> initial;
+  final List<String> retriedIds = [];
 
   _FakeActiveDownloads(this.initial);
 
   @override
   Map<String, ActiveDownload> build() => initial;
+
+  @override
+  Future<void> retry(String videoId) async {
+    retriedIds.add(videoId);
+  }
 }
 
 void main() {
@@ -92,7 +99,9 @@ void main() {
   Future<ProviderContainer> pumpTvDownloads(
     WidgetTester tester, {
     bool embedded = false,
+    bool isOffline = false,
     Map<String, ActiveDownload> active = const {},
+    _FakeActiveDownloads? activeNotifier,
   }) async {
     tester.view.physicalSize = const Size(960, 540);
     tester.view.devicePixelRatio = 1.0;
@@ -103,11 +112,12 @@ void main() {
       ProviderScope(
         overrides: [
           isAndroidTvProvider.overrideWithValue(true),
+          isOfflineProvider.overrideWithValue(isOffline),
           allDownloadsProvider.overrideWith(
             (ref) => Stream.value(sampleDownloads),
           ),
           activeDownloadsProvider.overrideWith(
-            () => _FakeActiveDownloads(active),
+            () => activeNotifier ?? _FakeActiveDownloads(active),
           ),
           playVideoIdUseCaseProvider.overrideWithValue(
             _FakePlayVideoIdUseCase(),
@@ -272,4 +282,38 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('disables Retry failed and row retry on TV when offline', (
+    tester,
+  ) async {
+    final fakeActive = _FakeActiveDownloads({
+      'err-off': const ActiveDownload(
+        videoId: 'err-off',
+        title: 'Offline TV Track',
+        artist: 'Artist X',
+        status: DownloadStatus.error,
+        error: DownloadError.network,
+      ),
+    });
+
+    final container = await pumpTvDownloads(
+      tester,
+      embedded: true,
+      isOffline: true,
+      activeNotifier: fakeActive,
+    );
+
+    container
+        .read(downloadsNavTabProvider.notifier)
+        .update(DownloadsNavTab.active);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Retry failed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Offline TV Track'));
+    await tester.pumpAndSettle();
+
+    expect(fakeActive.retriedIds, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
 }

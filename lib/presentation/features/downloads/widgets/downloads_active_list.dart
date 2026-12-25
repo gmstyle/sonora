@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/extensions/duration_ext.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../providers/connectivity_provider.dart';
 import '../../../providers/download_provider.dart';
 import '../../../shared/widgets/thumbnail_widget.dart';
-import 'completed_downloads_view.dart';
+import 'download_group_actions.dart';
 
 /// Scrollable list of in-flight, queued, completed, and failed downloads.
 class ActiveDownloadsView extends ConsumerWidget {
@@ -59,6 +60,7 @@ class _ActiveDownloadsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isOffline = ref.watch(isOfflineProvider);
     final batches = ref.watch(downloadBatchesProvider);
     final groups = _groupActive(activeDownloads, batches);
     final showCancelAll = groups.length > 1;
@@ -82,9 +84,11 @@ class _ActiveDownloadsSection extends StatelessWidget {
                 ),
                 if (hasFailed)
                   TextButton(
-                    onPressed: () => ref
-                        .read(activeDownloadsProvider.notifier)
-                        .retryAllFailed(),
+                    onPressed: isOffline
+                        ? null
+                        : () => ref
+                              .read(activeDownloadsProvider.notifier)
+                              .retryAllFailed(),
                     child: Text(l10n.retryFailedDownloads),
                   ),
                 if (showCancelAll)
@@ -117,9 +121,11 @@ class _ActiveDownloadsSection extends StatelessWidget {
                       (d) => d.status == DownloadStatus.error,
                     ))
                       TextButton(
-                        onPressed: () => ref
-                            .read(activeDownloadsProvider.notifier)
-                            .retryBatchFailed(group.batchId!),
+                        onPressed: isOffline
+                            ? null
+                            : () => ref
+                                  .read(activeDownloadsProvider.notifier)
+                                  .retryBatchFailed(group.batchId!),
                         child: Text(l10n.retryFailedDownloads),
                       ),
                     TextButton(
@@ -414,12 +420,20 @@ class _ActiveDownloadTile extends StatelessWidget {
           size: 24,
         );
       case DownloadStatus.error:
+        final isOffline = ref.watch(isOfflineProvider);
         return IconButton(
           key: const ValueKey('retry'),
-          icon: Icon(LucideIcons.refreshCw, color: theme.colorScheme.error),
-          onPressed: () => ref
-              .read(activeDownloadsProvider.notifier)
-              .retry(download.videoId),
+          icon: Icon(
+            LucideIcons.refreshCw,
+            color: isOffline
+                ? theme.colorScheme.onSurfaceVariant
+                : theme.colorScheme.error,
+          ),
+          onPressed: isOffline
+              ? null
+              : () => ref
+                    .read(activeDownloadsProvider.notifier)
+                    .retry(download.videoId),
           visualDensity: VisualDensity.compact,
         );
     }

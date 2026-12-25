@@ -22,7 +22,7 @@ class DownloadsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(isAndroidTvProvider)) {
-      return const TvDownloadsScreen();
+      return TvDownloadsScreen(embedded: embedded);
     }
     final activeDownloads = ref.watch(activeDownloadsProvider);
     final allDownloadsAsync = ref.watch(allDownloadsProvider);

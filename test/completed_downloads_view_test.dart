@@ -35,11 +35,23 @@ class _RecordingPlayer extends PlayerNotifier {
 
 class _FakeActiveDownloads extends DownloadsNotifier {
   final Map<String, ActiveDownload> initial;
+  final List<String> deletedIds = [];
+  final List<String> retriedIds = [];
 
   _FakeActiveDownloads(this.initial);
 
   @override
   Map<String, ActiveDownload> build() => initial;
+
+  @override
+  Future<void> deleteDownload(String videoId) async {
+    deletedIds.add(videoId);
+  }
+
+  @override
+  Future<void> retry(String videoId) async {
+    retriedIds.add(videoId);
+  }
 }
 
 void main() {
@@ -89,6 +101,7 @@ void main() {
     required Size size,
     bool initialGridView = true,
     Map<String, ActiveDownload> active = const {},
+    _FakeActiveDownloads? activeNotifier,
     List extraOverrides = const [],
   }) async {
     SharedPreferences.setMockInitialValues({
@@ -109,7 +122,7 @@ void main() {
             (ref) => Stream.value(sampleDownloads),
           ),
           activeDownloadsProvider.overrideWith(
-            () => _FakeActiveDownloads(active),
+            () => activeNotifier ?? _FakeActiveDownloads(active),
           ),
           isOfflineProvider.overrideWithValue(false),
           playVideoIdUseCaseProvider.overrideWithValue(
@@ -332,4 +345,84 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Full Circle'), findsOneWidget);
   });
+
+  testWidgets(
+    'deleting collection from group menu does not use disposed WidgetRef',
+    (tester) async {
+      final fakeDownloads = _FakeActiveDownloads(const {});
+      await pumpView(
+        tester,
+        isCompact: false,
+        size: const Size(1280, 900),
+        initialGridView: false,
+        activeNotifier: fakeDownloads,
+      );
+
+      // Open album context menu and tap Delete collection.
+      await tester.tap(find.byIcon(LucideIcons.ellipsisVertical).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete collection'));
+      await tester.pumpAndSettle();
+
+      // Confirm inside AlertDialog after menu sheet has popped.
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(fakeDownloads.deletedIds, unorderedEquals(['t1', 't2']));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'ActiveDownloadsView disables Retry and Retry failed when offline',
+    (tester) async {
+      final fakeDownloads = _FakeActiveDownloads({
+        'err1': const ActiveDownload(
+          videoId: 'err1',
+          title: 'Offline Failed Track',
+          artist: 'Artist',
+          status: DownloadStatus.error,
+          error: DownloadError.network,
+          batchId: 'album:off',
+          batchName: 'Offline Album',
+          batchTotal: 1,
+        ),
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isOfflineProvider.overrideWithValue(true),
+            activeDownloadsProvider.overrideWith(() => fakeDownloads),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(
+              body: ActiveDownloadsView(horizontalPadding: 16),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final retryButtons = tester.widgetList<TextButton>(
+        find.widgetWithText(TextButton, 'Retry failed'),
+      );
+      expect(retryButtons, isNotEmpty);
+      for (final btn in retryButtons) {
+        expect(btn.onPressed, isNull);
+      }
+
+      final rowRetry = tester.widget<IconButton>(
+        find.byKey(const ValueKey('retry')),
+      );
+      expect(rowRetry.onPressed, isNull);
+      expect(fakeDownloads.retriedIds, isEmpty);
+    },
+  );
 }

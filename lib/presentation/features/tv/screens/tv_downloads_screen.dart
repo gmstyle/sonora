@@ -6,13 +6,14 @@ import '../../../../domain/models/download_group.dart';
 import '../../../../domain/models/library_models.dart';
 import '../../../../domain/utils/download_grouping.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../providers/connectivity_provider.dart';
 import '../../../providers/download_provider.dart';
 import '../../../providers/player_provider.dart';
 import '../../../shared/widgets/context_menu_sheet.dart';
 import '../../../shared/widgets/empty_state_widget.dart';
 import '../../../shared/widgets/error_retry_widget.dart';
 import '../../../shared/widgets/thumbnail_widget.dart';
-import '../../downloads/widgets/completed_downloads_view.dart';
+import '../../downloads/widgets/download_group_actions.dart';
 import '../tv_metrics.dart';
 import '../tv_shell_focus.dart';
 import '../widgets/tv_focusable.dart';
@@ -675,6 +676,7 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
   ) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final isOffline = ref.watch(isOfflineProvider);
     final items = [
       for (final d in active.values)
         if (d.status == DownloadStatus.downloading) d,
@@ -709,9 +711,11 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
                 TvFocusable(
                   focusNode: _firstContentFocus,
                   onLeftAtEdge: () => TvShellFocus.requestSidebar(context),
-                  onSelect: () => ref
-                      .read(activeDownloadsProvider.notifier)
-                      .retryAllFailed(),
+                  onSelect: isOffline
+                      ? null
+                      : () => ref
+                            .read(activeDownloadsProvider.notifier)
+                            .retryAllFailed(),
                   borderRadius: BorderRadius.circular(999),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -719,13 +723,17 @@ class _TvDownloadsScreenState extends ConsumerState<TvDownloadsScreen> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: cs.primary,
+                      color: isOffline
+                          ? TvColors.surfaceButton.withValues(alpha: 0.5)
+                          : cs.primary,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       l10n.retryFailedDownloads,
                       style: TextStyle(
-                        color: cs.onPrimary,
+                        color: isOffline
+                            ? TvColors.textSecondary
+                            : cs.onPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -814,6 +822,7 @@ class _TvActiveDownloadRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    final isOffline = ref.watch(isOfflineProvider);
     final isError = download.status == DownloadStatus.error;
     final isDone = download.status == DownloadStatus.completed;
     final isDownloading = download.status == DownloadStatus.downloading;
@@ -834,7 +843,7 @@ class _TvActiveDownloadRow extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: TvFocusable(
         onLeftAtEdge: onLeftAtEdge,
-        onSelect: isDone
+        onSelect: isDone || (isError && isOffline)
             ? null
             : () {
                 final notifier = ref.read(activeDownloadsProvider.notifier);
@@ -902,7 +911,7 @@ class _TvActiveDownloadRow extends ConsumerWidget {
                     : LucideIcons.x,
                 size: 20,
                 color: isError
-                    ? cs.error
+                    ? (isOffline ? TvColors.textSecondary : cs.error)
                     : isDone
                     ? cs.primary
                     : TvColors.textSecondary,

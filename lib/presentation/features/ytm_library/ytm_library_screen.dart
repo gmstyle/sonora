@@ -18,7 +18,7 @@ class YtmLibraryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(isAndroidTvProvider)) {
-      return const TvYtmLibraryScreen();
+      return TvYtmLibraryScreen(embedded: embedded);
     }
     if (!ref.watch(youtubeAccountProvider).signedIn) {
       return YtmSignedOutView(embedded: embedded);

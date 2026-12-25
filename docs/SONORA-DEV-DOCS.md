@@ -218,11 +218,11 @@ lib/
         │   ├── layouts/                  # library_mobile_layout.dart, library_tablet_layout.dart, library_wide_layout.dart
         │   └── widgets/                  # library_source_bar, library_split_layout, tab views (incl. podcasts_tab, history_tab with selective removal/range clear/pagination, sonora_wrapped_view)
         ├── stats/                        # Top-level adaptive StatsScreen (/stats) + widgets/ (stats_summary_cards, stats_ranking_cards, stats_charts)
-        ├── downloads/                    # DownloadsScreen (embedded in LibraryScreen on non-TV; standalone on TV): active batches + completed groups
+        ├── downloads/                    # DownloadsScreen (embedded in LibraryScreen across all platforms): completed_downloads_view, download_group_actions, downloads_active_list, downloads_filter_controls
         ├── ask/                          # AskScreen (/ask top-level tab on mobile/tablet/wide; hidden on TV) + AskChatNotifier + Rich Cards + Guided Sheets + Follow-up Chips + Pulse Drops
-        ├── ytm_library/                  # YtmLibraryScreen (embedded in LibraryScreen on non-TV; standalone on TV) + YtmLibraryFeedNotifier + split/mobile layouts + playlist create/rename dialog
-        ├── settings/                     # SettingsScreen (/settings branch opened from unified Profile Hub on non-TV; direct sidebar entry on TV) + 3 layouts + local_sync_panel + youtube_login_* + device_link_*
-        └── tv/                           # Android TV 10-foot UI (TvShell, TvYoutubeAccountDialog, TvYtmLibraryScreen, dedicated TV screens & widgets)
+        ├── ytm_library/                  # YtmLibraryScreen (embedded in LibraryScreen across all platforms) + YtmLibraryFeedNotifier + split/mobile layouts + playlist create/rename dialog
+        ├── settings/                     # SettingsScreen (/settings branch opened from unified Profile & Settings Hub on all platforms) + 3 layouts + local_sync_panel + youtube_login_* + device_link_*
+        └── tv/                           # Android TV 10-foot UI (TvShell, TvYoutubeAccountDialog, TvLibraryScreen hub, TvYtmLibraryScreen, TvDownloadsScreen, TvDownloadCollectionScreen, dedicated TV screens & widgets)
 ```
 
 At repository root, `workers/ask-proxy/` hosts the TypeScript Cloudflare Worker proxy backed by Cloudflare Secrets Store and Workers KV (see §24).
