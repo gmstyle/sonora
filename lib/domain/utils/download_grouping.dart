@@ -145,9 +145,7 @@ List<DownloadGroup> groupCompletedDownloads(List<DownloadModel> downloads) {
           key: b.key,
           kind: b.kind,
           name: b.name,
-          artist: b.kind == DownloadGroupKind.album
-              ? resolveAlbumGroupArtist(b.tracks)
-              : null,
+          artist: _resolveGroupArtist(b),
           tracks: List<DownloadModel>.unmodifiable(b.tracks),
         ),
       )
@@ -232,4 +230,146 @@ class _MutableGroup {
   final List<DownloadModel> tracks = [];
 
   _MutableGroup({required this.key, required this.kind, required this.name});
+}
+
+String? _resolveGroupArtist(_MutableGroup group) {
+  if (group.kind == DownloadGroupKind.album) {
+    return resolveAlbumGroupArtist(group.tracks);
+  }
+  if (group.kind == DownloadGroupKind.podcast) {
+    final author = resolveAlbumGroupArtist(group.tracks);
+    if (author == null) return null;
+    if (author.toLowerCase() == group.name.trim().toLowerCase()) return null;
+    return author;
+  }
+  return null;
+}
+
+/// Latest `downloadedAt` across [group]'s tracks (epoch 0 when none are set).
+DateTime latestDownloadGroupAt(DownloadGroup group) {
+  var latest = DateTime.fromMillisecondsSinceEpoch(0);
+  for (final track in group.tracks) {
+    final dt = track.downloadedAt;
+    if (dt != null && dt.isAfter(latest)) {
+      latest = dt;
+    }
+  }
+  return latest;
+}
+
+/// High-level filter categories exposed in the Downloads UI.
+enum DownloadFilterCategory { all, albums, playlists, podcasts, singles }
+
+/// Maps a [DownloadGroupKind] into its UI filter bucket.
+DownloadFilterCategory downloadFilterCategoryForKind(DownloadGroupKind kind) {
+  return switch (kind) {
+    DownloadGroupKind.album => DownloadFilterCategory.albums,
+    DownloadGroupKind.playlist ||
+    DownloadGroupKind.localPlaylist ||
+    DownloadGroupKind.inferred => DownloadFilterCategory.playlists,
+    DownloadGroupKind.podcast => DownloadFilterCategory.podcasts,
+    DownloadGroupKind.singles => DownloadFilterCategory.singles,
+  };
+}
+
+/// Filters [groups] by [category] and case-insensitive [query].
+///
+/// When [query] matches a group's name or artist, the entire group is kept.
+/// Otherwise only matching tracks inside the group are retained.
+List<DownloadGroup> filterDownloadGroups(
+  List<DownloadGroup> groups, {
+  DownloadFilterCategory category = DownloadFilterCategory.all,
+  String query = '',
+}) {
+  final q = query.trim().toLowerCase();
+  final result = <DownloadGroup>[];
+
+  for (final group in groups) {
+    if (category != DownloadFilterCategory.all &&
+        downloadFilterCategoryForKind(group.kind) != category) {
+      continue;
+    }
+    if (q.isEmpty) {
+      result.add(group);
+      continue;
+    }
+
+    final groupMatches =
+        group.name.toLowerCase().contains(q) ||
+        (group.artist?.toLowerCase().contains(q) ?? false);
+    if (groupMatches) {
+      result.add(group);
+      continue;
+    }
+
+    final matchingTracks = group.tracks
+        .where(
+          (t) =>
+              t.title.toLowerCase().contains(q) ||
+              t.artist.toLowerCase().contains(q),
+        )
+        .toList();
+    if (matchingTracks.isNotEmpty) {
+      result.add(
+        DownloadGroup(
+          key: group.key,
+          kind: group.kind,
+          name: group.name,
+          artist: group.artist,
+          tracks: List<DownloadModel>.unmodifiable(matchingTracks),
+        ),
+      );
+    }
+  }
+
+  return result;
+}
+
+/// Aggregated track count and disk usage for one [DownloadFilterCategory].
+class DownloadCategoryStorageSummary {
+  final DownloadFilterCategory category;
+  final int groupCount;
+  final int trackCount;
+  final int totalBytes;
+
+  const DownloadCategoryStorageSummary({
+    required this.category,
+    required this.groupCount,
+    required this.trackCount,
+    required this.totalBytes,
+  });
+}
+
+/// Computes non-empty storage summaries ordered as albums, playlists,
+/// podcasts, singles.
+List<DownloadCategoryStorageSummary> summarizeDownloadsByCategory(
+  List<DownloadGroup> groups,
+) {
+  const order = [
+    DownloadFilterCategory.albums,
+    DownloadFilterCategory.playlists,
+    DownloadFilterCategory.podcasts,
+    DownloadFilterCategory.singles,
+  ];
+  final groupCounts = <DownloadFilterCategory, int>{};
+  final trackCounts = <DownloadFilterCategory, int>{};
+  final byteTotals = <DownloadFilterCategory, int>{};
+
+  for (final group in groups) {
+    final category = downloadFilterCategoryForKind(group.kind);
+    groupCounts[category] = (groupCounts[category] ?? 0) + 1;
+    trackCounts[category] = (trackCounts[category] ?? 0) + group.tracks.length;
+    byteTotals[category] = (byteTotals[category] ?? 0) + group.totalBytes;
+  }
+
+  return [
+    for (final category in order)
+      if ((trackCounts[category] ?? 0) > 0)
+        DownloadCategoryStorageSummary(
+          category: category,
+          groupCount: groupCounts[category] ?? 0,
+          trackCount: trackCounts[category] ?? 0,
+          totalBytes: byteTotals[category] ?? 0,
+        ),
+  ];
 }

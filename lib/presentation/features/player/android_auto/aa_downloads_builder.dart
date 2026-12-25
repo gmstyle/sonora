@@ -9,17 +9,55 @@ import 'aa_content_mapper.dart';
 import 'aa_content_styles.dart';
 import 'aa_media_id.dart';
 
+/// Maximum number of singles shown directly in the Android Auto Downloads root
+/// before collapsing them into a single browsable "Singles" entry.
+const int kAaInlineSinglesThreshold = 6;
+
 /// Builds the grouped Android Auto Downloads tab reusing [groupCompletedDownloads].
 class AaDownloadsBuilder {
   final LibraryRepository _libraryRepo;
+  final Future<bool> Function(String path)? fileExists;
 
-  AaDownloadsBuilder(this._libraryRepo);
+  AaDownloadsBuilder(this._libraryRepo, {this.fileExists});
 
   Future<List<DownloadModel>> getCompletedDownloads() async {
     final all = await _libraryRepo.getAllDownloads();
-    return all
+    final completed = all
         .where((d) => d.status == 'completed' && d.localPath != null)
-        .toList(growable: false);
+        .toList();
+
+    final existsCheck = fileExists;
+    final available = <DownloadModel>[];
+    if (existsCheck == null) {
+      available.addAll(completed);
+    } else {
+      for (final d in completed) {
+        try {
+          if (await existsCheck(d.localPath!)) {
+            available.add(d);
+          }
+        } catch (_) {}
+      }
+    }
+
+    available.sort((a, b) {
+      final aDt = a.downloadedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDt = b.downloadedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final byDate = bDt.compareTo(aDt);
+      if (byDate != 0) return byDate;
+      final aIdx = a.collectionIndex;
+      final bIdx = b.collectionIndex;
+      if (aIdx != null && bIdx != null) {
+        final byIdx = aIdx.compareTo(bIdx);
+        if (byIdx != 0) return byIdx;
+      } else if (aIdx != null) {
+        return -1;
+      } else if (bIdx != null) {
+        return 1;
+      }
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    });
+    return available;
   }
 
   /// Sorts tracks within a download group by `collectionIndex` ascending,
@@ -41,7 +79,16 @@ class AaDownloadsBuilder {
 
   Future<List<DownloadGroup>> getGroups() async {
     final completed = await getCompletedDownloads();
-    return groupCompletedDownloads(completed);
+    final groups = List<DownloadGroup>.of(groupCompletedDownloads(completed));
+    groups.sort((a, b) {
+      final byKind = a.kind.index.compareTo(b.kind.index);
+      if (byKind != 0) return byKind;
+      final byDate = latestDownloadGroupAt(b)
+          .compareTo(latestDownloadGroupAt(a));
+      if (byDate != 0) return byDate;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return groups;
   }
 
   Future<DownloadGroup?> findGroup(String groupKey) async {
@@ -83,6 +130,23 @@ class AaDownloadsBuilder {
 
     for (final group in groups) {
       if (group.kind == DownloadGroupKind.singles) {
+        if (group.tracks.length > kAaInlineSinglesThreshold) {
+          items.add(
+            MediaItem(
+              id: AaMediaId.downloadGroup(group.key),
+              title: l10n.aaSingleTracks,
+              displaySubtitle: l10n.songCount(group.tracks.length),
+              artUri: AaContentStyles.drawableUri('cover_downloads'),
+              playable: false,
+              extras: AaContentStyles.styleExtras(
+                browsable: AaContentStyles.styleList,
+                playable: AaContentStyles.styleList,
+                groupTitle: l10n.aaSingleTracks,
+              ),
+            ),
+          );
+          continue;
+        }
         final tracks = sortGroupTracks(group);
         for (var i = 0; i < tracks.length; i++) {
           items.add(
@@ -110,6 +174,9 @@ class AaDownloadsBuilder {
         DownloadGroupKind.podcast => 'cover_podcasts',
         _ => 'cover_downloads',
       };
+      final countLabel = group.kind == DownloadGroupKind.podcast
+          ? l10n.episodeCount(group.tracks.length)
+          : l10n.songCount(group.tracks.length);
       final thumb = group.thumbnailUrl;
       items.add(
         MediaItem(
@@ -117,7 +184,7 @@ class AaDownloadsBuilder {
           title: group.name,
           displaySubtitle: [
             if (group.artist != null) group.artist!,
-            l10n.songCount(group.tracks.length),
+            countLabel,
           ].join(' · '),
           artUri: thumb != null
               ? Uri.tryParse(thumb)

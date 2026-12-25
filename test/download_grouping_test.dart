@@ -325,4 +325,153 @@ void main() {
       expect(groups.every((g) => g.artist == null), isTrue);
     });
   });
+
+  group('DownloadGroup.collectionId and podcast artist', () {
+    test('extracts collectionId for collection groups only', () {
+      final groups = groupCompletedDownloads([
+        _dl(
+          videoId: 'a',
+          collectionId: 'MPREb_123',
+          collectionType: 'album',
+          collectionName: 'Album',
+        ),
+        _dl(
+          videoId: 'p',
+          collectionId: 'MPSP_456',
+          collectionType: 'podcast',
+          collectionName: 'Show',
+        ),
+        _dl(
+          videoId: 'l',
+          collectionId: '42',
+          collectionType: 'localPlaylist',
+          collectionName: 'Roadtrip',
+        ),
+        _dl(
+          videoId: 'i',
+          localPath: '/storage/Downloads/Sonora/Late Night/i.m4a',
+        ),
+        _dl(videoId: 's', localPath: '/storage/Downloads/Sonora/s.m4a'),
+      ]);
+      final byKind = {for (final g in groups) g.kind: g};
+      expect(byKind[DownloadGroupKind.album]!.collectionId, 'MPREb_123');
+      expect(byKind[DownloadGroupKind.podcast]!.collectionId, 'MPSP_456');
+      expect(byKind[DownloadGroupKind.localPlaylist]!.collectionId, '42');
+      expect(byKind[DownloadGroupKind.inferred]!.collectionId, isNull);
+      expect(byKind[DownloadGroupKind.singles]!.collectionId, isNull);
+    });
+
+    test('resolves podcast author only when distinct from show name', () {
+      final withAuthor = groupCompletedDownloads([
+        _dl(
+          videoId: 'e1',
+          artist: 'Host Name',
+          collectionId: 'MPSP_1',
+          collectionType: 'podcast',
+          collectionName: 'Cool Show',
+        ),
+      ]);
+      expect(withAuthor.single.artist, 'Host Name');
+
+      final sameAsShow = groupCompletedDownloads([
+        _dl(
+          videoId: 'e2',
+          artist: 'Cool Show',
+          collectionId: 'MPSP_1',
+          collectionType: 'podcast',
+          collectionName: 'Cool Show',
+        ),
+      ]);
+      expect(sameAsShow.single.artist, isNull);
+    });
+  });
+
+  group('filterDownloadGroups and summarizeDownloadsByCategory', () {
+    final albumGroup = DownloadGroup(
+      key: 'album:1',
+      kind: DownloadGroupKind.album,
+      name: 'Full Circle',
+      artist: 'Jamilah Barry',
+      tracks: [
+        _dl(
+          videoId: 't1',
+          title: 'Intro',
+          artist: 'Jamilah Barry',
+          fileSize: 100,
+        ),
+        _dl(
+          videoId: 't2',
+          title: 'Nightfall',
+          artist: 'Jamilah Barry',
+          fileSize: 200,
+        ),
+      ],
+    );
+    final playlistGroup = DownloadGroup(
+      key: 'playlist:1',
+      kind: DownloadGroupKind.playlist,
+      name: 'Chill Mix',
+      tracks: [
+        _dl(videoId: 'p1', title: 'Breeze', artist: 'LoFi Guy', fileSize: 50),
+      ],
+    );
+    final singlesGroup = DownloadGroup(
+      key: 'singles',
+      kind: DownloadGroupKind.singles,
+      name: 'Singles',
+      tracks: [
+        _dl(videoId: 's1', title: 'Special One', artist: 'Solo', fileSize: 25),
+      ],
+    );
+    final allGroups = [albumGroup, playlistGroup, singlesGroup];
+
+    test('filters by category', () {
+      expect(
+        filterDownloadGroups(
+          allGroups,
+          category: DownloadFilterCategory.albums,
+        ).map((g) => g.key),
+        ['album:1'],
+      );
+      expect(
+        filterDownloadGroups(
+          allGroups,
+          category: DownloadFilterCategory.playlists,
+        ).map((g) => g.key),
+        ['playlist:1'],
+      );
+      expect(
+        filterDownloadGroups(
+          allGroups,
+          category: DownloadFilterCategory.singles,
+        ).map((g) => g.key),
+        ['singles'],
+      );
+    });
+
+    test('group name or artist match keeps all tracks', () {
+      final res = filterDownloadGroups(allGroups, query: 'jamilah');
+      expect(res, hasLength(1));
+      expect(res.single.tracks, hasLength(2));
+    });
+
+    test('track-only match narrows tracks inside the group', () {
+      final res = filterDownloadGroups(allGroups, query: 'nightfall');
+      expect(res, hasLength(1));
+      expect(res.single.tracks.map((t) => t.videoId), ['t2']);
+    });
+
+    test('summarizes non-empty categories in canonical order', () {
+      final summary = summarizeDownloadsByCategory(allGroups);
+      expect(summary.map((s) => s.category), [
+        DownloadFilterCategory.albums,
+        DownloadFilterCategory.playlists,
+        DownloadFilterCategory.singles,
+      ]);
+      expect(summary[0].totalBytes, 300);
+      expect(summary[0].trackCount, 2);
+      expect(summary[1].totalBytes, 50);
+      expect(summary[2].totalBytes, 25);
+    });
+  });
 }

@@ -360,5 +360,119 @@ void main() {
         expect(trackTitles, ['Track 1', 'Track 2']);
       },
     );
+
+    test('Downloads orders albums newest first, collapses >6 singles, shows podcast episodes, and filters missing files', () async {
+      libraryRepo.downloads = [
+        DownloadModel(
+          videoId: 'old1',
+          title: 'Old Track',
+          artist: 'Old Band',
+          localPath: '/tmp/old1.m4a',
+          status: 'completed',
+          collectionType: 'album',
+          collectionId: 'alb_old',
+          collectionName: 'Old Album',
+          downloadedAt: DateTime(2026, 1, 1),
+        ),
+        DownloadModel(
+          videoId: 'new1',
+          title: 'New Track',
+          artist: 'New Band',
+          localPath: '/tmp/new1.m4a',
+          status: 'completed',
+          collectionType: 'album',
+          collectionId: 'alb_new',
+          collectionName: 'New Album',
+          downloadedAt: DateTime(2026, 6, 1),
+        ),
+        DownloadModel(
+          videoId: 'pod1',
+          title: 'Ep 1',
+          artist: 'Host',
+          localPath: '/tmp/pod1.m4a',
+          status: 'completed',
+          collectionType: 'podcast',
+          collectionId: 'MPSP1',
+          collectionName: 'Cool Show',
+          downloadedAt: DateTime(2026, 5, 1),
+        ),
+        DownloadModel(
+          videoId: 'pod2',
+          title: 'Ep 2',
+          artist: 'Host',
+          localPath: '/tmp/pod2.m4a',
+          status: 'completed',
+          collectionType: 'podcast',
+          collectionId: 'MPSP1',
+          collectionName: 'Cool Show',
+          downloadedAt: DateTime(2026, 5, 2),
+        ),
+        for (var i = 0; i < 7; i++)
+          DownloadModel(
+            videoId: 'sig$i',
+            title: 'Single $i',
+            artist: 'Solo',
+            localPath: '/tmp/sig$i.m4a',
+            status: 'completed',
+            downloadedAt: DateTime(2026, 2, i + 1),
+          ),
+        DownloadModel(
+          videoId: 'gone1',
+          title: 'Deleted File',
+          artist: 'Ghost',
+          localPath: '/tmp/missing.m4a',
+          status: 'completed',
+          downloadedAt: DateTime(2026, 7, 1),
+        ),
+      ];
+
+      final filteredController = AndroidAutoBrowserController(
+        musicRepo: musicRepo,
+        libraryRepo: libraryRepo,
+        playVideoIdUseCase: _FakePlayVideoIdUseCase(),
+        connectivity: connectivity,
+        isForcedOffline: () => forcedOffline,
+        prefs: prefs,
+        askStorageRepo: askStorageRepo,
+        userQueue: () => const [],
+        upNextQueue: () => const [],
+        currentMediaItem: () => null,
+        awaitReady: () async {},
+        playNow: (
+          items, {
+          int initialIndex = 0,
+          bool Function()? shouldAbort,
+        }) async {},
+        downloadFileExists: (path) async => path != '/tmp/missing.m4a',
+      );
+
+      final dlRoot = await filteredController.getChildren(AaMediaId.downloads);
+      final albums = dlRoot
+          .where((e) => e.id.contains('album%3A'))
+          .map((e) => e.title)
+          .toList();
+      expect(albums, ['New Album', 'Old Album']);
+
+      expect(dlRoot.any((e) => e.title == 'Deleted File'), isFalse);
+
+      final podcastItem = dlRoot.firstWhere(
+        (e) => e.id == AaMediaId.downloadGroup('podcast:MPSP1'),
+      );
+      expect(podcastItem.displaySubtitle, 'Host · 2 episodes');
+
+      final singlesNode = dlRoot.firstWhere(
+        (e) => e.id == AaMediaId.downloadGroup('singles'),
+      );
+      expect(singlesNode.playable, isFalse);
+      expect(singlesNode.displaySubtitle, '7 songs');
+
+      final singlesChildren = await filteredController.getChildren(
+        AaMediaId.downloadGroup('singles'),
+      );
+      final singleTracks = singlesChildren
+          .where((e) => AaMediaId.tryParsePlayTrack(e.id) != null)
+          .toList();
+      expect(singleTracks, hasLength(7));
+    });
   });
 }

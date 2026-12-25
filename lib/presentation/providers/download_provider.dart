@@ -234,6 +234,67 @@ final downloadsSortProvider =
       DownloadsSortNotifier.new,
     );
 
+/// Navigation tabs inside the unified Downloads library hub.
+enum DownloadsNavTab {
+  all,
+  albums,
+  playlists,
+  podcasts,
+  singles,
+  active;
+
+  DownloadFilterCategory? get filterCategory => switch (this) {
+    DownloadsNavTab.all => DownloadFilterCategory.all,
+    DownloadsNavTab.albums => DownloadFilterCategory.albums,
+    DownloadsNavTab.playlists => DownloadFilterCategory.playlists,
+    DownloadsNavTab.podcasts => DownloadFilterCategory.podcasts,
+    DownloadsNavTab.singles => DownloadFilterCategory.singles,
+    DownloadsNavTab.active => null,
+  };
+}
+
+class DownloadsNavTabNotifier extends Notifier<DownloadsNavTab> {
+  @override
+  DownloadsNavTab build() => DownloadsNavTab.all;
+
+  void update(DownloadsNavTab value) => state = value;
+
+  void reset() => state = DownloadsNavTab.all;
+}
+
+final downloadsNavTabProvider =
+    NotifierProvider<DownloadsNavTabNotifier, DownloadsNavTab>(
+      DownloadsNavTabNotifier.new,
+    );
+
+class OpenDownloadGroupKeyNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void open(String key) => state = key;
+
+  void close() => state = null;
+}
+
+final openDownloadGroupKeyProvider =
+    NotifierProvider<OpenDownloadGroupKeyNotifier, String?>(
+      OpenDownloadGroupKeyNotifier.new,
+    );
+
+class DownloadsSearchQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void update(String value) => state = value;
+
+  void clear() => state = '';
+}
+
+final downloadsSearchQueryProvider =
+    NotifierProvider<DownloadsSearchQueryNotifier, String>(
+      DownloadsSearchQueryNotifier.new,
+    );
+
 // ── Notifier internals ────────────────────────────────────────────────────
 
 class _DownloadRequest {
@@ -502,6 +563,32 @@ class DownloadsNotifier extends Notifier<Map<String, ActiveDownload>> {
       batchTotal: request.batchTotal,
       collectionIndex: request.collectionIndex,
     );
+  }
+
+  /// Retries all failed items belonging to [batchId].
+  void retryBatchFailed(String batchId) {
+    final ids = state.entries
+        .where(
+          (e) =>
+              e.value.batchId == batchId &&
+              e.value.status == DownloadStatus.error,
+        )
+        .map((e) => e.key)
+        .toList();
+    for (final id in ids) {
+      unawaited(retry(id));
+    }
+  }
+
+  /// Retries all failed items across batches and singles.
+  void retryAllFailed() {
+    final ids = state.entries
+        .where((e) => e.value.status == DownloadStatus.error)
+        .map((e) => e.key)
+        .toList();
+    for (final id in ids) {
+      unawaited(retry(id));
+    }
   }
 
   DownloadNotificationService get _notifications =>

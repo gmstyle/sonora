@@ -56,6 +56,10 @@ class DownloadProgressBanner extends ConsumerWidget {
         if (ref.read(isAndroidTvProvider)) {
           context.go('/downloads');
         } else {
+          ref.read(openDownloadGroupKeyProvider.notifier).close();
+          ref
+              .read(downloadsNavTabProvider.notifier)
+              .update(DownloadsNavTab.active);
           ref
               .read(librarySourceProvider.notifier)
               .update(LibrarySource.downloads);

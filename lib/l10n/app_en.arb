@@ -1641,5 +1641,16 @@
   "viewSongCredits": "View song credits",
   "songCredits": "Song credits",
   "songCreditsUnavailable": "No credits available for this track",
-  "songCreditsLoadFailed": "Failed to load song credits"
+  "songCreditsLoadFailed": "Failed to load song credits",
+  "retryFailedDownloads": "Retry failed",
+  "searchDownloadsHint": "Search downloads...",
+  "clearFilters": "Clear filters",
+  "downloadsStorageBreakdown": "Storage",
+  "openDownloadFolder": "Open download folder",
+  "episodeCount": "{count, plural, =1{1 episode} other{{count} episodes}}",
+  "@episodeCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

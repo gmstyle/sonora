@@ -1,10 +1,46 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sonora/domain/models/library_models.dart';
+import 'package:sonora/domain/usecases/player/play_video_id_use_case.dart';
 import 'package:sonora/l10n/app_localizations.dart';
 import 'package:sonora/presentation/features/downloads/widgets/completed_downloads_view.dart';
+import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/download_provider.dart';
+import 'package:sonora/presentation/providers/play_video_id_use_case_provider.dart';
+import 'package:sonora/presentation/providers/player_provider.dart';
+import 'package:sonora/presentation/providers/settings_provider.dart';
+
+class _FakePlayVideoIdUseCase extends Fake implements PlayVideoIdUseCase {
+  @override
+  Future<String> resolveUrl(String videoId) async => 'file:///tmp/$videoId.m4a';
+}
+
+class _RecordingPlayer extends PlayerNotifier {
+  List<MediaItem>? lastItems;
+  int? lastInitialIndex;
+
+  @override
+  PlayerState build() => const PlayerState();
+
+  @override
+  Future<void> playNow(List<MediaItem> items, {int initialIndex = 0}) async {
+    lastItems = items;
+    lastInitialIndex = initialIndex;
+  }
+}
+
+class _FakeActiveDownloads extends DownloadsNotifier {
+  final Map<String, ActiveDownload> initial;
+
+  _FakeActiveDownloads(this.initial);
+
+  @override
+  Map<String, ActiveDownload> build() => initial;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,11 +83,19 @@ void main() {
     ),
   ];
 
-  Future<void> pumpView(
+  Future<ProviderContainer> pumpView(
     WidgetTester tester, {
     required bool isCompact,
     required Size size,
+    bool initialGridView = true,
+    Map<String, ActiveDownload> active = const {},
+    List extraOverrides = const [],
   }) async {
+    SharedPreferences.setMockInitialValues({
+      'isLibraryGridView': initialGridView,
+    });
+    final prefs = await SharedPreferences.getInstance();
+
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -60,9 +104,19 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           allDownloadsProvider.overrideWith(
             (ref) => Stream.value(sampleDownloads),
           ),
+          activeDownloadsProvider.overrideWith(
+            () => _FakeActiveDownloads(active),
+          ),
+          isOfflineProvider.overrideWithValue(false),
+          playVideoIdUseCaseProvider.overrideWithValue(
+            _FakePlayVideoIdUseCase(),
+          ),
+          playerStateProvider.overrideWith(_RecordingPlayer.new),
+          ...extraOverrides,
         ],
         child: MaterialApp(
           locale: const Locale('en'),
@@ -71,37 +125,211 @@ void main() {
             ...GlobalMaterialLocalizations.delegates,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: isCompact
-                ? const CustomScrollView(slivers: [CompletedDownloadsSliver()])
-                : const CompletedDownloadsView(isCompact: false),
-          ),
+          home: Scaffold(body: CompletedDownloadsView(isCompact: isCompact)),
         ),
       ),
     );
     await tester.pumpAndSettle();
+    return ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
   }
 
-  testWidgets('compact view shows album artist and omits inferred artist', (
-    tester,
-  ) async {
-    await pumpView(tester, isCompact: true, size: const Size(400, 900));
+  testWidgets(
+    'compact mobile shows category chips and grid cards with artist',
+    (tester) async {
+      await pumpView(tester, isCompact: true, size: const Size(400, 900));
 
-    expect(find.text('Full Circle'), findsOneWidget);
-    expect(find.textContaining('Jamilah Barry'), findsOneWidget);
-    expect(find.text('Late Night'), findsOneWidget);
-    expect(find.textContaining('Folder Artist'), findsNothing);
-  });
+      expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Albums'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Playlists'), findsOneWidget);
+      expect(find.text('Full Circle'), findsOneWidget);
+      expect(find.text('Jamilah Barry'), findsOneWidget);
+      expect(find.text('Late Night'), findsOneWidget);
+      expect(find.textContaining('Folder Artist'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('split view shows album artist in master and detail header', (
+  testWidgets('split view shows category rail, search field, and grid toggle', (
     tester,
   ) async {
     await pumpView(tester, isCompact: false, size: const Size(1280, 900));
 
-    expect(find.text('Full Circle'), findsNWidgets(2));
-    // Master tile, detail header, and both track rows show Jamilah Barry.
-    expect(find.textContaining('Jamilah Barry'), findsNWidgets(4));
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Albums'), findsOneWidget);
+    expect(find.text('Playlists'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byIcon(LucideIcons.list), findsOneWidget);
+    expect(find.text('Active Downloads'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'toggling grid to list switches to clean rows without extra play button',
+    (tester) async {
+      await pumpView(tester, isCompact: false, size: const Size(1280, 900));
+
+      await tester.tap(find.byIcon(LucideIcons.list));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(LucideIcons.layoutGrid), findsOneWidget);
+      expect(find.byType(ListTile), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.ellipsisVertical), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.play), findsNothing);
+    },
+  );
+
+  testWidgets('search query filters groups and clear filters restores them', (
+    tester,
+  ) async {
+    await pumpView(tester, isCompact: true, size: const Size(400, 900));
+
+    await tester.enterText(find.byType(TextField), 'does-not-exist');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No results'), findsOneWidget);
+    expect(find.text('Clear filters'), findsOneWidget);
+
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Full Circle'), findsOneWidget);
     expect(find.text('Late Night'), findsOneWidget);
-    expect(find.textContaining('Folder Artist'), findsNothing);
+  });
+
+  testWidgets('category chip filters down to matching groups', (tester) async {
+    await pumpView(tester, isCompact: true, size: const Size(400, 900));
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Albums'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Full Circle'), findsOneWidget);
+    expect(find.text('Late Night'), findsNothing);
+  });
+
+  testWidgets(
+    'drilling into album shows Back, numbered tracks with overflow, and plays whole group from index 1',
+    (tester) async {
+      final container = await pumpView(
+        tester,
+        isCompact: false,
+        size: const Size(1280, 900),
+      );
+
+      await tester.tap(find.text('Full Circle'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.textContaining('Jamilah Barry'), findsWidgets);
+      expect(find.byIcon(LucideIcons.trash2), findsNothing);
+      // 1 header overflow + 2 track overflows.
+      expect(find.byIcon(LucideIcons.ellipsisVertical), findsNWidgets(3));
+
+      await tester.tap(find.text('Outro', findRichText: true));
+      await tester.pumpAndSettle();
+
+      final player =
+          container.read(playerStateProvider.notifier) as _RecordingPlayer;
+      expect(player.lastItems?.map((i) => i.title).toList(), [
+        'Intro',
+        'Outro',
+      ]);
+      expect(player.lastInitialIndex, 1);
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Late Night'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'detail overflow omits bar actions while list row overflow shows full menu',
+    (tester) async {
+      await pumpView(
+        tester,
+        isCompact: false,
+        size: const Size(1280, 900),
+        initialGridView: false,
+      );
+
+      // Open list row menu for Full Circle -> full menu.
+      await tester.tap(find.byIcon(LucideIcons.ellipsisVertical).first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Play all'), findsOneWidget);
+      expect(find.text('Shuffle play'), findsOneWidget);
+      expect(find.text('Add to Queue'), findsOneWidget);
+      expect(find.text('Go to Album'), findsOneWidget);
+      expect(find.text('Delete collection'), findsOneWidget);
+
+      Navigator.of(tester.element(find.text('Delete collection'))).pop();
+      await tester.pumpAndSettle();
+
+      // Drill into Full Circle and open detail header menu -> omits bar actions.
+      await tester.tap(find.text('Full Circle'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(LucideIcons.ellipsisVertical).first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Shuffle play'), findsNothing);
+      expect(find.text('Add to Queue'), findsNothing);
+      expect(find.text('Go to Album'), findsOneWidget);
+      expect(find.text('Delete collection'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'wide viewport shows Shuffle and Storage breakdown without idle Active Downloads or global Play all',
+    (tester) async {
+      await pumpView(tester, isCompact: false, size: const Size(1700, 900));
+
+      expect(find.text('Shuffle'), findsOneWidget);
+      expect(find.text('Storage'), findsOneWidget);
+      expect(find.text('3.0 MB'), findsOneWidget);
+      expect(find.text('Active Downloads'), findsNothing);
+      expect(find.text('Play all'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'active downloads tab appears when items are active/failed and shows Retry failed',
+    (tester) async {
+      await pumpView(
+        tester,
+        isCompact: false,
+        size: const Size(1280, 900),
+        active: {
+          'err1': const ActiveDownload(
+            videoId: 'err1',
+            title: 'Broken Track',
+            artist: 'Artist',
+            status: DownloadStatus.error,
+            error: DownloadError.network,
+            batchId: 'album:b',
+            batchName: 'Broken Album',
+            batchTotal: 1,
+          ),
+        },
+      );
+
+      expect(find.text('Active Downloads'), findsOneWidget);
+      await tester.tap(find.text('Active Downloads'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Retry failed'), findsWidgets);
+      expect(find.text('Broken Track'), findsOneWidget);
+    },
+  );
+
+  testWidgets('portrait and landscape tablet render cleanly without overflow', (
+    tester,
+  ) async {
+    await pumpView(tester, isCompact: false, size: const Size(700, 900));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Full Circle'), findsOneWidget);
+
+    await pumpView(tester, isCompact: false, size: const Size(1000, 800));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Full Circle'), findsOneWidget);
   });
 }

@@ -40,4 +40,15 @@ class DownloadGroup {
   }
 
   bool get isCollection => kind != DownloadGroupKind.singles;
+
+  /// Raw collection id extracted from [key], or `null` for inferred / singles.
+  String? get collectionId {
+    if (kind == DownloadGroupKind.inferred ||
+        kind == DownloadGroupKind.singles) {
+      return null;
+    }
+    final idx = key.indexOf(':');
+    if (idx <= 0 || idx >= key.length - 1) return null;
+    return key.substring(idx + 1);
+  }
 }

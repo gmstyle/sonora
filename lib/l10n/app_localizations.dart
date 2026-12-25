@@ -6347,6 +6347,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to load song credits'**
   String get songCreditsLoadFailed;
+
+  /// No description provided for @retryFailedDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry failed'**
+  String get retryFailedDownloads;
+
+  /// No description provided for @searchDownloadsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search downloads...'**
+  String get searchDownloadsHint;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get clearFilters;
+
+  /// No description provided for @downloadsStorageBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get downloadsStorageBreakdown;
+
+  /// No description provided for @openDownloadFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open download folder'**
+  String get openDownloadFolder;
+
+  /// No description provided for @episodeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 episode} other{{count} episodes}}'**
+  String episodeCount(int count);
 }
 
 class _AppLocalizationsDelegate

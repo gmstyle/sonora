@@ -37,6 +37,7 @@ class ContextMenuSheet {
     String? ytmSetVideoId,
     String? ytmHistoryFeedbackToken,
     VoidCallback? onRemoveFromHistory,
+    VoidCallback? onDeleteDownload,
   }) {
     return presentContextMenu(
       context,
@@ -60,6 +61,7 @@ class ContextMenuSheet {
         ytmSetVideoId: ytmSetVideoId,
         ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
         onRemoveFromHistory: onRemoveFromHistory,
+        onDeleteDownload: onDeleteDownload,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer' as dev;
+import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -421,6 +422,7 @@ class SonoraAudioHandler extends BaseAudioHandler {
       playNow: (items, {int initialIndex = 0, bool Function()? shouldAbort}) =>
           playNow(items, initialIndex: initialIndex, shouldAbort: shouldAbort),
       resumePlayback: play,
+      downloadFileExists: (path) => File(path).exists(),
     );
 
     _headlessCoordinator = HeadlessSessionCoordinator(

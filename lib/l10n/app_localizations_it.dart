@@ -3653,4 +3653,30 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get songCreditsLoadFailed =>
       'Impossibile caricare i crediti del brano';
+
+  @override
+  String get retryFailedDownloads => 'Riprova falliti';
+
+  @override
+  String get searchDownloadsHint => 'Cerca nei download...';
+
+  @override
+  String get clearFilters => 'Rimuovi filtri';
+
+  @override
+  String get downloadsStorageBreakdown => 'Spazio occupato';
+
+  @override
+  String get openDownloadFolder => 'Apri cartella download';
+
+  @override
+  String episodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodi',
+      one: '1 episodio',
+    );
+    return '$_temp0';
+  }
 }

@@ -48,6 +48,7 @@ class SongContextMenuSheet extends ConsumerWidget {
   final String? ytmSetVideoId;
   final String? ytmHistoryFeedbackToken;
   final VoidCallback? onRemoveFromHistory;
+  final VoidCallback? onDeleteDownload;
 
   const SongContextMenuSheet({
     super.key,
@@ -70,6 +71,7 @@ class SongContextMenuSheet extends ConsumerWidget {
     this.ytmSetVideoId,
     this.ytmHistoryFeedbackToken,
     this.onRemoveFromHistory,
+    this.onDeleteDownload,
   });
 
   String? _formatStat() {
@@ -143,7 +145,9 @@ class SongContextMenuSheet extends ConsumerWidget {
       ytmHistoryFeedbackToken: ytmHistoryFeedbackToken,
     );
     final hasDestructiveSection =
-        hasYtmDestructive || onRemoveFromHistory != null;
+        hasYtmDestructive ||
+        onRemoveFromHistory != null ||
+        onDeleteDownload != null;
 
     void startRadio() {
       final useCase = ref.read(startRadioUseCaseProvider);
@@ -526,6 +530,16 @@ class SongContextMenuSheet extends ConsumerWidget {
                         onTap: () {
                           Navigator.pop(context);
                           onRemoveFromHistory!();
+                        },
+                      ),
+                    if (onDeleteDownload != null)
+                      ActionTile(
+                        icon: LucideIcons.trash2,
+                        label: l10n.deleteDownload,
+                        destructive: true,
+                        onTap: () {
+                          Navigator.pop(context);
+                          onDeleteDownload!();
                         },
                       ),
                   ],

@@ -1455,5 +1455,16 @@
   "viewSongCredits": "Mostra crediti brano",
   "songCredits": "Crediti brano",
   "songCreditsUnavailable": "Nessun credito disponibile per questo brano",
-  "songCreditsLoadFailed": "Impossibile caricare i crediti del brano"
+  "songCreditsLoadFailed": "Impossibile caricare i crediti del brano",
+  "retryFailedDownloads": "Riprova falliti",
+  "searchDownloadsHint": "Cerca nei download...",
+  "clearFilters": "Rimuovi filtri",
+  "downloadsStorageBreakdown": "Spazio occupato",
+  "openDownloadFolder": "Apri cartella download",
+  "episodeCount": "{count, plural, =1{1 episodio} other{{count} episodi}}",
+  "@episodeCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

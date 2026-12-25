@@ -290,5 +290,54 @@ void main() {
       }
       await Future.wait(futures.skip(1));
     });
+
+    test('retryBatchFailed retries only errored items in that batch', () async {
+      fakeUseCase.failIds.addAll(['a0', 'a1', 'b0']);
+
+      await Future.wait([
+        enqueue('a0', batchId: 'album:a', batchName: 'A', batchTotal: 2),
+        enqueue('a1', batchId: 'album:a', batchName: 'A', batchTotal: 2),
+        enqueue('b0', batchId: 'album:b', batchName: 'B', batchTotal: 1),
+      ]);
+
+      expect(state()['a0']!.status, DownloadStatus.error);
+      expect(state()['a1']!.status, DownloadStatus.error);
+      expect(state()['b0']!.status, DownloadStatus.error);
+
+      fakeUseCase.failIds.clear();
+      notifier().retryBatchFailed('album:a');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state()['a0']!.status, DownloadStatus.downloading);
+      expect(state()['a1']!.status, DownloadStatus.downloading);
+      expect(state()['b0']!.status, DownloadStatus.error);
+
+      fakeUseCase.gateFor('a0').complete();
+      fakeUseCase.gateFor('a1').complete();
+      await Future<void>.delayed(Duration.zero);
+    });
+
+    test('retryAllFailed retries every errored download across batches and singles', () async {
+      fakeUseCase.failIds.addAll(['a0', 's0']);
+
+      await Future.wait([
+        enqueue('a0', batchId: 'album:a', batchName: 'A', batchTotal: 1),
+        enqueue('s0'),
+      ]);
+
+      expect(state()['a0']!.status, DownloadStatus.error);
+      expect(state()['s0']!.status, DownloadStatus.error);
+
+      fakeUseCase.failIds.clear();
+      notifier().retryAllFailed();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state()['a0']!.status, DownloadStatus.downloading);
+      expect(state()['s0']!.status, DownloadStatus.downloading);
+
+      fakeUseCase.gateFor('a0').complete();
+      fakeUseCase.gateFor('s0').complete();
+      await Future<void>.delayed(Duration.zero);
+    });
   });
 }

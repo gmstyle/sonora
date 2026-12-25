@@ -67,11 +67,15 @@ class AndroidAutoBrowserController {
     })
     playNow,
     Future<void> Function()? resumePlayback,
+    Future<bool> Function(String path)? downloadFileExists,
     Duration cacheTtl = const Duration(minutes: 3),
   }) : _isForcedOffline = isForcedOffline ?? (() => false),
        _isYtmSignedIn = isYtmSignedIn ?? _neverSignedIn {
     _cache = AaBrowseCache(musicRepo: musicRepo, prefs: prefs, ttl: cacheTtl);
-    _downloadsBuilder = AaDownloadsBuilder(libraryRepo);
+    _downloadsBuilder = AaDownloadsBuilder(
+      libraryRepo,
+      fileExists: downloadFileExists,
+    );
     _homeBuilder = AaHomeBuilder(
       libraryRepo: libraryRepo,
       cache: _cache,
