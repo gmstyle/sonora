@@ -31,6 +31,7 @@ Future<void> _pump(WidgetTester tester, HomeLayoutMetrics metrics) async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         statsProvider.overrideWith(_IdleStats.new),
+        activeWrappedYearProvider.overrideWithValue(null),
         askLlmReadyProvider.overrideWith((ref) async => false),
       ],
       child: MaterialApp(
@@ -124,6 +125,7 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           statsProvider.overrideWith(_IdleStats.new),
+          activeWrappedYearProvider.overrideWithValue(null),
           askLlmReadyProvider.overrideWith((ref) async => false),
         ],
         child: MaterialApp.router(

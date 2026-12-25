@@ -44,6 +44,31 @@ class WrappedNarrativeState {
   }
 }
 
+/// Builds [WrappedFacts] from an annual [StatsState] snapshot.
+WrappedFacts buildWrappedFacts(StatsState stats, {required String locale}) {
+  return WrappedFacts(
+    locale: locale,
+    year: stats.wrappedYear,
+    totalMinutes: stats.totalDurationMinutes,
+    podcastMinutes: stats.podcastDurationMinutes,
+    topArtistName: stats.topArtists.isNotEmpty
+        ? stats.topArtists.first.name
+        : null,
+    topArtistPlays: stats.topArtists.isNotEmpty
+        ? stats.topArtists.first.playCount
+        : null,
+    topSongTitle: stats.topSongs.isNotEmpty ? stats.topSongs.first.title : null,
+    topSongArtist: stats.topSongs.isNotEmpty
+        ? stats.topSongs.first.artist
+        : null,
+    topSongPlays: stats.topSongs.isNotEmpty
+        ? stats.topSongs.first.playCount
+        : null,
+    peakHourBand: WrappedFacts.peakHourBandFrom(stats.hourlyDistribution),
+    peakWeekday: WrappedFacts.peakWeekdayFrom(stats.weeklyDistribution),
+  );
+}
+
 class WrappedNarrativeNotifier extends Notifier<WrappedNarrativeState> {
   String? _fingerprint;
   var _generation = 0;
@@ -67,28 +92,7 @@ class WrappedNarrativeNotifier extends Notifier<WrappedNarrativeState> {
       return;
     }
 
-    final facts = WrappedFacts(
-      locale: locale,
-      totalMinutes: stats.totalDurationMinutes,
-      podcastMinutes: stats.podcastDurationMinutes,
-      topArtistName: stats.topArtists.isNotEmpty
-          ? stats.topArtists.first.name
-          : null,
-      topArtistPlays: stats.topArtists.isNotEmpty
-          ? stats.topArtists.first.playCount
-          : null,
-      topSongTitle: stats.topSongs.isNotEmpty
-          ? stats.topSongs.first.title
-          : null,
-      topSongArtist: stats.topSongs.isNotEmpty
-          ? stats.topSongs.first.artist
-          : null,
-      topSongPlays: stats.topSongs.isNotEmpty
-          ? stats.topSongs.first.playCount
-          : null,
-      peakHourBand: WrappedFacts.peakHourBandFrom(stats.hourlyDistribution),
-      peakWeekday: WrappedFacts.peakWeekdayFrom(stats.weeklyDistribution),
-    );
+    final facts = buildWrappedFacts(stats, locale: locale);
 
     final fp = facts.fingerprint;
     final inflight = _job;

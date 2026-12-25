@@ -172,20 +172,75 @@ class ImportBackupUseCase {
       }
     }
 
+    final existingPlayEvents = await libraryRepository.getPlayEvents(
+      limit: 10000,
+    );
+    final playEventKeys = existingPlayEvents
+        .map((e) => '${e.videoId}_${e.playedAt.millisecondsSinceEpoch}')
+        .toSet();
+
+    final hasPlayEvents = data.containsKey('playEvents');
+    if (hasPlayEvents) {
+      final playEvents =
+          (data['playEvents'] as List<dynamic>?)
+              ?.cast<Map<String, dynamic>>() ??
+          [];
+      for (final e in playEvents) {
+        final playedAt = DateTime.parse(e['playedAt'] as String);
+        final videoId = e['videoId'] as String;
+        final key = '${videoId}_${playedAt.millisecondsSinceEpoch}';
+        if (!playEventKeys.add(key)) continue;
+        await libraryRepository.insertPlayEvent(
+          videoId,
+          e['title'] as String,
+          e['artist'] as String,
+          thumbnailUrl: e['thumbnailUrl'] as String?,
+          duration: e['duration'] as int?,
+          playedAt: playedAt,
+          playCount: e['playCount'] as int? ?? 1,
+          isVideo: e['isVideo'] as bool? ?? false,
+          isExplicit: e['isExplicit'] as bool? ?? false,
+          contentType: e['contentType'] as String? ?? 'song',
+          podcastBrowseId: e['podcastBrowseId'] as String?,
+        );
+      }
+    }
+
     for (final h in history) {
+      final playedAt = DateTime.parse(h['playedAt'] as String);
+      final videoId = h['videoId'] as String;
+      final playCount = h['playCount'] as int? ?? 1;
       await libraryRepository.insertHistoryEntry(
-        h['videoId'] as String,
+        videoId,
         h['title'] as String,
         h['artist'] as String,
         thumbnailUrl: h['thumbnailUrl'] as String?,
         duration: h['duration'] as int?,
-        playedAt: DateTime.parse(h['playedAt'] as String),
-        playCount: h['playCount'] as int? ?? 1,
+        playedAt: playedAt,
+        playCount: playCount,
         isVideo: h['isVideo'] as bool? ?? false,
         isExplicit: h['isExplicit'] as bool? ?? false,
         contentType: h['contentType'] as String? ?? 'song',
         podcastBrowseId: h['podcastBrowseId'] as String?,
       );
+      if (!hasPlayEvents) {
+        final key = '${videoId}_${playedAt.millisecondsSinceEpoch}';
+        if (playEventKeys.add(key)) {
+          await libraryRepository.insertPlayEvent(
+            videoId,
+            h['title'] as String,
+            h['artist'] as String,
+            thumbnailUrl: h['thumbnailUrl'] as String?,
+            duration: h['duration'] as int?,
+            playedAt: playedAt,
+            playCount: playCount > 0 ? playCount : 1,
+            isVideo: h['isVideo'] as bool? ?? false,
+            isExplicit: h['isExplicit'] as bool? ?? false,
+            contentType: h['contentType'] as String? ?? 'song',
+            podcastBrowseId: h['podcastBrowseId'] as String?,
+          );
+        }
+      }
     }
 
     for (final s in searchHistory) {

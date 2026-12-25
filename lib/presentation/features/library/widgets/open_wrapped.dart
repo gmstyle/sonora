@@ -11,19 +11,26 @@ import '../../../providers/stats_provider.dart';
 import '../providers/wrapped_narrative_provider.dart';
 import 'sonora_wrapped_view.dart';
 
-/// Opens Wrapped. Cloud Ask preparing gate only when narrative is available.
+/// Opens Wrapped. Cloud Ask preparing gate only when narrative is available
+/// and not already generated for the current annual [WrappedFacts].
 Future<void> openSonoraWrapped(BuildContext context, WidgetRef ref) async {
-  final stats = ref.read(statsProvider);
-  if (stats.isLoading || !stats.isWrappedAvailable) return;
-  ref.read(settingsProvider.notifier).markWrappedSeen();
+  final stats = ref.read(wrappedStatsProvider);
+  final year = stats.wrappedYear;
+  if (stats.isLoading || !stats.isWrappedAvailable || year == null) return;
+  ref.read(settingsProvider.notifier).markWrappedSeenForYear(year);
 
   final locale = Localizations.localeOf(context).languageCode;
   final caps = await ref.read(askCapabilitiesProvider.future);
   if (!context.mounted) return;
 
   final rootNavigator = Navigator.of(context, rootNavigator: true);
+  final expectedFacts = buildWrappedFacts(stats, locale: locale);
+  final narrativeState = ref.read(wrappedNarrativeProvider);
+  final hasMatchingAi =
+      narrativeState.hasAiNarrator &&
+      narrativeState.facts?.fingerprint == expectedFacts.fingerprint;
 
-  if (!caps.canWrappedNarrative) {
+  if (!caps.canWrappedNarrative || hasMatchingAi) {
     await rootNavigator.push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,

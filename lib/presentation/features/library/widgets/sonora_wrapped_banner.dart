@@ -11,8 +11,9 @@ import '../../../../l10n/app_localizations.dart';
 /// instead of stretching it.
 class SonoraWrappedBanner extends StatelessWidget {
   final VoidCallback onOpen;
+  final int? year;
 
-  const SonoraWrappedBanner({super.key, required this.onOpen});
+  const SonoraWrappedBanner({super.key, required this.onOpen, this.year});
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +22,12 @@ class SonoraWrappedBanner extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final isDark = scheme.brightness == Brightness.dark;
+    final title = year != null
+        ? l10n.wrappedTitleForYear(year!)
+        : l10n.wrappedTitle;
+    final subtitle = year != null
+        ? l10n.wrappedIntroForYear(year!)
+        : l10n.wrappedIntro;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -46,7 +53,7 @@ class SonoraWrappedBanner extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    l10n.wrappedTitle,
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleLarge?.copyWith(
@@ -58,7 +65,7 @@ class SonoraWrappedBanner extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              l10n.wrappedIntro,
+              subtitle,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyMedium?.copyWith(

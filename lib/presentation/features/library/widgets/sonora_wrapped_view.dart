@@ -34,10 +34,17 @@ class SonoraWrappedView extends ConsumerStatefulWidget {
 
 class _SonoraWrappedViewState extends ConsumerState<SonoraWrappedView>
     with SingleTickerProviderStateMixin {
-  /// Non-null when Cloud Ask produced a grounded narrator pack.
+  /// Non-null when Cloud Ask produced a grounded narrator pack for this year.
   WrappedNarrative? get _ai {
-    final n = ref.watch(wrappedNarrativeProvider).narrative;
-    return n?.fromAi == true ? n : null;
+    final s = ref.watch(wrappedNarrativeProvider);
+    final n = s.narrative;
+    if (n?.fromAi != true) return null;
+    if (widget.stats.wrappedYear != null &&
+        s.facts?.year != null &&
+        s.facts!.year != widget.stats.wrappedYear) {
+      return null;
+    }
+    return n;
   }
 
   int _currentSlide = 0;
@@ -490,7 +497,10 @@ class _SonoraWrappedViewState extends ConsumerState<SonoraWrappedView>
         ),
         const SizedBox(height: 48),
         Text(
-          _ai?.title ?? l10n.wrappedTitle,
+          _ai?.title ??
+              (widget.stats.wrappedYear != null
+                  ? l10n.wrappedTitleForYear(widget.stats.wrappedYear!)
+                  : l10n.wrappedTitle),
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: Colors.white,
@@ -501,7 +511,9 @@ class _SonoraWrappedViewState extends ConsumerState<SonoraWrappedView>
         ),
         const SizedBox(height: 12),
         Text(
-          l10n.wrappedIntro,
+          widget.stats.wrappedYear != null
+              ? l10n.wrappedIntroForYear(widget.stats.wrappedYear!)
+              : l10n.wrappedIntro,
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.7),
@@ -941,7 +953,9 @@ class _SonoraWrappedViewState extends ConsumerState<SonoraWrappedView>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    l10n.appTitle.toUpperCase(),
+                    widget.stats.wrappedYear != null
+                        ? '${l10n.appTitle.toUpperCase()} ${widget.stats.wrappedYear}'
+                        : l10n.appTitle.toUpperCase(),
                     style: TextStyle(
                       color: Colors.amber.shade400,
                       fontWeight: FontWeight.w900,
@@ -1001,9 +1015,9 @@ class _SonoraWrappedViewState extends ConsumerState<SonoraWrappedView>
                 color: Colors.white,
                 size: 18,
               ),
-              label: const Text(
-                'Ricomincia',
-                style: TextStyle(color: Colors.white),
+              label: Text(
+                l10n.wrappedRestart,
+                style: const TextStyle(color: Colors.white),
               ),
               onPressed: () {
                 setState(() {
@@ -1027,27 +1041,35 @@ class _SonoraWrappedViewState extends ConsumerState<SonoraWrappedView>
                 size: 18,
               ),
               label: Text(
-                'Condividi',
+                l10n.wrappedShare,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.onPrimary,
                 ),
               ),
               onPressed: () async {
-                final buffer = StringBuffer(
-                  'Il mio profilo musicale su Sonora!\n'
-                  'Tempo ascolto: ${widget.stats.totalDurationMinutes} minuti\n',
-                );
+                final year = widget.stats.wrappedYear;
+                final buffer = StringBuffer()
+                  ..writeln(
+                    year != null
+                        ? l10n.wrappedShareHeader(year)
+                        : l10n.wrappedShareHeaderGeneric,
+                  )
+                  ..writeln(
+                    l10n.wrappedShareListeningTime(
+                      widget.stats.totalDurationMinutes,
+                    ),
+                  );
                 if (topArtist != null) {
-                  buffer.writeln('Top Artista: ${topArtist.name}');
+                  buffer.writeln(l10n.wrappedShareTopArtist(topArtist.name));
                 }
                 if (topSong != null) {
-                  buffer.writeln('Top Brano: ${topSong.title}');
+                  buffer.writeln(l10n.wrappedShareTopSong(topSong.title));
                 }
                 if (topPodcast != null) {
-                  buffer.writeln('Top Podcast: ${topPodcast.name}');
+                  buffer.writeln(l10n.wrappedShareTopPodcast(topPodcast.name));
                 }
-                buffer.writeln('Ascoltato tramite Sonora Player 🎧');
+                buffer.writeln(l10n.wrappedShareFooter);
                 await SharePlus.instance.share(
                   ShareParams(text: buffer.toString()),
                 );

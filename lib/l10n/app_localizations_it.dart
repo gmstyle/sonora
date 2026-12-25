@@ -2472,6 +2472,58 @@ class AppLocalizationsIt extends AppLocalizations {
   String get wrappedSummary => 'Il tuo profilo musicale';
 
   @override
+  String wrappedTitleForYear(int year) {
+    return 'Sonora Wrapped $year';
+  }
+
+  @override
+  String wrappedIntroForYear(int year) {
+    return 'Il tuo $year su Sonora';
+  }
+
+  @override
+  String wrappedReplayForYear(int year) {
+    return 'Rivedi il tuo Wrapped $year';
+  }
+
+  @override
+  String get wrappedRestart => 'Ricomincia';
+
+  @override
+  String get wrappedShare => 'Condividi';
+
+  @override
+  String wrappedShareHeader(int year) {
+    return 'Il mio Sonora Wrapped $year!';
+  }
+
+  @override
+  String get wrappedShareHeaderGeneric => 'Il mio profilo musicale su Sonora!';
+
+  @override
+  String wrappedShareListeningTime(int minutes) {
+    return 'Tempo di ascolto: $minutes minuti';
+  }
+
+  @override
+  String wrappedShareTopArtist(String artist) {
+    return 'Top Artista: $artist';
+  }
+
+  @override
+  String wrappedShareTopSong(String song) {
+    return 'Top Brano: $song';
+  }
+
+  @override
+  String wrappedShareTopPodcast(String podcast) {
+    return 'Top Podcast: $podcast';
+  }
+
+  @override
+  String get wrappedShareFooter => 'Ascoltato su Sonora Player 🎧';
+
+  @override
   String get plays => 'riproduzioni';
 
   @override

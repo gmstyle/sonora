@@ -21,6 +21,7 @@ class MergeLibraryUseCase {
     int playlistsCount = 0;
     int playlistEntriesCount = 0;
     int historyCount = 0;
+    int playEventsCount = 0;
     int searchHistoryCount = 0;
 
     // 1. Synchronize Liked Songs (Native Upsert)
@@ -298,7 +299,43 @@ class MergeLibraryUseCase {
       }
     }
 
-    // 6. Synchronize Listening History (History)
+    // 6. Synchronize Listening History (History) & Play Events
+    final existingPlayEvents = await libraryRepository.getPlayEvents(
+      limit: 10000,
+    );
+    final playEventKeys = existingPlayEvents
+        .map((e) => '${e.videoId}_${e.playedAt.millisecondsSinceEpoch}')
+        .toSet();
+    final hasPlayEvents = data.containsKey('playEvents');
+    if (hasPlayEvents) {
+      final remotePlayEvents =
+          (data['playEvents'] as List<dynamic>?)
+              ?.cast<Map<String, dynamic>>() ??
+          [];
+      for (final e in remotePlayEvents) {
+        final playedAt = DateTime.parse(e['playedAt'] as String);
+        final videoId = e['videoId'] as String;
+        final key = '${videoId}_${playedAt.millisecondsSinceEpoch}';
+        if (playEventKeys.add(key)) {
+          final playCount = e['playCount'] as int? ?? 1;
+          await libraryRepository.insertPlayEvent(
+            videoId,
+            e['title'] as String,
+            e['artist'] as String,
+            thumbnailUrl: e['thumbnailUrl'] as String?,
+            duration: e['duration'] as int?,
+            playedAt: playedAt,
+            playCount: playCount > 0 ? playCount : 1,
+            isVideo: e['isVideo'] as bool? ?? false,
+            isExplicit: e['isExplicit'] as bool? ?? false,
+            contentType: e['contentType'] as String? ?? 'song',
+            podcastBrowseId: e['podcastBrowseId'] as String?,
+          );
+          playEventsCount++;
+        }
+      }
+    }
+
     final remoteHistory =
         (data['history'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [];
     if (remoteHistory.isNotEmpty) {
@@ -309,22 +346,40 @@ class MergeLibraryUseCase {
 
       for (final h in remoteHistory) {
         final playedAt = DateTime.parse(h['playedAt'] as String);
-        final key = '${h['videoId']}_${playedAt.millisecondsSinceEpoch}';
+        final videoId = h['videoId'] as String;
+        final key = '${videoId}_${playedAt.millisecondsSinceEpoch}';
         if (!historyKeys.contains(key)) {
+          final playCount = h['playCount'] as int? ?? 1;
           await libraryRepository.insertHistoryEntry(
-            h['videoId'] as String,
+            videoId,
             h['title'] as String,
             h['artist'] as String,
             thumbnailUrl: h['thumbnailUrl'] as String?,
             duration: h['duration'] as int?,
             playedAt: playedAt,
-            playCount: h['playCount'] as int? ?? 1,
+            playCount: playCount,
             isVideo: h['isVideo'] as bool? ?? false,
             isExplicit: h['isExplicit'] as bool? ?? false,
             contentType: h['contentType'] as String? ?? 'song',
             podcastBrowseId: h['podcastBrowseId'] as String?,
           );
           historyCount++;
+          if (!hasPlayEvents && playEventKeys.add(key)) {
+            await libraryRepository.insertPlayEvent(
+              videoId,
+              h['title'] as String,
+              h['artist'] as String,
+              thumbnailUrl: h['thumbnailUrl'] as String?,
+              duration: h['duration'] as int?,
+              playedAt: playedAt,
+              playCount: playCount > 0 ? playCount : 1,
+              isVideo: h['isVideo'] as bool? ?? false,
+              isExplicit: h['isExplicit'] as bool? ?? false,
+              contentType: h['contentType'] as String? ?? 'song',
+              podcastBrowseId: h['podcastBrowseId'] as String?,
+            );
+            playEventsCount++;
+          }
         }
       }
     }
@@ -373,6 +428,7 @@ class MergeLibraryUseCase {
       'playlists': playlistsCount,
       'playlistEntries': playlistEntriesCount,
       'history': historyCount,
+      'playEvents': playEventsCount,
       'searchHistory': searchHistoryCount,
     };
   }

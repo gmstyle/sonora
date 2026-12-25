@@ -30,7 +30,7 @@ void main() {
       expect(settings.mediaCacheSize, MediaCacheSize.gb1);
       expect(settings.artworkStyle, ArtworkStyle.vinyl);
       expect(settings.brandAccent, BrandAccent.cyan);
-      expect(settings.wrappedSeen, false);
+      expect(settings.wrappedSeenYear, isNull);
     });
 
     test('custom constructor values', () {
@@ -114,7 +114,7 @@ void main() {
       expect(settings.downloadOnlyOnWifi, false);
       expect(settings.trackHistory, true);
       expect(settings.checkUpdatesOnStartup, true);
-      expect(settings.wrappedSeen, false);
+      expect(settings.wrappedSeenYear, isNull);
     });
 
     test('initial state reads persisted values', () async {
@@ -486,10 +486,34 @@ void main() {
       expect(map[kLocalSyncAutoEnabledKey], true);
       expect(map[kPlaylistConflictStrategyKey], 'overwrite');
       expect(map.containsKey(kDownloadPathKey), false);
-      expect(map.containsKey(kWrappedSeenKey), false);
+      expect(map.containsKey(kWrappedSeenYearKey), false);
       expect(map.containsKey(kLegacyStreamQualityKey), false);
       expect(map.containsKey(kLegacyEnableVideoPlaybackKey), false);
     });
+
+    test(
+      'markWrappedSeenForYear persists year and migrates legacy key',
+      () async {
+        SharedPreferences.setMockInitialValues({kLegacyWrappedSeenKey: true});
+        final prefs = await SharedPreferences.getInstance();
+        final container = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(container.dispose);
+
+        expect(container.read(settingsProvider).wrappedSeenYear, isNull);
+        await migrateLegacySettingsPrefs(prefs);
+        expect(prefs.containsKey(kLegacyWrappedSeenKey), false);
+
+        await container
+            .read(settingsProvider.notifier)
+            .markWrappedSeenForYear(2026);
+        expect(container.read(settingsProvider).wrappedSeenYear, 2026);
+        expect(container.read(settingsProvider).hasSeenWrappedFor(2026), true);
+        expect(container.read(settingsProvider).hasSeenWrappedFor(2027), false);
+        expect(prefs.getInt(kWrappedSeenYearKey), 2026);
+      },
+    );
 
     test(
       'applyBackupMap restores portable keys and ignores leftovers',

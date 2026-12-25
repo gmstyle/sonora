@@ -16,6 +16,7 @@ import 'package:sonora/presentation/features/tv/screens/tv_home_screen.dart';
 import 'package:sonora/presentation/providers/connectivity_provider.dart';
 import 'package:sonora/presentation/providers/music_repository_provider.dart';
 import 'package:sonora/presentation/providers/settings_provider.dart';
+import 'package:sonora/presentation/providers/stats_provider.dart';
 import 'package:sonora/presentation/providers/youtube_account_provider.dart';
 
 class _FakeYoutubeAccountNotifier extends YoutubeAccountNotifier {
@@ -361,6 +362,7 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             isOfflineProvider.overrideWithValue(false),
+            activeWrappedYearProvider.overrideWithValue(null),
             recentHistoryProvider.overrideWith(
               (ref) => Stream.value(<HistoryModel>[]),
             ),

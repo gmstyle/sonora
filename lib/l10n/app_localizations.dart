@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -80,7 +80,8 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegates.
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -88,7 +89,9 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        ...GlobalMaterialLocalizations.delegates,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -4223,6 +4226,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your music profile'**
   String get wrappedSummary;
+
+  /// No description provided for @wrappedTitleForYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Sonora Wrapped {year}'**
+  String wrappedTitleForYear(int year);
+
+  /// No description provided for @wrappedIntroForYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Your {year} on Sonora'**
+  String wrappedIntroForYear(int year);
+
+  /// No description provided for @wrappedReplayForYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay your {year} Wrapped'**
+  String wrappedReplayForYear(int year);
+
+  /// No description provided for @wrappedRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get wrappedRestart;
+
+  /// No description provided for @wrappedShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get wrappedShare;
+
+  /// No description provided for @wrappedShareHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'My {year} Sonora Wrapped!'**
+  String wrappedShareHeader(int year);
+
+  /// No description provided for @wrappedShareHeaderGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'My music profile on Sonora!'**
+  String get wrappedShareHeaderGeneric;
+
+  /// No description provided for @wrappedShareListeningTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening time: {minutes} minutes'**
+  String wrappedShareListeningTime(int minutes);
+
+  /// No description provided for @wrappedShareTopArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Artist: {artist}'**
+  String wrappedShareTopArtist(String artist);
+
+  /// No description provided for @wrappedShareTopSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Song: {song}'**
+  String wrappedShareTopSong(String song);
+
+  /// No description provided for @wrappedShareTopPodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Podcast: {podcast}'**
+  String wrappedShareTopPodcast(String podcast);
+
+  /// No description provided for @wrappedShareFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'Listened on Sonora Player 🎧'**
+  String get wrappedShareFooter;
 
   /// No description provided for @plays.
   ///

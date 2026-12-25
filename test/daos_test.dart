@@ -1191,4 +1191,184 @@ void main() {
       expect(searches.single.searchedAt, newer);
     });
   });
+
+  group('PlayEvents & v28 migration', () {
+    test('recordPlay inserts play_events with playCount = 1', () async {
+      await historyDao.recordPlay(
+        'vid_1',
+        'Track 1',
+        'Artist 1',
+        duration: 200,
+        thumbnailUrl: 'https://example.com/1.jpg',
+      );
+      await historyDao.recordPlay('vid_1', 'Track 1', 'Artist 1');
+
+      final events = await historyDao.getPlayEvents();
+      expect(events, hasLength(2));
+      expect(events.every((e) => e.playCount == 1), isTrue);
+      expect(
+        events.every((e) => e.thumbnailUrl == 'https://example.com/1.jpg'),
+        isTrue,
+      );
+      expect(events.every((e) => e.duration == 200), isTrue);
+    });
+
+    test(
+      'history deletions and restore stay synced with play_events',
+      () async {
+        final now = DateTime(2026, 12, 20, 12);
+        await historyDao.insertHistoryRaw(
+          'keep',
+          'Keep',
+          'Artist',
+          playedAt: now.subtract(const Duration(days: 3)),
+          playCount: 2,
+        );
+        await historyDao.insertPlayEventRaw(
+          'keep',
+          'Keep',
+          'Artist',
+          playedAt: now.subtract(const Duration(days: 3)),
+          playCount: 2,
+        );
+        await historyDao.insertHistoryRaw(
+          'drop_one',
+          'Drop One',
+          'Artist',
+          playedAt: now,
+          playCount: 1,
+        );
+        await historyDao.insertPlayEventRaw(
+          'drop_one',
+          'Drop One',
+          'Artist',
+          playedAt: now,
+        );
+
+        await historyDao.deleteHistoryEntry('drop_one');
+        expect((await historyDao.getPlayEvents()).map((e) => e.videoId), [
+          'keep',
+        ]);
+
+        await historyDao.restoreHistoryCompanions([
+          HistoryCompanion(
+            videoId: const Value('drop_one'),
+            title: const Value('Drop One'),
+            artist: const Value('Artist'),
+            playedAt: Value(now),
+            playCount: const Value(3),
+          ),
+        ]);
+        final restored = (await historyDao.getPlayEvents())
+            .where((e) => e.videoId == 'drop_one')
+            .toList();
+        expect(restored, hasLength(1));
+        expect(restored.single.playCount, 3);
+
+        await historyDao.deleteHistorySince(
+          now.subtract(const Duration(hours: 1)),
+        );
+        expect((await historyDao.getPlayEvents()).map((e) => e.videoId), [
+          'keep',
+        ]);
+
+        await historyDao.deleteHistoryEntries(['keep']);
+        expect(await historyDao.getPlayEvents(), isEmpty);
+
+        await historyDao.recordPlay('clr', 'Clear', 'Artist');
+        await historyDao.clearHistory();
+        expect(await historyDao.getPlayEvents(), isEmpty);
+      },
+    );
+
+    test('updateSongMetadata updates play_events rows', () async {
+      await historyDao.recordPlay('meta_1', 'Song', 'Artist');
+      await db.updateSongMetadata('meta_1', 245, true);
+
+      final events = await historyDao.getPlayEvents();
+      expect(events.single.duration, 245);
+      expect(events.single.isExplicit, isTrue);
+    });
+
+    test('watchPlayEventsInRange filters half-open year bounds', () async {
+      await historyDao.insertPlayEventRaw(
+        'y2025',
+        'Old',
+        'Artist',
+        playedAt: DateTime(2025, 12, 31, 23, 59, 59),
+      );
+      await historyDao.insertPlayEventRaw(
+        'y2026_a',
+        'Start',
+        'Artist',
+        playedAt: DateTime(2026, 1, 1, 0, 0, 0),
+      );
+      await historyDao.insertPlayEventRaw(
+        'y2026_b',
+        'End',
+        'Artist',
+        playedAt: DateTime(2026, 12, 31, 23, 59, 59),
+      );
+      await historyDao.insertPlayEventRaw(
+        'y2027',
+        'Next',
+        'Artist',
+        playedAt: DateTime(2027, 1, 1, 0, 0, 0),
+      );
+
+      final rows = await historyDao
+          .watchPlayEventsInRange(DateTime(2026, 1, 1), DateTime(2027, 1, 1))
+          .first;
+      expect(rows.map((e) => e.videoId).toSet(), {'y2026_a', 'y2026_b'});
+    });
+
+    test('v27 -> v28 migration backfills deduplicated history rows', () async {
+      final t2025 = DateTime(2025, 6, 15, 10).millisecondsSinceEpoch ~/ 1000;
+      final t2026Old = DateTime(2026, 3, 1, 9).millisecondsSinceEpoch ~/ 1000;
+      final t2026New =
+          DateTime(2026, 11, 10, 20).millisecondsSinceEpoch ~/ 1000;
+
+      final migratedDb = AppDatabase(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('''
+              CREATE TABLE history (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                video_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                artist TEXT NOT NULL,
+                thumbnail_url TEXT NULL,
+                played_at INTEGER NOT NULL,
+                play_count INTEGER NOT NULL,
+                is_video INTEGER NOT NULL DEFAULT 0,
+                duration INTEGER NULL,
+                is_explicit INTEGER NOT NULL DEFAULT 0,
+                content_type TEXT NOT NULL DEFAULT 'song',
+                podcast_browse_id TEXT NULL
+              )
+            ''');
+            rawDb.execute('''
+              INSERT INTO history (video_id, title, artist, played_at, play_count, duration)
+              VALUES
+                ('v_2025', 'Track 2025', 'Artist A', $t2025, 4, 210),
+                ('v_dup', 'Track Dup Old', 'Artist B', $t2026Old, 2, 180),
+                ('v_dup', 'Track Dup New', 'Artist B', $t2026New, 7, 180)
+            ''');
+            rawDb.execute('PRAGMA user_version = 27');
+          },
+        ),
+      );
+      addTearDown(migratedDb.close);
+
+      final events = await HistoryDao(migratedDb).getPlayEvents();
+      expect(events, hasLength(2));
+
+      final byId = {for (final e in events) e.videoId: e};
+      expect(byId['v_2025']!.playCount, 4);
+      expect(byId['v_2025']!.playedAt.year, 2025);
+      expect(byId['v_dup']!.title, 'Track Dup New');
+      expect(byId['v_dup']!.playCount, 7);
+      expect(byId['v_dup']!.playedAt.year, 2026);
+    });
+  });
 }

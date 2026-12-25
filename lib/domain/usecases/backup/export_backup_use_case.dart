@@ -21,6 +21,7 @@ class ExportBackupUseCase {
     final likedEpisodes = await libraryRepository.getAllLikedEpisodes();
     final playlists = await libraryRepository.getAllPlaylists();
     final history = await libraryRepository.getRecentHistory(limit: 500);
+    final playEvents = await libraryRepository.getPlayEvents(limit: 10000);
     final searchHistory = await libraryRepository.getRecentSearches(limit: 100);
 
     final playlistEntries = <String, List<Map<String, dynamic>>>{};
@@ -150,6 +151,23 @@ class ExportBackupUseCase {
               'isExplicit': h.isExplicit,
               'contentType': h.contentType,
               'podcastBrowseId': h.podcastBrowseId,
+            },
+          )
+          .toList(),
+      'playEvents': playEvents
+          .map(
+            (e) => {
+              'videoId': e.videoId,
+              'title': e.title,
+              'artist': e.artist,
+              'thumbnailUrl': e.thumbnailUrl,
+              'playedAt': e.playedAt.toIso8601String(),
+              'playCount': e.playCount,
+              'duration': e.duration,
+              'isVideo': e.isVideo,
+              'isExplicit': e.isExplicit,
+              'contentType': e.contentType,
+              'podcastBrowseId': e.podcastBrowseId,
             },
           )
           .toList(),

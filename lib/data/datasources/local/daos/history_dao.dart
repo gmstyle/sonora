@@ -119,62 +119,101 @@ LIMIT ?
     String contentType = 'song',
     String? podcastBrowseId,
   }) async {
-    // Fetch ALL rows for this videoId (oldest bug may have produced duplicates).
-    final all =
-        await (select(db.history)
-              ..where((t) => t.videoId.equals(videoId))
-              ..orderBy([(t) => OrderingTerm.desc(t.playedAt)]))
-            .get();
+    await transaction(() async {
+      final now = DateTime.now();
+      // Fetch ALL rows for this videoId (oldest bug may have produced duplicates).
+      final all =
+          await (select(db.history)
+                ..where((t) => t.videoId.equals(videoId))
+                ..orderBy([(t) => OrderingTerm.desc(t.playedAt)]))
+              .get();
 
-    if (all.isNotEmpty) {
-      final latest = all.first;
-      // Delete any stale duplicates (keep only the most recent one).
-      for (final dup in all.skip(1)) {
-        await (delete(db.history)..where((t) => t.id.equals(dup.id))).go();
+      final latest = all.isNotEmpty ? all.first : null;
+      final resolvedThumbnail = thumbnailUrl ?? latest?.thumbnailUrl;
+      final resolvedDuration = duration ?? latest?.duration;
+      final resolvedPodcastBrowseId =
+          podcastBrowseId ?? latest?.podcastBrowseId;
+
+      if (latest != null) {
+        // Delete any stale duplicates (keep only the most recent one).
+        for (final dup in all.skip(1)) {
+          await (delete(db.history)..where((t) => t.id.equals(dup.id))).go();
+        }
+        await (update(db.history)..where((t) => t.id.equals(latest.id))).write(
+          HistoryCompanion(
+            playedAt: Value(now),
+            playCount: Value(latest.playCount + 1),
+            thumbnailUrl: Value(resolvedThumbnail),
+            duration: Value(resolvedDuration),
+            isVideo: Value(isVideo),
+            isExplicit: Value(isExplicit),
+            contentType: Value(contentType),
+            podcastBrowseId: Value(resolvedPodcastBrowseId),
+          ),
+        );
+      } else {
+        await into(db.history).insert(
+          HistoryCompanion(
+            videoId: Value(videoId),
+            title: Value(title),
+            artist: Value(artist),
+            thumbnailUrl: Value(thumbnailUrl),
+            playedAt: Value(now),
+            playCount: const Value(1),
+            duration: Value(duration),
+            isVideo: Value(isVideo),
+            isExplicit: Value(isExplicit),
+            contentType: Value(contentType),
+            podcastBrowseId: Value(podcastBrowseId),
+          ),
+        );
       }
-      await (update(db.history)..where((t) => t.id.equals(latest.id))).write(
-        HistoryCompanion(
-          playedAt: Value(DateTime.now()),
-          playCount: Value(latest.playCount + 1),
-          thumbnailUrl: Value(thumbnailUrl ?? latest.thumbnailUrl),
-          duration: duration != null ? Value(duration) : Value(latest.duration),
-          isVideo: Value(isVideo),
-          isExplicit: Value(isExplicit),
-          contentType: Value(contentType),
-          podcastBrowseId: Value(podcastBrowseId ?? latest.podcastBrowseId),
-        ),
-      );
-    } else {
-      await into(db.history).insert(
-        HistoryCompanion(
+
+      await into(db.playEvents).insert(
+        PlayEventsCompanion(
           videoId: Value(videoId),
           title: Value(title),
           artist: Value(artist),
-          thumbnailUrl: Value(thumbnailUrl),
-          playedAt: Value(DateTime.now()),
+          thumbnailUrl: Value(resolvedThumbnail),
+          playedAt: Value(now),
           playCount: const Value(1),
-          duration: Value(duration),
+          duration: Value(resolvedDuration),
           isVideo: Value(isVideo),
           isExplicit: Value(isExplicit),
           contentType: Value(contentType),
-          podcastBrowseId: Value(podcastBrowseId),
+          podcastBrowseId: Value(resolvedPodcastBrowseId),
         ),
       );
-    }
+    });
   }
 
-  Future<void> clearHistory() => delete(db.history).go();
+  Future<void> clearHistory() => transaction(() async {
+    await delete(db.history).go();
+    await delete(db.playEvents).go();
+  });
 
-  Future<void> deleteHistorySince(DateTime since) => (delete(
-    db.history,
-  )..where((t) => t.playedAt.isBiggerOrEqualValue(since))).go();
+  Future<void> deleteHistorySince(DateTime since) => transaction(() async {
+    await (delete(
+      db.history,
+    )..where((t) => t.playedAt.isBiggerOrEqualValue(since))).go();
+    await (delete(
+      db.playEvents,
+    )..where((t) => t.playedAt.isBiggerOrEqualValue(since))).go();
+  });
 
-  Future<void> deleteHistoryEntry(String videoId) =>
-      (delete(db.history)..where((t) => t.videoId.equals(videoId))).go();
+  Future<void> deleteHistoryEntry(String videoId) => transaction(() async {
+    await (delete(db.history)..where((t) => t.videoId.equals(videoId))).go();
+    await (delete(db.playEvents)..where((t) => t.videoId.equals(videoId))).go();
+  });
 
   Future<void> deleteHistoryEntries(List<String> videoIds) {
     if (videoIds.isEmpty) return Future.value();
-    return (delete(db.history)..where((t) => t.videoId.isIn(videoIds))).go();
+    return transaction(() async {
+      await (delete(db.history)..where((t) => t.videoId.isIn(videoIds))).go();
+      await (delete(
+        db.playEvents,
+      )..where((t) => t.videoId.isIn(videoIds))).go();
+    });
   }
 
   Future<void> restoreHistoryCompanions(List<HistoryCompanion> entries) {
@@ -186,10 +225,87 @@ LIMIT ?
           .toList();
       if (ids.isNotEmpty) {
         await (delete(db.history)..where((t) => t.videoId.isIn(ids))).go();
+        await (delete(db.playEvents)..where((t) => t.videoId.isIn(ids))).go();
       }
-      await batch((b) => b.insertAll(db.history, entries));
+      await batch((b) {
+        b.insertAll(db.history, entries);
+        b.insertAll(
+          db.playEvents,
+          entries.map(
+            (e) => PlayEventsCompanion(
+              videoId: e.videoId,
+              title: e.title,
+              artist: e.artist,
+              thumbnailUrl: e.thumbnailUrl,
+              playedAt: e.playedAt,
+              playCount: e.playCount.present
+                  ? Value(e.playCount.value > 0 ? e.playCount.value : 1)
+                  : const Value(1),
+              duration: e.duration,
+              isVideo: e.isVideo,
+              isExplicit: e.isExplicit,
+              contentType: e.contentType,
+              podcastBrowseId: e.podcastBrowseId,
+            ),
+          ),
+        );
+      });
     });
   }
+
+  Stream<List<PlayEvent>> watchPlayEventsInRange(DateTime start, DateTime end) {
+    return (select(db.playEvents)
+          ..where(
+            (t) =>
+                t.playedAt.isBiggerOrEqualValue(start) &
+                t.playedAt.isSmallerThanValue(end),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.playedAt),
+            (t) => OrderingTerm.desc(t.id),
+          ]))
+        .watch();
+  }
+
+  Future<List<PlayEvent>> getPlayEvents({int limit = 10000}) {
+    return (select(db.playEvents)
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.playedAt),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(limit))
+        .get();
+  }
+
+  Future<void> insertPlayEventRaw(
+    String videoId,
+    String title,
+    String artist, {
+    String? thumbnailUrl,
+    int? duration,
+    required DateTime playedAt,
+    int playCount = 1,
+    bool isVideo = false,
+    bool isExplicit = false,
+    String contentType = 'song',
+    String? podcastBrowseId,
+  }) => into(db.playEvents).insert(
+    PlayEventsCompanion(
+      videoId: Value(videoId),
+      title: Value(title),
+      artist: Value(artist),
+      thumbnailUrl: Value(thumbnailUrl),
+      playedAt: Value(playedAt),
+      playCount: Value(playCount > 0 ? playCount : 1),
+      duration: Value(duration),
+      isVideo: Value(isVideo),
+      isExplicit: Value(isExplicit),
+      contentType: Value(contentType),
+      podcastBrowseId: Value(podcastBrowseId),
+    ),
+  );
+
+  Future<void> clearPlayEvents() => delete(db.playEvents).go();
 
   /// Inserts or refreshes a search row so each [searchQueryKey] appears once.
   Future<void> insertSearchEntry(String query) async {

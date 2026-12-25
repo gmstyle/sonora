@@ -146,8 +146,9 @@ If lyrics are empty, return {"translation":""}.`;
 title, hook, artistLine, songLine, closing
 Write every string value in language code "${locale}".
 Rules:
+- Frame the narrative as the user's annual year-in-review for the "year" in Facts JSON (when present). Never invent a different year.
 - Real sentences only. Never use ellipsis or "..." as a field value.
-- title: max 8 words, emotional; no numbers and no word for minutes.
+- title: max 8 words, emotional; referencing the calendar year is optional, but do not include listening-time numbers or any word for minutes.
 - hook: 1 sentence under total listening time.
 - artistLine: 1 sentence about the top artist, or "" if topArtist is missing.
 - songLine: 1 sentence about the top song, or "" if topSong is missing.

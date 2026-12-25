@@ -272,6 +272,38 @@ class HistoryModel {
   });
 }
 
+class PlayEventModel {
+  final int id;
+  final String videoId;
+  final String title;
+  final String artist;
+  final String? thumbnailUrl;
+  final DateTime playedAt;
+  final int playCount;
+  final bool isVideo;
+  final int? duration;
+  final bool isExplicit;
+
+  /// `song` | `video` | `episode`
+  final String contentType;
+  final String? podcastBrowseId;
+
+  const PlayEventModel({
+    required this.id,
+    required this.videoId,
+    required this.title,
+    required this.artist,
+    this.thumbnailUrl,
+    required this.playedAt,
+    this.playCount = 1,
+    this.isVideo = false,
+    this.duration,
+    this.isExplicit = false,
+    this.contentType = 'song',
+    this.podcastBrowseId,
+  });
+}
+
 class SearchHistoryModel {
   final int id;
   final String query;

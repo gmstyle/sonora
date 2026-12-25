@@ -41,8 +41,9 @@ class Settings {
   final ArtworkStyle artworkStyle;
   final BrandAccent brandAccent;
 
-  /// True after Wrapped has been opened on this device. Not part of backups.
-  final bool wrappedSeen;
+  /// Calendar year whose Wrapped has been opened on this device.
+  /// Not part of backups.
+  final int? wrappedSeenYear;
 
   /// Optional BYOK DeepSeek API key. Device-local — not part of backups.
   final String? deepseekApiKey;
@@ -86,7 +87,7 @@ class Settings {
     this.offlineMode = false,
     this.artworkStyle = ArtworkStyle.vinyl,
     this.brandAccent = BrandAccent.cyan,
-    this.wrappedSeen = false,
+    this.wrappedSeenYear,
     this.deepseekApiKey,
     this.askProxyUrlOverride = '',
     this.askDropsEnabled = true,
@@ -97,6 +98,8 @@ class Settings {
     this.localSyncAutoEnabled = false,
     this.playlistConflictStrategy = 'merge',
   });
+
+  bool hasSeenWrappedFor(int year) => wrappedSeenYear == year;
 
   Settings copyWith({
     ThemeMode? themeMode,
@@ -118,7 +121,8 @@ class Settings {
     bool? offlineMode,
     ArtworkStyle? artworkStyle,
     BrandAccent? brandAccent,
-    bool? wrappedSeen,
+    int? wrappedSeenYear,
+    bool clearWrappedSeenYear = false,
     String? deepseekApiKey,
     String? askProxyUrlOverride,
     bool? askDropsEnabled,
@@ -155,7 +159,9 @@ class Settings {
       offlineMode: offlineMode ?? this.offlineMode,
       artworkStyle: artworkStyle ?? this.artworkStyle,
       brandAccent: brandAccent ?? this.brandAccent,
-      wrappedSeen: wrappedSeen ?? this.wrappedSeen,
+      wrappedSeenYear: clearWrappedSeenYear
+          ? null
+          : (wrappedSeenYear ?? this.wrappedSeenYear),
       deepseekApiKey: clearDeepseekApiKey
           ? null
           : (deepseekApiKey ?? this.deepseekApiKey),
@@ -176,7 +182,7 @@ class Settings {
 
   /// Portable prefs written into `backup.json` → `settings`.
   ///
-  /// Excludes device-local [downloadPath], [wrappedSeen], Ask preferences
+  /// Excludes device-local [downloadPath], [wrappedSeenYear], Ask preferences
   /// ([deepseekApiKey], [askProxyUrlOverride], [askDropsEnabled],
   /// [askNotificationsEnabled], [askUseTasteContext], [askInstallId]), plus
   /// runtime keys (`lastUpdateCheckTime`, `postQueueSplitDone`,
@@ -246,7 +252,7 @@ class SettingsNotifier extends Notifier<Settings> {
       offlineMode: _prefs.getBool(kOfflineModeKey) ?? false,
       artworkStyle: readArtworkStylePref(_prefs),
       brandAccent: BrandAccent.fromStorage(_prefs.getString(kBrandAccentKey)),
-      wrappedSeen: _prefs.getBool(kWrappedSeenKey) ?? false,
+      wrappedSeenYear: _prefs.getInt(kWrappedSeenYearKey),
       deepseekApiKey: _prefs.getString(kDeepSeekApiKeyKey),
       askProxyUrlOverride: _prefs.getString(kAskProxyUrlOverrideKey) ?? '',
       askDropsEnabled: _prefs.getBool(kAskDropsEnabledKey) ?? true,
@@ -305,7 +311,11 @@ class SettingsNotifier extends Notifier<Settings> {
       state.artworkStyle == ArtworkStyle.vinyl,
     );
     await _prefs.setString(kBrandAccentKey, state.brandAccent.storageValue);
-    await _prefs.setBool(kWrappedSeenKey, state.wrappedSeen);
+    if (state.wrappedSeenYear != null) {
+      await _prefs.setInt(kWrappedSeenYearKey, state.wrappedSeenYear!);
+    } else {
+      await _prefs.remove(kWrappedSeenYearKey);
+    }
     if (state.deepseekApiKey != null && state.deepseekApiKey!.isNotEmpty) {
       await _prefs.setString(kDeepSeekApiKeyKey, state.deepseekApiKey!);
     } else {
@@ -451,9 +461,9 @@ class SettingsNotifier extends Notifier<Settings> {
     await _save();
   }
 
-  Future<void> markWrappedSeen() async {
-    if (state.wrappedSeen) return;
-    state = state.copyWith(wrappedSeen: true);
+  Future<void> markWrappedSeenForYear(int year) async {
+    if (state.wrappedSeenYear == year) return;
+    state = state.copyWith(wrappedSeenYear: year);
     await _save();
   }
 
@@ -690,6 +700,7 @@ Future<void> migrateLegacySettingsPrefs(SharedPreferences prefs) async {
   await prefs.remove(kLegacyAskModeKey);
   await prefs.remove(kLegacyGeminiApiKeyKey);
   await prefs.remove(kLegacyAiIntroSeenKey);
+  await prefs.remove(kLegacyWrappedSeenKey);
 }
 
 const kMediaCacheSizeKey = 'mediaCacheSize';
@@ -711,7 +722,8 @@ const kUseVinylStyleKey = 'useVinylStyle';
 
 /// Brand fill: `cyan`, `azure`, `violet`, `rose`, `mint`, or `amber`.
 const kBrandAccentKey = 'brandAccent';
-const kWrappedSeenKey = 'wrappedSeen';
+const kWrappedSeenYearKey = 'wrappedSeenYear';
+const kLegacyWrappedSeenKey = 'wrappedSeen';
 const kDeepSeekApiKeyKey = 'deepseekApiKey';
 const kAskProxyUrlOverrideKey = 'askProxyUrlOverride';
 const kAskDropsEnabledKey = 'askDropsEnabled';

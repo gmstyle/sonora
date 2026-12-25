@@ -193,6 +193,26 @@ abstract class LibraryRepository {
   Future<void> deleteHistoryEntries(List<String> videoIds);
   Future<void> restoreHistoryEntries(List<HistoryModel> entries);
 
+  Future<List<PlayEventModel>> getPlayEvents({int limit = 10000});
+  Stream<List<PlayEventModel>> watchPlayEventsInRange(
+    DateTime start,
+    DateTime end,
+  );
+  Future<void> insertPlayEvent(
+    String videoId,
+    String title,
+    String artist, {
+    String? thumbnailUrl,
+    int? duration,
+    required DateTime playedAt,
+    int playCount = 1,
+    bool isVideo = false,
+    bool isExplicit = false,
+    String contentType = 'song',
+    String? podcastBrowseId,
+  });
+  Future<void> clearPlayEvents();
+
   Future<void> insertSearchEntry(String query);
   Future<void> insertSearchEntryWithDate(
     String query, {

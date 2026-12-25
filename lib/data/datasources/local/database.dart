@@ -11,6 +11,7 @@ import 'tables/playlist_entries_table.dart';
 import 'tables/spotify_match_cache_table.dart';
 import 'tables/downloads_table.dart';
 import 'tables/history_table.dart';
+import 'tables/play_events_table.dart';
 import 'tables/search_history_table.dart';
 import 'tables/queue_items_table.dart';
 import 'tables/queue_meta_table.dart';
@@ -34,6 +35,7 @@ part 'database.g.dart';
     SpotifyMatchCache,
     Downloads,
     History,
+    PlayEvents,
     SearchHistory,
     QueueItems,
     QueueMeta,
@@ -46,7 +48,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 28;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -369,8 +371,52 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(askMessages);
         await m.createTable(askProactiveDrops);
       }
+      if (from < 28) {
+        await _migratePlayEvents(m);
+      }
     },
   );
+
+  /// Creates [PlayEvents], indexes, and idempotently backfills existing
+  /// `history` rows (preserving cumulative `play_count` at `played_at`).
+  Future<void> _migratePlayEvents(Migrator m) async {
+    await m.createTable(playEvents);
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_play_events_played_at '
+      'ON play_events (played_at)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_play_events_video_id '
+      'ON play_events (video_id)',
+    );
+    final hasHistory = await customSelect(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'history'",
+    ).get();
+    if (hasHistory.isEmpty) return;
+
+    final countRow = await customSelect('SELECT COUNT(*) AS c FROM play_events')
+        .getSingle();
+    if (countRow.read<int>('c') == 0) {
+      await customStatement('''
+INSERT INTO play_events (
+  video_id, title, artist, thumbnail_url, played_at, play_count,
+  is_video, duration, is_explicit, content_type, podcast_browse_id
+)
+SELECT video_id, title, artist, thumbnail_url, played_at,
+       CASE WHEN play_count > 0 THEN play_count ELSE 1 END,
+       is_video, duration, is_explicit, content_type, podcast_browse_id
+FROM (
+  SELECT h.*,
+         ROW_NUMBER() OVER (
+           PARTITION BY video_id
+           ORDER BY played_at DESC, id DESC
+         ) AS rn
+  FROM history h
+)
+WHERE rn = 1
+''');
+    }
+  }
 
   /// Adds [SearchHistory.queryKey], collapses duplicate queries, unique index.
   Future<void> _migrateSearchHistoryQueryKey(Migrator m) async {
@@ -451,6 +497,12 @@ class AppDatabase extends _$AppDatabase {
       );
       await (update(history)..where((t) => t.videoId.equals(videoId))).write(
         HistoryCompanion(
+          duration: Value(duration),
+          isExplicit: Value(isExplicit),
+        ),
+      );
+      await (update(playEvents)..where((t) => t.videoId.equals(videoId))).write(
+        PlayEventsCompanion(
           duration: Value(duration),
           isExplicit: Value(isExplicit),
         ),

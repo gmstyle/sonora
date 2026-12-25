@@ -65,6 +65,7 @@ Future<void> _pump(
         isOfflineProvider.overrideWithValue(offline),
         askLlmReadyProvider.overrideWith((ref) async => false),
         statsProvider.overrideWith(_IdleStats.new),
+        activeWrappedYearProvider.overrideWithValue(null),
         recentHistoryProvider.overrideWith(
           (ref) => Stream.value(<HistoryModel>[]),
         ),

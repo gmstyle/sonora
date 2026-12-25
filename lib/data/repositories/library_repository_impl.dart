@@ -933,6 +933,69 @@ class LibraryRepositoryImpl implements LibraryRepository {
     podcastBrowseId: podcastBrowseId,
   );
 
+  // ── Play Events ───────────────────────────────────────────────
+
+  PlayEventModel _mapPlayEvent(PlayEvent r) => PlayEventModel(
+    id: r.id,
+    videoId: r.videoId,
+    title: r.title,
+    artist: r.artist,
+    thumbnailUrl: r.thumbnailUrl,
+    playedAt: r.playedAt,
+    playCount: r.playCount,
+    isVideo: r.isVideo,
+    duration: r.duration,
+    isExplicit: r.isExplicit,
+    contentType: r.contentType,
+    podcastBrowseId: r.podcastBrowseId,
+  );
+
+  @override
+  Future<List<PlayEventModel>> getPlayEvents({int limit = 10000}) async {
+    final rows = await _historyDao.getPlayEvents(limit: limit);
+    return rows.map(_mapPlayEvent).toList();
+  }
+
+  @override
+  Stream<List<PlayEventModel>> watchPlayEventsInRange(
+    DateTime start,
+    DateTime end,
+  ) {
+    return _historyDao
+        .watchPlayEventsInRange(start, end)
+        .map((rows) => rows.map(_mapPlayEvent).toList());
+  }
+
+  @override
+  Future<void> insertPlayEvent(
+    String videoId,
+    String title,
+    String artist, {
+    String? thumbnailUrl,
+    int? duration,
+    required DateTime playedAt,
+    int playCount = 1,
+    bool isVideo = false,
+    bool isExplicit = false,
+    String contentType = 'song',
+    String? podcastBrowseId,
+  }) => _historyDao.insertPlayEventRaw(
+    videoId,
+    title,
+    artist,
+    thumbnailUrl: thumbnailUrl,
+    duration: duration,
+    playedAt: playedAt,
+    playCount: playCount,
+    isVideo: isVideo,
+    isExplicit: isExplicit,
+    contentType: contentType,
+    podcastBrowseId: podcastBrowseId,
+  );
+
+  @override
+  Future<void> clearPlayEvents() => _historyDao.clearPlayEvents();
+
   // ── Search History ────────────────────────────────────────────
 
   @override

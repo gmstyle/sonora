@@ -910,6 +910,74 @@
   "wrappedTopArtistSubtitle": "Il tuo artista preferito in assoluto!",
   "wrappedTopSongsSubtitle": "La colonna sonora dei tuoi giorni",
   "wrappedSummary": "Il tuo profilo musicale",
+  "wrappedTitleForYear": "Sonora Wrapped {year}",
+  "@wrappedTitleForYear": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "wrappedIntroForYear": "Il tuo {year} su Sonora",
+  "@wrappedIntroForYear": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "wrappedReplayForYear": "Rivedi il tuo Wrapped {year}",
+  "@wrappedReplayForYear": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "wrappedRestart": "Ricomincia",
+  "wrappedShare": "Condividi",
+  "wrappedShareHeader": "Il mio Sonora Wrapped {year}!",
+  "@wrappedShareHeader": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "wrappedShareHeaderGeneric": "Il mio profilo musicale su Sonora!",
+  "wrappedShareListeningTime": "Tempo di ascolto: {minutes} minuti",
+  "@wrappedShareListeningTime": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "wrappedShareTopArtist": "Top Artista: {artist}",
+  "@wrappedShareTopArtist": {
+    "placeholders": {
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "wrappedShareTopSong": "Top Brano: {song}",
+  "@wrappedShareTopSong": {
+    "placeholders": {
+      "song": {
+        "type": "String"
+      }
+    }
+  },
+  "wrappedShareTopPodcast": "Top Podcast: {podcast}",
+  "@wrappedShareTopPodcast": {
+    "placeholders": {
+      "podcast": {
+        "type": "String"
+      }
+    }
+  },
+  "wrappedShareFooter": "Ascoltato su Sonora Player 🎧",
   "plays": "riproduzioni",
 
   "@@sectionMeta": {

@@ -152,6 +152,7 @@ void main() {
           youtubeAccountInfoProvider.overrideWith((_) async => info),
           askLlmReadyProvider.overrideWith((_) async => false),
           statsProvider.overrideWith(_IdleStats.new),
+          activeWrappedYearProvider.overrideWithValue(null),
           recentHistoryProvider.overrideWith(
             (_) => Stream.value(<HistoryModel>[]),
           ),

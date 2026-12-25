@@ -58,11 +58,22 @@ class StatsScreen extends ConsumerWidget {
         );
       }
 
-      final narrative = ref.watch(wrappedNarrativeProvider).narrative;
-      final wrappedBanner = statsState.isWrappedAvailable
-          ? SonoraWrappedBanner(onOpen: () => openSonoraWrapped(context, ref))
+      final wrappedState = ref.watch(wrappedStatsProvider);
+      final narrativeState = ref.watch(wrappedNarrativeProvider);
+      final narrative = narrativeState.narrative;
+      final wrappedBanner =
+          !wrappedState.isLoading &&
+              wrappedState.isWrappedAvailable &&
+              wrappedState.wrappedYear != null
+          ? SonoraWrappedBanner(
+              year: wrappedState.wrappedYear,
+              onOpen: () => openSonoraWrapped(context, ref),
+            )
           : null;
-      final aiInsightCard = narrative?.fromAi == true
+      final aiInsightCard =
+          wrappedState.isWrappedAvailable &&
+              narrative?.fromAi == true &&
+              narrativeState.facts?.year == wrappedState.wrappedYear
           ? StatsAiInsightCard(title: narrative!.title, hook: narrative.hook)
           : null;
       final listeningTimeCard = StatsListeningTimeCard(

@@ -28,15 +28,22 @@ class HomeWrappedEntry extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(statsProvider);
-    final seen = ref.watch(settingsProvider.select((s) => s.wrappedSeen));
-    if (stats.isLoading || !stats.isWrappedAvailable) {
+    final wrapped = ref.watch(wrappedStatsProvider);
+    final seenYear = ref.watch(
+      settingsProvider.select((s) => s.wrappedSeenYear),
+    );
+    final year = wrapped.wrappedYear;
+    if (wrapped.isLoading || !wrapped.isWrappedAvailable || year == null) {
       return const SizedBox.shrink();
     }
 
+    final seen = seenYear == year;
     final child = seen
-        ? _ReplayRow(onTap: () => openSonoraWrapped(context, ref))
-        : SonoraWrappedBanner(onOpen: () => openSonoraWrapped(context, ref));
+        ? _ReplayRow(year: year, onTap: () => openSonoraWrapped(context, ref))
+        : SonoraWrappedBanner(
+            year: year,
+            onOpen: () => openSonoraWrapped(context, ref),
+          );
 
     final padding = embedded
         ? EdgeInsets.fromLTRB(
@@ -57,9 +64,10 @@ class HomeWrappedEntry extends ConsumerWidget {
 }
 
 class _ReplayRow extends StatelessWidget {
+  final int year;
   final VoidCallback onTap;
 
-  const _ReplayRow({required this.onTap});
+  const _ReplayRow({required this.year, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +89,7 @@ class _ReplayRow extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  l10n.wrappedReplay,
+                  l10n.wrappedReplayForYear(year),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(

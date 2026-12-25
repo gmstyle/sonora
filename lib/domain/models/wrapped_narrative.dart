@@ -4,6 +4,7 @@ import 'dart:convert';
 class WrappedFacts {
   const WrappedFacts({
     required this.locale,
+    this.year,
     required this.totalMinutes,
     this.podcastMinutes = 0,
     this.topArtistName,
@@ -16,6 +17,7 @@ class WrappedFacts {
   });
 
   final String locale;
+  final int? year;
   final int totalMinutes;
   final int podcastMinutes;
   final String? topArtistName;
@@ -30,6 +32,7 @@ class WrappedFacts {
 
   Map<String, Object?> toPromptMap() => {
     'locale': locale,
+    if (year != null) 'year': year,
     'totalMinutes': totalMinutes,
     'podcastMinutes': podcastMinutes,
     if (topArtistName != null)
