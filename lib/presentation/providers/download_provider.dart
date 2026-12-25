@@ -463,7 +463,12 @@ class DownloadsNotifier extends Notifier<Map<String, ActiveDownload>> {
     if (state[videoId]?.status == DownloadStatus.downloading) {
       _cancelTokens[videoId]?.cancel('Deleted');
     }
-    await ref.read(deleteDownloadUseCaseProvider).execute(videoId);
+    await ref
+        .read(deleteDownloadUseCaseProvider)
+        .execute(
+          videoId,
+          downloadPath: ref.read(settingsProvider).downloadPath,
+        );
     if (state.containsKey(videoId)) {
       final batchId = state[videoId]?.batchId;
       _remove(videoId);

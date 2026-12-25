@@ -374,6 +374,8 @@ class PlaylistContextMenuSheet extends ConsumerWidget {
         if (alreadyDownloadedIds.contains(video.videoId)) {
           await notifier.deleteDownload(video.videoId);
         }
+      }
+      for (final video in toDownload) {
         unawaited(
           notifier.startDownload(
             videoId: video.videoId,

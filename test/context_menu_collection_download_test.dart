@@ -78,6 +78,8 @@ List _songMenuOverrides() => [
 
 class _RecordingDownloads extends DownloadsNotifier {
   final started = <String>[];
+  final subdirectories = <String?>[];
+  final batchNames = <String?>[];
 
   @override
   Map<String, ActiveDownload> build() => {};
@@ -101,20 +103,22 @@ class _RecordingDownloads extends DownloadsNotifier {
     int? collectionIndex,
   }) async {
     started.add(videoId);
+    subdirectories.add(subdirectory);
+    batchNames.add(batchName);
   }
 
   @override
   Future<void> deleteDownload(String videoId) async {}
 }
 
-AlbumFull _album() {
-  final artist = ArtistBasic(artistId: 'art1', name: 'Artist');
+AlbumFull _album({List<ArtistBasic>? artists}) {
+  final trackArtist = ArtistBasic(artistId: 'art1', name: 'Artist');
   return AlbumFull(
     type: 'ALBUM',
     albumId: 'alb1',
     playlistId: 'pl1',
     name: 'Night Bloom',
-    artists: [artist],
+    artists: artists ?? [trackArtist],
     year: 2021,
     thumbnails: const [],
     songs: [
@@ -122,14 +126,14 @@ AlbumFull _album() {
         type: 'SONG',
         videoId: 'vid1',
         name: 'Track 1',
-        artists: [artist],
+        artists: [trackArtist],
         thumbnails: const [],
       ),
       SongDetailed(
         type: 'SONG',
         videoId: 'vid2',
         name: 'Track 2',
-        artists: [artist],
+        artists: [trackArtist],
         thumbnails: const [],
       ),
     ],
@@ -282,7 +286,73 @@ void main() {
     final downloads =
         container.read(activeDownloadsProvider.notifier) as _RecordingDownloads;
     expect(downloads.started, ['vid1', 'vid2']);
+    expect(downloads.subdirectories, [
+      'Artist - Night Bloom',
+      'Artist - Night Bloom',
+    ]);
+    expect(downloads.batchNames, ['Night Bloom', 'Night Bloom']);
   });
+
+  testWidgets(
+    'album context download falls back to menu artist when album.artists is empty',
+    (tester) async {
+      final gate = Completer<AlbumFull>();
+      final container = await pumpMenu(
+        tester,
+        open: (context) => ContextMenuSheet.showForAlbum(
+          context,
+          albumId: 'alb1',
+          name: 'Night Bloom',
+          artist: 'Jamilah Barry',
+          omitActionIds: _omitBusyActions,
+        ),
+        extraOverrides: [albumProvider.overrideWith((ref, _) => gate.future)],
+      );
+
+      await tapDownloadAfterFetchCompletes(
+        tester,
+        completeFetch: () => gate.complete(_album(artists: const [])),
+      );
+
+      final downloads = container.read(
+        activeDownloadsProvider.notifier,
+      ) as _RecordingDownloads;
+      expect(downloads.subdirectories, [
+        'Jamilah Barry - Night Bloom',
+        'Jamilah Barry - Night Bloom',
+      ]);
+      expect(downloads.batchNames, ['Night Bloom', 'Night Bloom']);
+    },
+  );
+
+  testWidgets(
+    'album context download falls back to album name when both artists are empty',
+    (tester) async {
+      final gate = Completer<AlbumFull>();
+      final container = await pumpMenu(
+        tester,
+        open: (context) => ContextMenuSheet.showForAlbum(
+          context,
+          albumId: 'alb1',
+          name: 'Night Bloom',
+          artist: '',
+          omitActionIds: _omitBusyActions,
+        ),
+        extraOverrides: [albumProvider.overrideWith((ref, _) => gate.future)],
+      );
+
+      await tapDownloadAfterFetchCompletes(
+        tester,
+        completeFetch: () => gate.complete(_album(artists: const [])),
+      );
+
+      final downloads = container.read(
+        activeDownloadsProvider.notifier,
+      ) as _RecordingDownloads;
+      expect(downloads.subdirectories, ['Night Bloom', 'Night Bloom']);
+      expect(downloads.batchNames, ['Night Bloom', 'Night Bloom']);
+    },
+  );
 
   testWidgets(
     'playlist context download enqueues after the sheet is disposed',

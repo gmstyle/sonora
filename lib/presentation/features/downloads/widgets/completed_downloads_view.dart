@@ -316,10 +316,13 @@ class _CollectionAccordionTile extends ConsumerWidget {
               ),
               subtitle: Text(
                 [
+                  if (group.artist != null) group.artist!,
                   l10n.downloadGroupTrackStats(group.tracks.length),
                   if (group.totalBytes > 0)
                     formatDownloadBytes(group.totalBytes),
                 ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -589,6 +592,7 @@ class _MasterGroupTile extends StatelessWidget {
           ),
           subtitle: Text(
             [
+              if (group.artist != null) group.artist!,
               downloadGroupSectionTitle(l10n, group.kind),
               l10n.downloadGroupTrackStats(group.tracks.length),
             ].join(' · '),
@@ -658,11 +662,14 @@ class _GroupDetailPane extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       [
+                        if (group.artist != null) group.artist!,
                         downloadGroupSectionTitle(l10n, group.kind),
                         l10n.downloadGroupTrackStats(group.tracks.length),
                         if (group.totalBytes > 0)
                           formatDownloadBytes(group.totalBytes),
                       ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

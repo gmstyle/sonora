@@ -1,7 +1,88 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 
 import '../models/download_group.dart';
 import '../models/library_models.dart';
+
+/// Builds the destination folder name for an album download:
+/// `"Artist - Album"` when an artist is available, otherwise `"Album"`.
+String formatAlbumDownloadSubdirectory({
+  required String albumName,
+  String? artist,
+}) {
+  final cleanAlbum = albumName.trim();
+  final cleanArtist = artist?.trim() ?? '';
+  if (cleanArtist.isEmpty) return cleanAlbum;
+  if (cleanAlbum.isEmpty) return cleanArtist;
+  return '$cleanArtist - $cleanAlbum';
+}
+
+/// Resolves a single display artist for an album download group, or `null`
+/// when tracks do not agree on a clear primary artist (e.g. compilations).
+String? resolveAlbumGroupArtist(List<DownloadModel> tracks) {
+  final rawArtists = <String>[];
+  for (final t in tracks) {
+    final trimmed = t.artist.trim();
+    if (trimmed.isNotEmpty) rawArtists.add(trimmed);
+  }
+  if (rawArtists.isEmpty) return null;
+
+  final normalizedFull = rawArtists.map((a) => a.toLowerCase()).toSet();
+  if (normalizedFull.length == 1) {
+    return rawArtists.first;
+  }
+
+  final counts = <String, int>{};
+  final displayByKey = <String, String>{};
+  var totalWithArtist = 0;
+
+  for (final t in tracks) {
+    final primary = _primaryTrackArtist(t);
+    if (primary == null) continue;
+    totalWithArtist++;
+    final key = primary.toLowerCase();
+    displayByKey.putIfAbsent(key, () => primary);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+
+  if (totalWithArtist == 0) return null;
+
+  String? bestKey;
+  var bestCount = 0;
+  for (final entry in counts.entries) {
+    if (entry.value > bestCount) {
+      bestKey = entry.key;
+      bestCount = entry.value;
+    }
+  }
+
+  if (bestKey != null && bestCount * 2 > totalWithArtist) {
+    return displayByKey[bestKey];
+  }
+  return null;
+}
+
+String? _primaryTrackArtist(DownloadModel track) {
+  final json = track.artistsJson;
+  if (json != null && json.isNotEmpty) {
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is List && decoded.isNotEmpty) {
+        final first = decoded.first;
+        if (first is Map) {
+          final name = first['name'];
+          if (name is String) {
+            final trimmed = name.trim();
+            if (trimmed.isNotEmpty) return trimmed;
+          }
+        }
+      }
+    } catch (_) {}
+  }
+  final fallback = track.artist.trim();
+  return fallback.isEmpty ? null : fallback;
+}
 
 /// Known collection type prefixes used in bulk `batchId` values (`album:…`).
 const kDownloadCollectionTypes = {
@@ -64,6 +145,9 @@ List<DownloadGroup> groupCompletedDownloads(List<DownloadModel> downloads) {
           key: b.key,
           kind: b.kind,
           name: b.name,
+          artist: b.kind == DownloadGroupKind.album
+              ? resolveAlbumGroupArtist(b.tracks)
+              : null,
           tracks: List<DownloadModel>.unmodifiable(b.tracks),
         ),
       )

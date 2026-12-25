@@ -373,6 +373,8 @@ class PodcastContextMenuSheet extends ConsumerWidget {
         if (alreadyDownloadedIds.contains(episode.videoId)) {
           await notifier.deleteDownload(episode.videoId);
         }
+      }
+      for (final episode in toDownload) {
         unawaited(
           notifier.startDownload(
             videoId: episode.videoId,

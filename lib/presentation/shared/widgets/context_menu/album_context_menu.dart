@@ -9,6 +9,7 @@ import '../../../../core/link/sonora_link.dart';
 import '../../../../core/utils/artists_utils.dart';
 import '../../../../core/utils/playable_tracks.dart';
 import '../../../../domain/usecases/player/play_album_use_case.dart';
+import '../../../../domain/utils/download_grouping.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../features/album/providers/album_provider.dart';
 import '../../../providers/action_feedback_provider.dart';
@@ -382,6 +383,14 @@ class AlbumContextMenuSheet extends ConsumerWidget {
           .toSet();
       final batchId = 'album:${album.albumId}';
       final batchTotal = toDownload.length;
+      final resolvedArtist = displayArtists(album.artists).trim();
+      final albumArtist = resolvedArtist.isNotEmpty
+          ? resolvedArtist
+          : artist.trim();
+      final subdirectory = formatAlbumDownloadSubdirectory(
+        albumName: album.name,
+        artist: albumArtist,
+      );
       final sourceIndex = {
         for (var i = 0; i < album.songs.length; i++) album.songs[i].videoId: i,
       };
@@ -390,6 +399,8 @@ class AlbumContextMenuSheet extends ConsumerWidget {
         if (alreadyDownloadedIds.contains(song.videoId)) {
           await notifier.deleteDownload(song.videoId);
         }
+      }
+      for (final song in toDownload) {
         unawaited(
           notifier.startDownload(
             videoId: song.videoId,
@@ -399,7 +410,7 @@ class AlbumContextMenuSheet extends ConsumerWidget {
             thumbnailUrl: song.thumbnails.isNotEmpty
                 ? song.thumbnails.last.url
                 : null,
-            subdirectory: album.name,
+            subdirectory: subdirectory,
             isExplicit: song.isExplicit,
             batchId: batchId,
             batchName: album.name,

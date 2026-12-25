@@ -16,12 +16,14 @@ class DownloadGroup {
   final String key;
   final DownloadGroupKind kind;
   final String name;
+  final String? artist;
   final List<DownloadModel> tracks;
 
   const DownloadGroup({
     required this.key,
     required this.kind,
     required this.name,
+    this.artist,
     required this.tracks,
   });
 

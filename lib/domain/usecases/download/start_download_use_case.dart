@@ -92,12 +92,13 @@ class StartDownloadUseCase {
       if (cancelToken?.isCancelled ?? false) {
         throw const DownloadCancelledException();
       }
-      await replacement.promoteOnSuccess(filePath);
+      await replacement.promoteOnSuccess(filePath, downloadPath: downloadPath);
     } on DownloadCancelledException {
       await replacement.revertOnFailure(
         library: _libraryRepository,
         videoId: videoId,
         newFilePath: filePath,
+        downloadPath: downloadPath,
       );
       rethrow;
     } on DioException catch (e) {
@@ -105,6 +106,7 @@ class StartDownloadUseCase {
         library: _libraryRepository,
         videoId: videoId,
         newFilePath: filePath,
+        downloadPath: downloadPath,
       );
       if (CancelToken.isCancel(e)) throw const DownloadCancelledException();
       rethrow;
@@ -113,6 +115,7 @@ class StartDownloadUseCase {
         library: _libraryRepository,
         videoId: videoId,
         newFilePath: filePath,
+        downloadPath: downloadPath,
       );
       rethrow;
     }
@@ -166,7 +169,10 @@ class StartDownloadUseCase {
         : '${(await getDownloadsDirectory())?.path}/Sonora';
     var dir = Directory(basePath);
     if (subdirectory != null) {
-      dir = Directory('${dir.path}/${_sanitizeFilename(subdirectory)}');
+      final safeSubdir = _sanitizeFilename(subdirectory);
+      if (safeSubdir.isNotEmpty) {
+        dir = Directory('${dir.path}/$safeSubdir');
+      }
     }
     if (!await dir.exists()) {
       await dir.create(recursive: true);

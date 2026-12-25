@@ -2,6 +2,7 @@ import 'dart:io';
 
 import '../../models/library_models.dart';
 import '../../repositories/library_repository.dart';
+import 'download_directory_cleanup.dart';
 
 /// Staging path used while a replacement download is in progress.
 String downloadPartPath(String filePath) => '$filePath.part';
@@ -33,9 +34,16 @@ class DownloadReplacement {
     required LibraryRepository library,
     required String videoId,
     required String newFilePath,
+    String? downloadPath,
   }) async {
     await _deleteIfExists(newFilePath);
     await _deleteIfExists(downloadPartPath(newFilePath));
+    await pruneEmptyDownloadSubdirectory(
+      newFilePath,
+      protectedBaseDirs: [
+        if (downloadPath != null && downloadPath.isNotEmpty) downloadPath,
+      ],
+    );
 
     final retained = previous;
     if (retained == null) {
@@ -69,11 +77,20 @@ class DownloadReplacement {
 
   /// Renames the staging file into place, then removes the previous path
   /// when it changed (e.g. single absorbed into an album folder).
-  Future<void> promoteOnSuccess(String newFilePath) async {
+  Future<void> promoteOnSuccess(
+    String newFilePath, {
+    String? downloadPath,
+  }) async {
     await _replaceWithPart(newFilePath);
     final old = oldPath;
     if (old != null && old != newFilePath) {
       await _deleteIfExists(old);
+      await pruneEmptyDownloadSubdirectory(
+        old,
+        protectedBaseDirs: [
+          if (downloadPath != null && downloadPath.isNotEmpty) downloadPath,
+        ],
+      );
     }
   }
 }

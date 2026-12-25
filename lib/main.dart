@@ -188,7 +188,8 @@ Future<void> main() async {
 
   // Remove downloads interrupted by a previous session (kill/crash) together
   // with their partial files, before any screen can display them.
-  await CleanupIncompleteDownloadsUseCase(libraryRepo).execute();
+  await CleanupIncompleteDownloadsUseCase(libraryRepo)
+      .execute(downloadPath: prefs.getString(kDownloadPathKey));
 
   final musicRepo = MusicRepositoryImpl(ytmusicDs, streamDs);
   final playVideoIdUseCase = PlayVideoIdUseCase(

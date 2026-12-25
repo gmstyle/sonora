@@ -134,4 +134,55 @@ void main() {
     expect(await repo.getDownload('vid2'), isNull);
     expect(await File(downloadPartPath(newPath)).exists(), isFalse);
   });
+
+  test(
+    'promoteOnSuccess prunes empty previous album directory and keeps root',
+    () async {
+      final oldDir = Directory(p.join(dir.path, 'Old Album'));
+      final oldPath = p.join(oldDir.path, 'Song-vid1.m4a');
+      final newPath = p.join(dir.path, 'New Album', 'Song-vid1.m4a');
+      await oldDir.create(recursive: true);
+      await File(oldPath).writeAsString('old');
+      await Directory(p.dirname(newPath)).create(recursive: true);
+      await File(downloadPartPath(newPath)).writeAsString('new');
+      await seedCompleted(videoId: 'vid1', localPath: oldPath);
+
+      final replacement = DownloadReplacement.capture(
+        await repo.getDownload('vid1'),
+      );
+      await replacement.promoteOnSuccess(newPath, downloadPath: dir.path);
+
+      expect(await File(oldPath).exists(), isFalse);
+      expect(await oldDir.exists(), isFalse);
+      expect(await dir.exists(), isTrue);
+      expect(await File(newPath).exists(), isTrue);
+    },
+  );
+
+  test('revertOnFailure prunes empty album directory for failed first-time download', () async {
+    final albumDir = Directory(p.join(dir.path, 'Album'));
+    final newPath = p.join(albumDir.path, 'Song-vid2.m4a');
+    await albumDir.create(recursive: true);
+    await File(downloadPartPath(newPath)).writeAsString('partial');
+
+    final replacement = DownloadReplacement.capture(null);
+    await repo.insertDownload(
+      videoId: 'vid2',
+      title: 'Song',
+      artist: 'Artist',
+      status: 'downloading',
+      localPath: newPath,
+    );
+    await replacement.revertOnFailure(
+      library: repo,
+      videoId: 'vid2',
+      newFilePath: newPath,
+      downloadPath: dir.path,
+    );
+
+    expect(await repo.getDownload('vid2'), isNull);
+    expect(await File(downloadPartPath(newPath)).exists(), isFalse);
+    expect(await albumDir.exists(), isFalse);
+    expect(await dir.exists(), isTrue);
+  });
 }

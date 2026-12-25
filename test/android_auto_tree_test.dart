@@ -343,7 +343,8 @@ void main() {
           dlRoot.any(
             (e) =>
                 e.id == AaMediaId.downloadGroup('album:alb1') &&
-                e.title == 'Best Album',
+                e.title == 'Best Album' &&
+                (e.displaySubtitle?.contains('Band') ?? false),
           ),
           isTrue,
         );

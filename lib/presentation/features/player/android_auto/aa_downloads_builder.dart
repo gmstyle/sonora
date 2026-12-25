@@ -115,7 +115,10 @@ class AaDownloadsBuilder {
         MediaItem(
           id: AaMediaId.downloadGroup(group.key),
           title: group.name,
-          displaySubtitle: l10n.songCount(group.tracks.length),
+          displaySubtitle: [
+            if (group.artist != null) group.artist!,
+            l10n.songCount(group.tracks.length),
+          ].join(' · '),
           artUri: thumb != null
               ? Uri.tryParse(thumb)
               : AaContentStyles.drawableUri(fallbackCover),

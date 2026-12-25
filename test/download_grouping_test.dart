@@ -6,6 +6,8 @@ import 'package:sonora/domain/utils/download_grouping.dart';
 DownloadModel _dl({
   required String videoId,
   String title = 'Track',
+  String artist = 'Artist',
+  String? artistsJson,
   String? localPath,
   String? collectionId,
   String? collectionType,
@@ -15,7 +17,8 @@ DownloadModel _dl({
   return DownloadModel(
     videoId: videoId,
     title: title,
-    artist: 'Artist',
+    artist: artist,
+    artistsJson: artistsJson,
     status: 'completed',
     localPath: localPath,
     collectionId: collectionId,
@@ -156,6 +159,170 @@ void main() {
         DownloadGroupKind.playlist,
         DownloadGroupKind.singles,
       ]);
+    });
+  });
+
+  group('formatAlbumDownloadSubdirectory', () {
+    test('formats artist and album name', () {
+      expect(
+        formatAlbumDownloadSubdirectory(
+          albumName: 'Full Circle',
+          artist: 'Jamilah Barry',
+        ),
+        'Jamilah Barry - Full Circle',
+      );
+    });
+
+    test('supports multi-artist display strings', () {
+      expect(
+        formatAlbumDownloadSubdirectory(
+          albumName: 'Shared Record',
+          artist: 'Artist A & Artist B',
+        ),
+        'Artist A & Artist B - Shared Record',
+      );
+    });
+
+    test('falls back to album name when artist is missing or blank', () {
+      expect(
+        formatAlbumDownloadSubdirectory(albumName: 'Full Circle'),
+        'Full Circle',
+      );
+      expect(
+        formatAlbumDownloadSubdirectory(albumName: 'Full Circle', artist: ''),
+        'Full Circle',
+      );
+      expect(
+        formatAlbumDownloadSubdirectory(
+          albumName: 'Full Circle',
+          artist: '   ',
+        ),
+        'Full Circle',
+      );
+    });
+
+    test('trims surrounding whitespace', () {
+      expect(
+        formatAlbumDownloadSubdirectory(
+          albumName: '  Full Circle  ',
+          artist: '  Jamilah Barry  ',
+        ),
+        'Jamilah Barry - Full Circle',
+      );
+    });
+  });
+
+  group('resolveAlbumGroupArtist / DownloadGroup.artist', () {
+    test('resolves single artist for album group', () {
+      final groups = groupCompletedDownloads([
+        _dl(
+          videoId: '1',
+          artist: 'Jamilah Barry',
+          collectionId: 'alb1',
+          collectionType: 'album',
+          collectionName: 'Full Circle',
+        ),
+        _dl(
+          videoId: '2',
+          artist: 'Jamilah Barry',
+          collectionId: 'alb1',
+          collectionType: 'album',
+          collectionName: 'Full Circle',
+        ),
+      ]);
+      expect(groups.single.artist, 'Jamilah Barry');
+    });
+
+    test('keeps identical joint artist string across all tracks', () {
+      final groups = groupCompletedDownloads([
+        _dl(
+          videoId: '1',
+          artist: 'Artist A & Artist B',
+          collectionId: 'alb1',
+          collectionType: 'album',
+          collectionName: 'Collab',
+        ),
+        _dl(
+          videoId: '2',
+          artist: 'Artist A & Artist B',
+          collectionId: 'alb1',
+          collectionType: 'album',
+          collectionName: 'Collab',
+        ),
+      ]);
+      expect(groups.single.artist, 'Artist A & Artist B');
+    });
+
+    test('resolves primary artist from artistsJson on featured tracks', () {
+      final tracks = [
+        _dl(
+          videoId: '1',
+          artist: 'Jamilah Barry',
+          collectionId: 'alb1',
+          collectionType: 'album',
+          collectionName: 'Full Circle',
+        ),
+        _dl(
+          videoId: '2',
+          artist: 'Jamilah Barry & Guest',
+          artistsJson: '[{"name":"Jamilah Barry"},{"name":"Guest"}]',
+          collectionId: 'alb1',
+          collectionType: 'album',
+          collectionName: 'Full Circle',
+        ),
+      ];
+      expect(resolveAlbumGroupArtist(tracks), 'Jamilah Barry');
+      expect(groupCompletedDownloads(tracks).single.artist, 'Jamilah Barry');
+    });
+
+    test('resolves strict majority primary artist without artistsJson', () {
+      final tracks = [
+        _dl(videoId: '1', artist: 'Jamilah Barry'),
+        _dl(videoId: '2', artist: 'Jamilah Barry'),
+        _dl(videoId: '3', artist: 'Guest Artist'),
+      ];
+      expect(resolveAlbumGroupArtist(tracks), 'Jamilah Barry');
+    });
+
+    test('returns null for compilations or 50/50 split', () {
+      expect(
+        resolveAlbumGroupArtist([
+          _dl(videoId: '1', artist: 'Artist A'),
+          _dl(videoId: '2', artist: 'Artist B'),
+        ]),
+        isNull,
+      );
+      expect(
+        resolveAlbumGroupArtist([
+          _dl(videoId: '1', artist: 'Artist A'),
+          _dl(videoId: '2', artist: 'Artist B'),
+          _dl(videoId: '3', artist: 'Artist C'),
+        ]),
+        isNull,
+      );
+    });
+
+    test('keeps artist null for playlist, inferred, and singles groups', () {
+      final groups = groupCompletedDownloads([
+        _dl(
+          videoId: 'p',
+          artist: 'Same Artist',
+          collectionId: 'pl1',
+          collectionType: 'playlist',
+          collectionName: 'Mix',
+        ),
+        _dl(
+          videoId: 'i',
+          artist: 'Same Artist',
+          localPath: '/storage/Downloads/Sonora/Late Night/i.m4a',
+        ),
+        _dl(
+          videoId: 's',
+          artist: 'Same Artist',
+          localPath: '/storage/Downloads/Sonora/s.m4a',
+        ),
+      ]);
+      expect(groups.every((g) => g.artist == null), isTrue);
     });
   });
 }
