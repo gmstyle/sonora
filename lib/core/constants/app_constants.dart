@@ -53,7 +53,6 @@ const double kMiniPlayerShelfHeight = 80.0;
 /// size already used by album/playlist bulk download loops.
 const int kMaxConcurrentDownloads = 3;
 
-const String kAppVersion = '1.7.0+55';
 const String kGitHubRepoOwner = 'gmstyle';
 const String kGitHubRepoName = 'sonora';
 const String kGitHubRepoUrl = 'https://github.com/gmstyle/sonora';
