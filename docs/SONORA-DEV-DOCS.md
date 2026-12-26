@@ -8,7 +8,7 @@ Sonora is a cross-platform Flutter music streaming app that uses **YouTube Music
 
 | Component | Library | Version |
 |---|---|---|
-| Framework | Flutter | 3.47.x (stable) |
+| Framework | Flutter | 3.50.3 (CI stable; `pubspec.yaml` floor `>=3.47.0`) |
 | Design system | `material_ui` | ^1.10.0 |
 | State Management | `flutter_riverpod` | ^3.5.0 |
 | Navigation | `go_router` | ^18.0.1 |
@@ -21,7 +21,7 @@ Sonora is a cross-platform Flutter music streaming app that uses **YouTube Music
 | WebView JS Runner | `youtube_explode_webview` | git (`gmstyle/youtube_explode_dart`, `packages/youtube_explode_webview`) |
 | HTTP & AI transport | `dio` | ^5.9.2 |
 | Markdown rendering | `gpt_markdown` | ^1.4.1 |
-| Casting | `dart_cast` | ^0.7.3 |
+| Casting | `dart_cast` | ^0.8.1 |
 
 **Material UI.** Sonora imports `package:material_ui/material_ui.dart` (not `package:flutter/material.dart`). Themes and widgets use `material_ui` types (`ThemeData`, `ColorScheme`, `TextTheme`). `MaterialApp.router` in `main.dart` sets `localizationsDelegates` to `AppLocalizations.delegate` plus `GlobalMaterialLocalizations.delegates` from `material_ui` (do not use the generated `AppLocalizations.localizationsDelegates` list, which still pulls legacy SDK Material/Cupertino delegates). A full-player title that does not fit scrolls via `OverflowTitle`; `Settings.reduceEffects` keeps it as a single ellipsized line.
 
@@ -47,7 +47,7 @@ lib/
 │       └── history_command.dart
 ├── core/
 │   ├── constants/
-│   │   ├── app_constants.dart         # kAppVersion, kGitHubRepo*, breakpoints, wide layout tokens
+│   │   ├── app_constants.dart         # kGitHubRepo*, breakpoints, wide layout tokens
 │   │   ├── ai_constants.dart          # kAskProxyBaseUrl, kDeepSeekModelId, kAskDailyCreditLimit
 │   │   └── api_constants.dart         # gl/hl defaults
 │   ├── errors/
@@ -717,7 +717,7 @@ const double kWideContentBreakpoint = 1600.0; // Internal content split (not a s
 const double kCompactContentPadding = 16.0;  // Mobile family horizontal pad
 ```
 
-Helpers in [`layout_breakpoints.dart`](lib/core/utils/layout_breakpoints.dart): `isCompactShell` / `isTabletShell` / `isWideShell`. `AppShell` and feature family layouts use these — compact is **`shortestSide < 600`**, not content `maxWidth < 600`, so landscape phones keep mobile layouts.
+Helpers in [`layout_breakpoints.dart`](../lib/core/utils/layout_breakpoints.dart): `isCompactShell` / `isTabletShell` / `isWideShell`. `AppShell` and feature family layouts use these — compact is **`shortestSide < 600`**, not content `maxWidth < 600`, so landscape phones keep mobile layouts.
 
 - not compact and width 600–1200 → `TabletShell` (NavigationRail collapsed)
 - Every complex feature screen has separate layouts: `*_mobile_layout.dart`, `*_tablet_layout.dart`, `*_wide_layout.dart`
@@ -729,7 +729,7 @@ Mobile (`shortestSide` &lt; 600) uses the same four families without rails: pad 
 
 ### 7.1.1 Detail header actions
 
-Album, YouTube playlist, artist, podcast, and local playlist detail screens share [`DetailActionsBar`](lib/presentation/shared/widgets/detail_actions_bar.dart).
+Album, YouTube playlist, artist, podcast, and local playlist detail screens share [`DetailActionsBar`](../lib/presentation/shared/widgets/detail_actions_bar.dart).
 
 Chrome is **fixed on all breakpoints** (no per-width secondary budget). Compact follows `isCompactShell` (shortestSide), not window width:
 
@@ -749,7 +749,7 @@ Primary slots (play-centric + affinity):
 
 Header `onOverflow` passes `omitActionIds` for the four bar actions so More does not duplicate them. Long-press / list context menus keep the full sheet (empty omit set). Self-navigation tiles still use `hideGoTo*` when already on that entity page.
 
-Affinity controls (shared [`DetailAffinityButton`](lib/presentation/shared/widgets/detail_affinity_button.dart)): compact is an `IconButton`; tablet and wide are `FilledButton.tonalIcon` whose fill stays `secondaryContainer`. Active state swaps the icon and tints the glyph and label. Idle glyphs use `onSurfaceVariant`. Context menus and the player share the same pairs and tints.
+Affinity controls (shared [`DetailAffinityButton`](../lib/presentation/shared/widgets/detail_affinity_button.dart)): compact is an `IconButton`; tablet and wide are `FilledButton.tonalIcon` whose fill stays `secondaryContainer`. Active state swaps the icon and tints the glyph and label. Idle glyphs use `onSurfaceVariant`. Context menus and the player share the same pairs and tints.
 
 | Action | Idle → Active | Active color | Surfaces |
 |---|---|---|---|
@@ -757,11 +757,11 @@ Affinity controls (shared [`DetailAffinityButton`](lib/presentation/shared/widge
 | Follow (artist) | Lucide `userPlus` → `userCheck` | `colorScheme.primary` | Detail bar, context sheet |
 | Subscribe (podcast) / save episode | Lucide `bookmark` → `bookmarkCheck` | `colorScheme.primary` | Detail bar, context sheet, player (episodes) |
 
-Local playlist download in-bar uses [`DetailDownloadButton`](lib/presentation/shared/widgets/detail_download_button.dart) (loader / check / count + primary tint when in progress or partial). When signed in to YouTube Music, `DetailActionsBar` also accepts an optional `ytmControl` slot ([`YtmDetailActionButton`](lib/presentation/shared/widgets/ytm_detail_action_button.dart)) for one-tap remote subscribe/save/playlist actions, while the player surfaces [`YtmPlayerLikeButton`](lib/presentation/shared/widgets/ytm_detail_action_button.dart) (initialized from `SongFull.likeStatus` and supporting right-click/long-press playlist picking) and [`YtmPlayerPlaylistButton`](lib/presentation/shared/widgets/ytm_detail_action_button.dart).
+Local playlist download in-bar uses [`DetailDownloadButton`](../lib/presentation/shared/widgets/detail_download_button.dart) (loader / check / count + primary tint when in progress or partial). When signed in to YouTube Music, `DetailActionsBar` also accepts an optional `ytmControl` slot ([`YtmDetailActionButton`](../lib/presentation/shared/widgets/ytm_detail_action_button.dart)) for one-tap remote subscribe/save/playlist actions, while the player surfaces [`YtmPlayerLikeButton`](../lib/presentation/shared/widgets/ytm_detail_action_button.dart) (initialized from `SongFull.likeStatus` and supporting right-click/long-press playlist picking) and [`YtmPlayerPlaylistButton`](../lib/presentation/shared/widgets/ytm_detail_action_button.dart).
 
 ### 7.2 Navigation
 
-Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell` and destination descriptors in [`shell_destinations.dart`](lib/presentation/shared/layouts/shell_destinations.dart).
+Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell` and destination descriptors in [`shell_destinations.dart`](../lib/presentation/shared/layouts/shell_destinations.dart).
 
 | Branch | Path | Screen | Sub-routes / Notes |
 |---|---|---|---|
@@ -774,13 +774,13 @@ Router: `go_router` with `StatefulShellRoute.indexedStack` in `AppShell` and des
 | 6 | `/settings` | SettingsScreen | `?section=` category slug; opened via the unified Profile & Settings Hub across all platforms (`YoutubeAccountSheet` on mobile/tablet/wide, `TvYoutubeAccountDialog` on Android TV). Mobile Back returns to `mobileLastPrimaryBranchProvider` |
 | 7 | `/stats` | StatsScreen | Top-level adaptive listening statistics screen (compact column, tablet 2-column grid, wide Bento layout) with unseen Wrapped badge (`statsWrappedBadgeProvider`) |
 
-Shared cards (`ScaleButton`) and entity list tiles (`SongTile`, `AlbumTile`, `PlaylistTile`, `ArtistTile`, `PodcastTile`, `EpisodeTile`, plus custom playlist rows) trigger `onSecondaryTap` context menus on Linux desktop, and [`presentContextMenu`](lib/presentation/shared/widgets/context_menu/context_menu_presenter.dart) resets `ListTileTheme` to `Theme.of(context).listTileTheme` so page-local `ListTileTheme.merge` overrides (such as `SearchWideLayout` zero padding) do not alter menu rows.
+Shared cards (`ScaleButton`) and entity list tiles (`SongTile`, `AlbumTile`, `PlaylistTile`, `ArtistTile`, `PodcastTile`, `EpisodeTile`, plus custom playlist rows) trigger `onSecondaryTap` context menus on Linux desktop, and [`presentContextMenu`](../lib/presentation/shared/widgets/context_menu/context_menu_presenter.dart) resets `ListTileTheme` to `Theme.of(context).listTileTheme` so page-local `ListTileTheme.merge` overrides (such as `SearchWideLayout` zero padding) do not alter menu rows.
 
 Artist album and single “show all” routes use `MusicRepository.getArtistAlbums` / `getArtistSingles`. Those `dart_ytmusic_api` methods follow discography browse continuations (up to 10 pages) so the full catalog is returned when YouTube Music paginates the grid. When that call is empty or fails, the screen still lists the releases already shown on the artist page.
 
 Mobile, tablet, and wide share the same 5 primary destinations via `primaryShellDestinations` (`Home`, `Search`, `Library`, `Stats`, `Ask`) with unified badge resolution (`ShellDestination.hasBadge`). On mobile, `MobileSharedTopBar` exposes **strictly 1 right-hand action** (the profile Avatar button `YoutubeAccountIconButton`), which opens the unified Profile & Settings Hub (`YoutubeAccountSheet`) for both signed-in and guest users; when `/settings` is active, the bottom `NavigationBar` clears its highlight and the Avatar highlights instead. `TabletShell`, `WideShell`, and `TvShell` likewise consolidate Account and Settings into a single Profile & Settings footer entry (`YoutubeAccountSheet` on tablet/wide, `TvYoutubeAccountDialog` on TV).
 
-Home mood chips are [`HomeChipsBar`](lib/presentation/features/home/widgets/home_section_renderer.dart) in `HomeFeedLayout`'s `AppBar.bottom` (`homeSelectedChipParamsProvider`). `homeBaseResultProvider` is the unfiltered feed: the discover hero is `sections.first`, plus the chip list and ambient art. `homeEditorialSectionsProvider` is `sections.sublist(1)` when no chip is selected, and `getHome(params:)` when one is. A selected chip replaces the scroll body and jumps it to the top. All keeps resume, Explore, your music, discover, and those default shelves. Offline hides the chip row. The shelf shimmer replaces the previous mood while a chip feed loads.
+Home mood chips are [`HomeChipsBar`](../lib/presentation/features/home/widgets/home_section_renderer.dart) in `HomeFeedLayout`'s `AppBar.bottom` (`homeSelectedChipParamsProvider`). `homeBaseResultProvider` is the unfiltered feed: the discover hero is `sections.first`, plus the chip list and ambient art. `homeEditorialSectionsProvider` is `sections.sublist(1)` when no chip is selected, and `getHome(params:)` when one is. A selected chip replaces the scroll body and jumps it to the top. All keeps resume, Explore, your music, discover, and those default shelves. Offline hides the chip row. The shelf shimmer replaces the previous mood while a chip feed loads.
 
 The player overlay sits **above** the shell and is not a route. Mobile floats a 60px mini-player card above the NavigationBar (inset 16, 8 gap). Tablet and wide dock an 80px mini shelf across the full scaffold, under the rail or sidebar and the content. Artwork and catalog metadata (artist, album, or podcast) live on the left of that shelf. Opening the full player is a slide-up push of `FullPlayerContent`. Tapping artist, album, or podcast metadata navigates to that screen. Visual tokens are Sonora Pulse (`docs/DESIGN.md`): Plus Jakarta Sans, fixed light/dark/AMOLED schemes, no Monet.
 
@@ -810,14 +810,14 @@ To offer a premium, native-feeling user experience on both mobile and wide scree
 | Step | Detail |
 |---|---|
 | Validate | Installs host native-asset packages (`pkg-config`, `clang`, `libgtk-3-dev`, `libx11-dev`, `libxi-dev`) because `window_manager` builds `cnativeapi` during `dart run` / `flutter test` → `flutter pub get` → `build_runner` → `flutter analyze` → `flutter test --exclude-tags integration` |
-| Prepare | Extracts version from `pubspec.yaml`, skips if tag `v{version}+{build}` already exists, writes `release-notes.md` via `scripts/generate_release_notes.py` |
+| Prepare | Extracts version from `pubspec.yaml`, skips if tag `v{version}` (or legacy `v{version}+{build}`) already exists, writes `release-notes.md` via `scripts/generate_release_notes.py` |
 | Android build | Builds a universal `app-release.apk` plus `--split-per-abi` (`arm64-v8a`, `armeabi-v7a`); signing from `key.properties` (keystore from GitHub secret `KEYSTORE_BASE64`); the x86_64 split is deleted before upload (emulator-only) |
-| Linux build | Installs deps before `build_runner` (`clang`, `cmake`, `ninja`, `pkg-config`, `libgtk-3-dev`, `libx11-dev`, `libxi-dev`, `liblzma-dev`, `libstdc++-12-dev`, `libayatana-appindicator3-dev`, `libmpv-dev`) → `flutter build linux --release` |
-| Linux packaging | DEB (Debian/Ubuntu) + RPM (Fedora/RHEL) via `packaging/linux/build-packages.sh`, bundling `/opt/sonora/sonora-updater` and Polkit policy `com.gmstyle.sonora.policy` with `root:root` ownership |
-| GitHub Release | Tag `v{version}+{build}`, body from `release-notes.md`, three APKs (`app-release.apk` first, then arm64 / armeabi splits) + tarball + DEB + RPM + `SHA256SUMS` attached |
+| Linux build | Installs deps before `build_runner` (`clang`, `cmake`, `ninja`, `pkg-config`, `libgtk-3-dev`, `libx11-dev`, `libxi-dev`, `liblzma-dev`, `libstdc++-12-dev`, `libayatana-appindicator3-dev`, `libmpv-dev`, `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`) → `flutter build linux --release` |
+| Linux packaging | Installs `ruby`, `ruby-dev`, `build-essential`, `rpm` and `fpm`; builds DEB (Debian/Ubuntu) + RPM (Fedora/RHEL) via `packaging/linux/build-packages.sh`, bundling `/opt/sonora/sonora-updater` and Polkit policy `com.gmstyle.sonora.policy` with `root:root` ownership |
+| GitHub Release | Tag `v{version}`, body from `release-notes.md`, three APKs (`app-release.apk` first, then arm64 / armeabi splits) + tarball + DEB + RPM + `SHA256SUMS` attached |
 | CHANGELOG.md | After the GitHub Release, `scripts/insert_changelog_entry.py` prepends `## [{version}+{build}]` and pushes with `[skip ci]` |
 
-**Flutter version**: 3.47.9 (cached via `subosito/flutter-action`).
+**Flutter version**: 3.50.3 (cached via `subosito/flutter-action`).
 
 **APK size**: ABI-aware clients download a per-ABI split (~43.6 MB arm64) instead of the
 125.7 MB universal APK. The universal build stays in the release only as a bridge for older
@@ -830,6 +830,11 @@ picks the APK matching `Build.SUPPORTED_ABIS`. The universal `app-release.apk` i
 so pre-ABI-aware clients (which take the first `.apk`) still update on every device; once those
 clients are on a build with ABI selection, later updates prefer the matching split and fall back
 to the universal APK when no ABI matches.
+
+**Obtainium**: releases use the plain `v{version}` tag (no build-number suffix) so Obtainium detects
+new versions. Because the tag omits the build number, a build-number-only bump (e.g. `2.1.7+93`
+when `v2.1.7` already exists) is skipped by `prepare`; every release must bump the semver version.
+The README `Download` section documents the Obtainium badge (regex `app-(arm64-v8a|armeabi-v7a)-release\.apk` + `autoApkFilterByArch`) and manual filter regexes.
 
 **Release notes**: generated from [Conventional Commits](https://www.conventionalcommits.org/) since the previous tag (`feat` / `fix` / `perf` only). Preview locally with `python3 scripts/generate_release_notes.py`. Housekeeping (`chore`, `docs`, `ci`, `test`, `refactor`, `chore(release)`, …) is omitted so the in-app dialog stays user-facing. The seed file is `CHANGELOG.md`.
 
@@ -1082,6 +1087,7 @@ Produces:
 | `equalizerEnabled` | bool | false | yes | `EqualizerController` (prefs owned by `EqualizerNotifier`) |
 | `equalizerGains` | StringList (5 bands) | `0.0`×5 | yes | `EqualizerController` filter gains |
 | `equalizerPreset` | String | `flat` | yes | Display preset name in Equalizer UI |
+| `wrappedSeenYear` | int? | null | no | Last calendar year whose Sonora Wrapped was opened on this device |
 | `downloadPath` | String? | null | no | Device filesystem path; not portable |
 | `lastUpdateCheckTime` | int | — | no | Runtime throttle |
 | `postQueueSplitDone` | bool | — | no | One-shot queue migration |
@@ -1104,32 +1110,32 @@ On first launch after an upgrade, `migrateLegacySettingsPrefs` copies leftover `
 
 ### 13.1 Test Files
 
-29 files, 327 tests as of `1.7.4+60`. Counts below are `test(` / `testWidgets(` occurrences. Video-player tests were removed with in-app video playback; equalizer interpolation and just_audio mapping tests were added.
+143 files, 1105 tests as of `2.1.7+92`. Counts below are `test(` / `testWidgets(` occurrences. Video-player tests were removed with in-app video playback; equalizer interpolation and just_audio mapping tests were added. Main suites (not exhaustive):
 
 | File | Count | Coverage |
 |---|---|---|
-| `test/daos_test.dart` | 66 | All DAOs with upsert, edge cases |
-| `test/library_repository_test.dart` | 35 | Toggle, mapping, CRUD |
+| `test/daos_test.dart` | 83 | All DAOs with upsert, edge cases |
+| `test/library_repository_test.dart` | 40 | Toggle, mapping, CRUD |
 | `test/playback_intent_controller_test.dart` | 19 | MediaSession PLAY contract, interruptions, engine reports, cold restore |
-| `test/settings_provider_test.dart` | 30 | Settings model + setters + backup map + upgrade migration |
-| `test/track_transition_coordinator_test.dart` | 14 | Cascade order and `isResolvingItem` suppression |
+| `test/settings_provider_test.dart` | 34 | Settings model + setters + backup map + upgrade migration |
+| `test/track_transition_coordinator_test.dart` | 13 | Cascade order and `isResolvingItem` suppression |
 | `test/track_url_resolver_prefetch_test.dart` | 15 | Lazy resolve + adaptive lookahead |
-| `test/queue_meta_atomicity_test.dart` | 11 | Atomic playback-pointer persistence |
-| `test/media_cache_service_test.dart` | 8 | LRU disk cache behaviour |
-| `test/queue_controller_to_media_test.dart` | 10 | `toMedia` URI selection (proxy / file / dummy) |
-| `test/stream_quality_selector_test.dart` | 6 | audioOnly tiers + muxed fallback |
+| `test/queue_meta_atomicity_test.dart` | 12 | Atomic playback-pointer persistence |
+| `test/media_cache_service_test.dart` | 14 | LRU disk cache behaviour |
+| `test/queue_controller_to_media_test.dart` | 14 | `toMedia` URI selection (proxy / file / dummy) |
+| `test/stream_quality_selector_test.dart` | 8 | audioOnly tiers + muxed fallback |
 | `test/update_asset_selection_test.dart` | 12 | Per-ABI APK pick for the in-app updater (incl. universal bridge) |
 | `test/media_cache_uri_test.dart` | 8 | Cache URI classification |
-| `test/playback_restore_local_url_test.dart` | 6 | Restore with local / stale / audio-only cache URLs |
-| `test/just_audio_playback_engine_test.dart` | 2 | Repeat-mode + `AudioSource` tag mappings |
-| `test/cast_playback_interruption_test.dart` | 4 | Cast-only interruptions; local path left to `just_audio` |
+| `test/playback_restore_local_url_test.dart` | 7 | Restore with local / stale / audio-only cache URLs |
+| `test/just_audio_playback_engine_test.dart` | 7 | Repeat-mode + `AudioSource` tag mappings |
+| `test/cast_playback_interruption_test.dart` | 7 | Cast-only interruptions; local path left to `just_audio` |
 | `test/equalizer_interpolation_test.dart` | 4 | 5-band → device-band gain interpolation |
 | `test/battery_prompt_provider_test.dart` | 6 | Battery-optimisation prompt state |
-| `test/downloads_notifier_test.dart` | 6 | Download progress state |
+| `test/downloads_notifier_test.dart` | 12 | Download progress state |
 | `test/core/url_staleness_test.dart` | 5 | Stream URL expiry checks |
-| `test/local_audio_proxy_server_test.dart` | 5 | Loopback server, quality query params, validation |
-| `test/playback_state_publisher_test.dart` | 5 | engine state → `AudioProcessingState` |
-| `test/player_state_test.dart` | 5 | PlayerState + Settings base |
+| `test/local_audio_proxy_server_test.dart` | 12 | Loopback server, quality query params, validation |
+| `test/playback_state_publisher_test.dart` | 6 | engine state → `AudioProcessingState` |
+| `test/player_state_test.dart` | 7 | PlayerState + Settings base |
 | `test/queue_split_test.dart` | 5 | User queue / Up Next section split |
 | `test/release_changelog_test.dart` | 5 | Release-notes sanitisation |
 | `test/ytmusic_datasource_test.dart` | 5 | Live network: search, suggestions, reinitialize |
@@ -1309,8 +1315,8 @@ final actionFeedbackProvider =
 
 ```bash
 # Android — universal + per-ABI splits, as the release workflow does
-flutter build apk --release --build-name=1.7.2 --build-number=58
-flutter build apk --release --split-per-abi --build-name=1.7.2 --build-number=58
+flutter build apk --release --build-name=2.1.7 --build-number=92
+flutter build apk --release --split-per-abi --build-name=2.1.7 --build-number=92
 # optional: drop emulator-only split
 rm -f build/app/outputs/flutter-apk/*x86_64*.apk
 
