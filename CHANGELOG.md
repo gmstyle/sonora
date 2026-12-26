@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.7+92] - 2026-12-26
+
+### Features
+
+- **tv**: Unify Android TV Profile & Settings hub
+- **tv**: Unify Android TV Library hub and document FORCE_TV
+- **tv**: Redesign Android TV Downloads and add FORCE_TV preview flag
+- **downloads**: Unify Downloads hub with Library UX and refine Android Auto
+- **stats**: Migrate statistics and pulse drops to play_events with period filters
+- **wrapped**: Make Sonora Wrapped seasonal and annual with play_events
+
+### Bug Fixes
+
+- **downloads**: Prevent disposed ref in group menu, gate offline retries, and decouple TV imports
+- **downloads**: Include artist in album folders and UI, prune empty dirs
+
 ## [2.1.6+91] - 2026-12-20
 
 ### Features
