@@ -30,7 +30,11 @@ void openFullPlayer(
   if (subView != PlayerSubView.none) {
     container.read(playerSubViewProvider.notifier).set(subView);
   }
-  Navigator.of(context).push(
+  final navigator = Navigator.of(context);
+  if (activeFullPlayerRoute(navigator) != null) {
+    return;
+  }
+  navigator.push(
     trackFullPlayerRoute(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
