@@ -221,13 +221,13 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
         ? normalizeYtmChannelId(rawChannel)
         : cleanArtistId;
     if (!_canMutate || cleanChannelId.isEmpty) return false;
-    final key = 'artist:$cleanChannelId';
-    if (state.isPending(key)) return false;
-
     final trackedIds = <String>{
       if (cleanArtistId.isNotEmpty) cleanArtistId,
       cleanChannelId,
     };
+    final pendingKeys = <String>{for (final id in trackedIds) 'artist:$id'};
+    if (pendingKeys.any(state.isPending)) return false;
+
     final hadEntries = <String, bool>{
       for (final id in trackedIds)
         id: state.artistSubscriptions.containsKey(id),
@@ -237,7 +237,7 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
     };
 
     state = state.copyWith(
-      pendingKeys: {...state.pendingKeys, key},
+      pendingKeys: {...state.pendingKeys, ...pendingKeys},
       artistSubscriptions: {
         ...state.artistSubscriptions,
         for (final id in trackedIds) id: subscribed,
@@ -249,20 +249,12 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
           .read(musicRepositoryProvider)
           .setArtistSubscription(cleanChannelId, subscribed: subscribed);
       _refreshLibraryFeed();
-      if (artistId.isNotEmpty) {
-        ref.invalidate(artistProvider(artistId));
-      }
-      if (cleanArtistId.isNotEmpty && cleanArtistId != artistId) {
-        ref.invalidate(artistProvider(cleanArtistId));
-      }
-      final handler = _tryReadAudioHandler();
-      for (final id in trackedIds) {
-        handler?.notifyYtmCollectionChanged(
-          artistId: id,
-          isSubscribed: subscribed,
-          browseIds: const [feMusicLibrarySubscriptions],
-        );
-      }
+      _invalidateArtist(trackedIds);
+      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
+        artistIds: trackedIds,
+        isSubscribed: subscribed,
+        browseIds: const [feMusicLibrarySubscriptions],
+      );
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.setArtistSubscription failed: $e\n$st');
@@ -278,7 +270,9 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
       state = state.copyWith(artistSubscriptions: rolledBack);
       return false;
     } finally {
-      _removePending(key);
+      state = state.copyWith(
+        pendingKeys: state.pendingKeys.difference(pendingKeys),
+      );
     }
   }
 
@@ -336,6 +330,15 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   void _refreshLibraryFeed() {
     if (!ref.read(ytmLibraryFeedProvider.exists)) return;
     unawaited(ref.read(ytmLibraryFeedProvider.notifier).refresh());
+  }
+
+  void _invalidateArtist(Iterable<String> ids) {
+    final keys = <String>{
+      for (final id in ids) ...[id, 'MPLA$id'],
+    };
+    for (final key in keys) {
+      ref.invalidate(artistProvider(key));
+    }
   }
 
   void _invalidatePlaylist(String cleanId, {bool includeVideos = true}) {

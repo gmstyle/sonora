@@ -412,8 +412,12 @@ class AaLibraryBuilder {
       _libraryRepo.getFollowedArtist(artistId),
     ).wait;
 
+    final artistChannelId = artistInfo.channelId;
     final ytmSubscribed =
         _cache?.ytmArtistSubscribedOverride(artistId) ??
+        (artistChannelId != null && artistChannelId.isNotEmpty
+            ? _cache?.ytmArtistSubscribedOverride(artistChannelId)
+            : null) ??
         artistInfo.isSubscribed ??
         false;
 

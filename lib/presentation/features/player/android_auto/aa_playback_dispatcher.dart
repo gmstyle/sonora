@@ -710,22 +710,26 @@ class AaPlaybackDispatcher {
     switch (targetKind) {
       case AaMediaId.ctxArtist:
         final artist = await _musicRepo.getArtist(targetId);
+        final rawChannelId = artist.channelId;
         final current =
             _cache?.ytmArtistSubscribedOverride(targetId) ??
+            (rawChannelId != null && rawChannelId.isNotEmpty
+                ? _cache?.ytmArtistSubscribedOverride(rawChannelId)
+                : null) ??
             artist.isSubscribed ??
             false;
         final next = !current;
-        final rawChannelId = artist.channelId;
         final subChannelId = (rawChannelId != null && rawChannelId.isNotEmpty)
             ? rawChannelId
             : targetId;
+        final cleanTargetId = normalizeYtmChannelId(targetId);
         final cleanSubChannelId = normalizeYtmChannelId(subChannelId);
         await _musicRepo.setArtistSubscription(
           cleanSubChannelId,
           subscribed: next,
         );
         _cache?.setYtmArtistSubscribedOverride(targetId, next);
-        if (cleanSubChannelId != normalizeYtmChannelId(targetId)) {
+        if (cleanSubChannelId != cleanTargetId) {
           _cache?.setYtmArtistSubscribedOverride(cleanSubChannelId, next);
         }
         _cache?.invalidateYtmLibrary(browseIds: [feMusicLibrarySubscriptions]);
@@ -738,6 +742,15 @@ class AaPlaybackDispatcher {
             isActive: next,
           ),
         );
+        if (cleanSubChannelId != cleanTargetId) {
+          _onYtmMutation?.call(
+            YtmMutationEvent(
+              kind: YtmMutationKind.artistSubscription,
+              entityId: cleanSubChannelId,
+              isActive: next,
+            ),
+          );
+        }
 
       case AaMediaId.ctxAlbum:
         final albumId = await _musicRepo.resolveAlbumId(targetId);

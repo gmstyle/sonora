@@ -1253,19 +1253,28 @@ class SonoraAudioHandler extends BaseAudioHandler {
     String? collectionId,
     bool? isSaved,
     String? artistId,
+    Iterable<String>? artistIds,
     bool? isSubscribed,
   }) {
     if (collectionId != null && isSaved != null) {
       _browserController.setYtmCollectionSavedOverride(collectionId, isSaved);
     }
-    if (artistId != null && isSubscribed != null) {
-      _browserController.setYtmArtistSubscribedOverride(artistId, isSubscribed);
+    final allArtistIds = <String>{
+      if (artistId != null && artistId.isNotEmpty) artistId,
+      if (artistIds != null)
+        for (final id in artistIds)
+          if (id.isNotEmpty) id,
+    };
+    if (isSubscribed != null) {
+      for (final id in allArtistIds) {
+        _browserController.setYtmArtistSubscribedOverride(id, isSubscribed);
+      }
     }
     _browserController.invalidateYtmLibrary(browseIds: browseIds);
     final parents = <String>[
       if (playlistId != null && playlistId.isNotEmpty)
         AaMediaId.remotePlaylist(playlistId),
-      if (artistId != null) AaMediaId.artist(artistId),
+      for (final id in allArtistIds) AaMediaId.artist(id),
       if (browseIds == null || browseIds.contains(feMusicLikedPlaylists))
         AaMediaId.ytmPlaylists,
       if (browseIds == null || browseIds.contains(feMusicLikedAlbums))

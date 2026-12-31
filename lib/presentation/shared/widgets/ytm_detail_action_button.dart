@@ -304,7 +304,11 @@ class YtmDetailActionButton extends ConsumerWidget {
         try {
           targetChannelId = (await ref.read(artistProvider(entityId).future))
               .channelId;
-        } catch (_) {}
+        } catch (e) {
+          debugPrint(
+            'YtmDetailActionButton artist channelId lookup failed: $e',
+          );
+        }
       }
       ok = await notifier.setArtistSubscription(
         entityId,

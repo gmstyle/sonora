@@ -439,7 +439,11 @@ class YtmArtistContextActions extends ConsumerWidget {
                   artistFuture != null) {
                 try {
                   resolvedChannelId = (await artistFuture).channelId;
-                } catch (_) {}
+                } catch (e) {
+                  debugPrint(
+                    'YtmArtistContextActions channelId lookup failed: $e',
+                  );
+                }
               }
               final ok = await notifier.setArtistSubscription(
                 artistId,
