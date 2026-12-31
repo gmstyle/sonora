@@ -715,11 +715,19 @@ class AaPlaybackDispatcher {
             artist.isSubscribed ??
             false;
         final next = !current;
+        final rawChannelId = artist.channelId;
+        final subChannelId = (rawChannelId != null && rawChannelId.isNotEmpty)
+            ? rawChannelId
+            : targetId;
+        final cleanSubChannelId = normalizeYtmChannelId(subChannelId);
         await _musicRepo.setArtistSubscription(
-          normalizeYtmChannelId(targetId),
+          cleanSubChannelId,
           subscribed: next,
         );
         _cache?.setYtmArtistSubscribedOverride(targetId, next);
+        if (cleanSubChannelId != normalizeYtmChannelId(targetId)) {
+          _cache?.setYtmArtistSubscribedOverride(cleanSubChannelId, next);
+        }
         _cache?.invalidateYtmLibrary(browseIds: [feMusicLibrarySubscriptions]);
         _notifyChanged(AaMediaId.artist(targetId));
         _notifyChanged(AaMediaId.ytmArtists);

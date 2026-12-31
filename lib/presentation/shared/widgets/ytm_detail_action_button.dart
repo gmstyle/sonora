@@ -91,6 +91,7 @@ enum _YtmEntityKind { artist, album, playlist, podcast }
 class YtmDetailActionButton extends ConsumerWidget {
   final _YtmEntityKind _kind;
   final String entityId;
+  final String? ytmChannelId;
   final String? ytmPlaylistId;
   final String? name;
   final String? description;
@@ -101,9 +102,11 @@ class YtmDetailActionButton extends ConsumerWidget {
   const YtmDetailActionButton.artist({
     super.key,
     required String artistId,
+    String? channelId,
     bool? initialSubscribed,
   }) : _kind = _YtmEntityKind.artist,
        entityId = artistId,
+       ytmChannelId = channelId,
        ytmPlaylistId = null,
        name = null,
        description = null,
@@ -118,6 +121,7 @@ class YtmDetailActionButton extends ConsumerWidget {
     bool? initialSaved,
   }) : _kind = _YtmEntityKind.album,
        entityId = albumId,
+       ytmChannelId = null,
        ytmPlaylistId = playlistId,
        name = null,
        description = null,
@@ -135,12 +139,14 @@ class YtmDetailActionButton extends ConsumerWidget {
     this.isEditable = false,
   }) : _kind = _YtmEntityKind.playlist,
        entityId = playlistId,
+       ytmChannelId = null,
        ytmPlaylistId = playlistId,
        initialActive = initialSaved;
 
   const YtmDetailActionButton.podcast({super.key, required String browseId})
     : _kind = _YtmEntityKind.podcast,
       entityId = browseId,
+      ytmChannelId = null,
       ytmPlaylistId = browseId,
       name = null,
       description = null,
@@ -222,6 +228,9 @@ class YtmDetailActionButton extends ConsumerWidget {
     final isActive = switch (_kind) {
       _YtmEntityKind.artist =>
         actions.artistSubscribed(entityId) ??
+            (ytmChannelId != null && ytmChannelId!.isNotEmpty
+                ? actions.artistSubscribed(ytmChannelId!)
+                : null) ??
             initialActive ??
             ref.watch(artistProvider(entityId)).asData?.value.isSubscribed ??
             false,
@@ -283,9 +292,24 @@ class YtmDetailActionButton extends ConsumerWidget {
     bool ok;
     String successMsg;
     if (_kind == _YtmEntityKind.artist) {
+      String? targetChannelId = ytmChannelId;
+      if (targetChannelId == null || targetChannelId.isEmpty) {
+        targetChannelId = ref
+            .read(artistProvider(entityId))
+            .asData
+            ?.value
+            .channelId;
+      }
+      if (targetChannelId == null || targetChannelId.isEmpty) {
+        try {
+          targetChannelId = (await ref.read(artistProvider(entityId).future))
+              .channelId;
+        } catch (_) {}
+      }
       ok = await notifier.setArtistSubscription(
         entityId,
         subscribed: nextActive,
+        channelId: targetChannelId,
       );
       successMsg = nextActive
           ? l10n.ytmArtistSubscribed

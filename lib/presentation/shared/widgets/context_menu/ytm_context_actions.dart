@@ -404,9 +404,13 @@ class YtmArtistContextActions extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final isOffline = ref.watch(isOfflineProvider);
     final cachedArtist = ref.watch(artistProvider(artistId)).asData?.value;
-    final optimistic = ref
-        .watch(ytmLibraryActionsProvider)
-        .artistSubscribed(artistId);
+    final actions = ref.watch(ytmLibraryActionsProvider);
+    final cachedChannelId = cachedArtist?.channelId;
+    final optimistic =
+        actions.artistSubscribed(artistId) ??
+        (cachedChannelId != null && cachedChannelId.isNotEmpty
+            ? actions.artistSubscribed(cachedChannelId)
+            : null);
     final isSubscribed =
         optimistic ?? initialSubscribed ?? cachedArtist?.isSubscribed ?? false;
 
@@ -424,11 +428,23 @@ class YtmArtistContextActions extends ConsumerWidget {
             final nextSubscribed = !isSubscribed;
             final notifier = ref.read(ytmLibraryActionsProvider.notifier);
             final feedback = ref.read(actionFeedbackProvider.notifier);
+            final artistFuture =
+                (cachedChannelId == null || cachedChannelId.isEmpty)
+                ? ref.read(artistProvider(artistId).future)
+                : null;
             Navigator.pop(context);
             unawaited(() async {
+              String? resolvedChannelId = cachedChannelId;
+              if ((resolvedChannelId == null || resolvedChannelId.isEmpty) &&
+                  artistFuture != null) {
+                try {
+                  resolvedChannelId = (await artistFuture).channelId;
+                } catch (_) {}
+              }
               final ok = await notifier.setArtistSubscription(
                 artistId,
                 subscribed: nextSubscribed,
+                channelId: resolvedChannelId,
               );
               feedback.report(
                 ok

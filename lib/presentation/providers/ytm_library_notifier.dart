@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/ytm_ids.dart';
+import '../features/artist/providers/artist_provider.dart';
 import '../features/player/audio_handler.dart';
 import '../features/playlist/providers/playlist_provider.dart';
 import '../features/ytm_library/providers/ytm_library_provider.dart';
@@ -205,41 +206,74 @@ class YtmLibraryNotifier extends Notifier<YtmLibraryActionsState> {
   }
 
   /// Subscribes or unsubscribes to an artist channel on YouTube Music.
+  ///
+  /// For Official Artist Channels, [channelId] (`subscribeButtonRenderer.channelId`)
+  /// may differ from [artistId] (the browse id). The mutation posts [channelId]
+  /// when provided, while optimistic state and cache invalidation track both ids.
   Future<bool> setArtistSubscription(
-    String channelId, {
+    String artistId, {
     required bool subscribed,
+    String? channelId,
   }) async {
-    final cleanId = normalizeYtmChannelId(channelId);
-    if (!_canMutate || cleanId.isEmpty) return false;
-    final key = 'artist:$cleanId';
+    final cleanArtistId = normalizeYtmChannelId(artistId.trim());
+    final rawChannel = channelId?.trim();
+    final cleanChannelId = (rawChannel != null && rawChannel.isNotEmpty)
+        ? normalizeYtmChannelId(rawChannel)
+        : cleanArtistId;
+    if (!_canMutate || cleanChannelId.isEmpty) return false;
+    final key = 'artist:$cleanChannelId';
     if (state.isPending(key)) return false;
 
-    final hadPrevious = state.artistSubscriptions.containsKey(cleanId);
-    final previous = state.artistSubscriptions[cleanId];
+    final trackedIds = <String>{
+      if (cleanArtistId.isNotEmpty) cleanArtistId,
+      cleanChannelId,
+    };
+    final hadEntries = <String, bool>{
+      for (final id in trackedIds)
+        id: state.artistSubscriptions.containsKey(id),
+    };
+    final previousEntries = <String, bool?>{
+      for (final id in trackedIds) id: state.artistSubscriptions[id],
+    };
 
     state = state.copyWith(
       pendingKeys: {...state.pendingKeys, key},
-      artistSubscriptions: {...state.artistSubscriptions, cleanId: subscribed},
+      artistSubscriptions: {
+        ...state.artistSubscriptions,
+        for (final id in trackedIds) id: subscribed,
+      },
     );
 
     try {
       await ref
           .read(musicRepositoryProvider)
-          .setArtistSubscription(cleanId, subscribed: subscribed);
+          .setArtistSubscription(cleanChannelId, subscribed: subscribed);
       _refreshLibraryFeed();
-      _tryReadAudioHandler()?.notifyYtmCollectionChanged(
-        artistId: cleanId,
-        isSubscribed: subscribed,
-        browseIds: const [feMusicLibrarySubscriptions],
-      );
+      if (artistId.isNotEmpty) {
+        ref.invalidate(artistProvider(artistId));
+      }
+      if (cleanArtistId.isNotEmpty && cleanArtistId != artistId) {
+        ref.invalidate(artistProvider(cleanArtistId));
+      }
+      final handler = _tryReadAudioHandler();
+      for (final id in trackedIds) {
+        handler?.notifyYtmCollectionChanged(
+          artistId: id,
+          isSubscribed: subscribed,
+          browseIds: const [feMusicLibrarySubscriptions],
+        );
+      }
       return true;
     } catch (e, st) {
       debugPrint('YtmLibraryNotifier.setArtistSubscription failed: $e\n$st');
       final rolledBack = {...state.artistSubscriptions};
-      if (hadPrevious && previous != null) {
-        rolledBack[cleanId] = previous;
-      } else {
-        rolledBack.remove(cleanId);
+      for (final id in trackedIds) {
+        final previous = previousEntries[id];
+        if (hadEntries[id] == true && previous != null) {
+          rolledBack[id] = previous;
+        } else {
+          rolledBack.remove(id);
+        }
       }
       state = state.copyWith(artistSubscriptions: rolledBack);
       return false;

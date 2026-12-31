@@ -31,6 +31,7 @@ import 'package:sonora/presentation/shared/widgets/context_menu/playlist_context
 import 'package:sonora/presentation/shared/widgets/context_menu/podcast_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_context_menu.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/song_full_provider.dart';
+import 'package:sonora/presentation/shared/widgets/context_menu/ytm_context_actions.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu/ytm_playlist_picker_sheet.dart';
 import 'package:sonora/presentation/shared/widgets/context_menu_sheet.dart';
 import 'package:sonora/presentation/shared/widgets/detail_actions_bar.dart';
@@ -79,6 +80,7 @@ class _FakeRepo extends Fake implements MusicRepository {
   Completer<List<PlaylistAddTarget>>? targetsCompleter;
   Completer<void>? addCompleter;
   Completer<PlaylistFull>? playlistCompleter;
+  ArtistFull? artistOverride;
 
   @override
   Future<void> setArtistSubscription(
@@ -94,19 +96,21 @@ class _FakeRepo extends Fake implements MusicRepository {
   }
 
   @override
-  Future<ArtistFull> getArtist(String artistId) async => ArtistFull(
-    type: 'ARTIST',
-    artistId: artistId,
-    name: 'Artist',
-    thumbnails: const [],
-    topSongs: const [],
-    topAlbums: const [],
-    topSingles: const [],
-    topVideos: const [],
-    featuredOn: const [],
-    similarArtists: const [],
-    isSubscribed: false,
-  );
+  Future<ArtistFull> getArtist(String artistId) async =>
+      artistOverride ??
+      ArtistFull(
+        type: 'ARTIST',
+        artistId: artistId,
+        name: 'Artist',
+        thumbnails: const [],
+        topSongs: const [],
+        topAlbums: const [],
+        topSingles: const [],
+        topVideos: const [],
+        featuredOn: const [],
+        similarArtists: const [],
+        isSubscribed: false,
+      );
 
   @override
   Future<LibraryPageResult> getLibraryPage({
@@ -560,6 +564,78 @@ void main() {
         repo.mutationCalls,
         containsAll(['sub:UC_1:true', 'rateSong:dQw4w9WgXcQ:like']),
       );
+    },
+  );
+
+  testWidgets(
+    'OAC artist unsubscribe sends ArtistFull.channelId from detail button and context menu',
+    (tester) async {
+      final repo = _FakeRepo()
+        ..artistOverride = ArtistFull(
+          type: 'ARTIST',
+          artistId: 'UC_browse_oac',
+          channelId: 'UC_channel_oac',
+          name: 'OAC Artist',
+          thumbnails: const [],
+          topSongs: const [],
+          topAlbums: const [],
+          topSingles: const [],
+          topVideos: const [],
+          featuredOn: const [],
+          similarArtists: const [],
+          isSubscribed: true,
+        );
+
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        home: const Scaffold(
+          body: YtmDetailActionButton.artist(
+            artistId: 'UC_browse_oac',
+            channelId: 'UC_channel_oac',
+            initialSubscribed: true,
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(YtmDetailActionButton));
+      await tester.pumpAndSettle();
+      expect(repo.mutationCalls, ['sub:UC_channel_oac:false']);
+
+      repo.mutationCalls.clear();
+      await _pumpWithApp(
+        tester,
+        repo: repo,
+        signedIn: true,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  builder: (_) => const Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      YtmArtistContextActions(
+                        artistId: 'UC_browse_oac',
+                        initialSubscribed: true,
+                      ),
+                    ],
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unsubscribe on YT Music'));
+      await tester.pumpAndSettle();
+      expect(repo.mutationCalls, ['sub:UC_channel_oac:false']);
     },
   );
 

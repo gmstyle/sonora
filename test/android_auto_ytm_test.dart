@@ -520,6 +520,39 @@ void main() {
         AaContentStyles.drawableUri('ic_ytm_filled'),
       );
 
+      // Official Artist Channel: browse id differs from subscription channelId.
+      musicRepo.artists['MPLAUC_oac_browse'] = ArtistFull(
+        artistId: 'UC_oac_browse',
+        channelId: 'UC_oac_sub',
+        name: 'OAC Artist',
+        type: 'ARTIST',
+        thumbnails: const [],
+        topSongs: [_song('s2', 'OAC Hit')],
+        topAlbums: const [],
+        topSingles: const [],
+        topVideos: const [],
+        featuredOn: const [],
+        similarArtists: const [],
+        isSubscribed: true,
+      );
+      musicRepo.artistSubscriptions.clear();
+      final oacItems = await controller.getChildren(
+        AaMediaId.artist('MPLAUC_oac_browse'),
+      );
+      final oacYtm = oacItems.firstWhere(
+        (i) => i.id.contains(AaMediaId.actYtmAffinity),
+      );
+      expect(oacYtm.artUri, AaContentStyles.drawableUri('ic_ytm_filled'));
+      await controller.playFromMediaId(oacYtm.id);
+      expect(musicRepo.artistSubscriptions, [('UC_oac_sub', false)]);
+      final oacItemsAfter = await controller.getChildren(
+        AaMediaId.artist('MPLAUC_oac_browse'),
+      );
+      final oacYtmAfter = oacItemsAfter.firstWhere(
+        (i) => i.id.contains(AaMediaId.actYtmAffinity),
+      );
+      expect(oacYtmAfter.artUri, AaContentStyles.drawableUri('ic_ytm_outline'));
+
       // Album browse + toggle
       final albumItems = await controller.getChildren(
         AaMediaId.album('MPREb_a1'),

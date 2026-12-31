@@ -195,6 +195,55 @@ void main() {
         isTrue,
       );
 
+      // Official Artist Channel: browse id differs from subscription channelId.
+      repo.calls.clear();
+      expect(
+        await notifier.setArtistSubscription(
+          'UC_browse_oac',
+          subscribed: false,
+          channelId: 'MPLAUC_oac_channel',
+        ),
+        isTrue,
+      );
+      expect(repo.calls, contains('sub:UC_oac_channel:false'));
+      expect(repo.calls, isNot(contains('sub:UC_browse_oac:false')));
+      expect(
+        container
+            .read(ytmLibraryActionsProvider)
+            .artistSubscribed('UC_browse_oac'),
+        isFalse,
+      );
+      expect(
+        container
+            .read(ytmLibraryActionsProvider)
+            .artistSubscribed('UC_oac_channel'),
+        isFalse,
+      );
+
+      // Failure rolls back both browse id and channelId keys.
+      repo.shouldFail = true;
+      expect(
+        await notifier.setArtistSubscription(
+          'UC_browse_oac',
+          subscribed: true,
+          channelId: 'UC_oac_channel',
+        ),
+        isFalse,
+      );
+      expect(
+        container
+            .read(ytmLibraryActionsProvider)
+            .artistSubscribed('UC_browse_oac'),
+        isFalse,
+      );
+      expect(
+        container
+            .read(ytmLibraryActionsProvider)
+            .artistSubscribed('UC_oac_channel'),
+        isFalse,
+      );
+      repo.shouldFail = false;
+
       expect(
         await notifier.rateCollection('VLPL_mix_1', LikeStatus.like),
         isTrue,

@@ -817,6 +817,7 @@ class _ArtistActions extends ConsumerWidget {
       ytmControl: ref.watch(youtubeAccountProvider).signedIn
           ? YtmDetailActionButton.artist(
               artistId: artist.artistId,
+              channelId: artist.channelId,
               initialSubscribed: artist.isSubscribed,
             )
           : null,
