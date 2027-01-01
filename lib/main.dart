@@ -784,6 +784,15 @@ class _LinuxTrayHostState extends ConsumerState<_LinuxTrayHost> {
         _scheduleTraySync();
       }, fireImmediately: true),
     );
+
+    _subs.add(
+      ref.listenManual(settingsProvider.select((s) => s.reduceEffects), (
+        _,
+        next,
+      ) {
+        LinuxTrayService.instance?.setReduceEffects(next);
+      }, fireImmediately: true),
+    );
   }
 
   @override

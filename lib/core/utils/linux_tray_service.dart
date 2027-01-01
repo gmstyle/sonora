@@ -11,6 +11,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../presentation/features/player/audio_handler.dart';
 import 'linux_single_instance.dart';
+import 'linux_tray_icon_animator.dart';
 import 'linux_tray_models.dart';
 
 /// Callbacks wired by the mounted Flutter tree to handle tray menu actions.
@@ -234,6 +235,10 @@ class LinuxTrayService {
 
   TrayIcon? _icon;
   TrayMenuLifecycle<Menu>? _lifecycle;
+  Image? _staticIcon;
+  final List<Image> _animationFrames = [];
+  TrayIconAnimator? _iconAnimator;
+  bool _reduceEffects = false;
 
   Future<void> init() async {
     _instance = this;
@@ -247,21 +252,47 @@ class LinuxTrayService {
       buildMenu: _buildMenu,
       attachMenu: icon.setContextMenu,
       disposeMenu: (menu) => menu.dispose(),
-      disposeIcon: () {
-        _icon?.dispose();
-        _icon = null;
-      },
+      disposeIcon: _disposeIconResources,
     );
 
     final image = Image.fromFile(_trayIconPath());
     if (image == null) {
       debugPrint('Linux tray: icon file missing at ${_trayIconPath()}');
     } else {
+      _staticIcon = image;
       icon.icon = image;
+    }
+
+    for (final frameB64 in generateTrayBarFramesBase64()) {
+      final frameImage = Image.fromBase64(frameB64);
+      if (frameImage != null) {
+        _animationFrames.add(frameImage);
+      }
+    }
+    if (_staticIcon != null || _animationFrames.isNotEmpty) {
       // Alpha is the glyph. The panel foreground tints it, like the other
       // status icons.
       icon.isIconTemplate = true;
     }
+    if (_animationFrames.isNotEmpty) {
+      _iconAnimator = TrayIconAnimator(
+        frameCount: _animationFrames.length,
+        onShowFrame: (index) {
+          final currentIcon = _icon;
+          if (currentIcon != null && index < _animationFrames.length) {
+            currentIcon.icon = _animationFrames[index];
+          }
+        },
+        onShowStatic: () {
+          final currentIcon = _icon;
+          final staticIcon = _staticIcon;
+          if (currentIcon != null && staticIcon != null) {
+            currentIcon.icon = staticIcon;
+          }
+        },
+      );
+    }
+
     icon.setTooltip('Sonora');
     // Linux panels draw the exported menu themselves and do not deliver
     // TrayIconClickedEvent. clicked still publishes that menu.
@@ -271,6 +302,7 @@ class LinuxTrayService {
     });
     _lifecycle!.rebuildNow();
     icon.setVisible(true);
+    _syncIconAnimation();
   }
 
   String _trayIconPath() {
@@ -299,6 +331,20 @@ class LinuxTrayService {
     _labels = labels;
     _lifecycle?.scheduleRebuild();
     _icon?.setTooltip(buildLinuxTrayTooltip(_snapshot, _labels));
+    _syncIconAnimation();
+  }
+
+  /// Updates whether visual effects are reduced (disables tray bar animation).
+  void setReduceEffects(bool value) {
+    if (_reduceEffects == value) return;
+    _reduceEffects = value;
+    _syncIconAnimation();
+  }
+
+  void _syncIconAnimation() {
+    _iconAnimator?.update(
+      shouldAnimate: _snapshot.isPlaying && !_reduceEffects,
+    );
   }
 
   /// Updates whether the main window is currently visible.
@@ -552,11 +598,25 @@ class LinuxTrayService {
     }
   }
 
-  void dispose() {
-    _lifecycle?.dispose();
-    _lifecycle = null;
+  void _disposeIconResources() {
+    _iconAnimator?.dispose();
+    _iconAnimator = null;
     _icon?.dispose();
     _icon = null;
+    _staticIcon?.dispose();
+    _staticIcon = null;
+    for (final frame in _animationFrames) {
+      frame.dispose();
+    }
+    _animationFrames.clear();
+  }
+
+  void dispose() {
+    _iconAnimator?.dispose();
+    _iconAnimator = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    _disposeIconResources();
     if (identical(_instance, this)) {
       _instance = null;
     }

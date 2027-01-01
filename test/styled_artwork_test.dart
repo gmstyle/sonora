@@ -129,7 +129,7 @@ void main() {
       return decoration is BoxDecoration &&
           decoration.color == SonoraPulseTokens.primaryContainer;
     });
-    expect(bars, findsNWidgets(5));
+    expect(bars, findsNWidgets(6));
     final heights = tester
         .widgetList(bars)
         .map((bar) => tester.getSize(find.byWidget(bar)).height)

@@ -233,7 +233,7 @@ class _PulseArcPainter extends CustomPainter {
   }
 }
 
-/// Cover with five brand bars along the bottom, in the logomark rhythm.
+/// Cover with six brand bars along the bottom, in the logomark rhythm.
 class BarsArtwork extends ConsumerStatefulWidget {
   const BarsArtwork({
     super.key,
@@ -360,7 +360,7 @@ class _Bars extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        for (var index = 0; index < 5; index++) ...[
+        for (var index = 0; index < 6; index++) ...[
           if (index > 0) SizedBox(width: gap),
           Container(
             width: barWidth,
