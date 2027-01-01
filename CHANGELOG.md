@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [2.1.8+93] - 2027-01-01
+
+### Features
+
+- **linux**: Animate six-bar tray icon during playback
+
+### Bug Fixes
+
+- **ytm**: Use artist subscription channelId for Official Artist Channels
+- **player**: Avoid stacking duplicate full player routes
+
 ## [2.1.7+92] - 2026-12-26
 
 ### Features
